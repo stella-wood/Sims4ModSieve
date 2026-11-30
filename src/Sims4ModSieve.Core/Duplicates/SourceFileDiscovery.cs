@@ -1,3 +1,5 @@
+using Sims4ModSieve.Core.Health;
+
 namespace Sims4ModSieve.Core.Duplicates;
 
 /// <summary>
@@ -120,7 +122,8 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
         Action<string, int>? reportProgress,
         CancellationToken cancellationToken,
         ScanCoverage? coverage = null,
-        Action<string>? observeFile = null)
+        Action<string>? observeFile = null,
+        HealthDiscoveryCollector? health = null)
     {
         var files = new Dictionary<string, DiscoveredFile>(PathRules.Comparer);
         var explicitRoots = sources.Select(source => source.Path).ToHashSet(PathRules.Comparer);
@@ -142,7 +145,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var directory = pending.Pop();
-                if (applicationGuard.Contains(directory)) continue;
+                if (applicationGuard.Contains(directory)) { health?.Skip(directory); continue; }
                 IReadOnlyList<string> entries;
 
                 try
@@ -161,6 +164,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                 }
 
                 coverage?.Observe(directory, entries);
+                health?.ObserveDirectory(directory, entries);
                 foreach (var entry in entries.OrderBy(path => path, PathRules.Comparer).ThenBy(path => path, StringComparer.Ordinal))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -170,7 +174,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     try
                     {
                         path = PathRules.Normalize(entry);
-                        if (applicationGuard.Contains(path)) continue;
+                        if (applicationGuard.Contains(path)) { health?.Skip(path); continue; }
                         attributes = fileSystem.GetAttributes(path);
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -186,6 +190,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
 
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
                     {
+                        health?.Skip(path);
                         var issue = LinkIssue("reparse-point-skipped", ScanIssueStage.Discovery,
                             path, source.Id, "这是一个链接（联接或符号链接），为了安全没有跟进去扫描。");
                         if (issue.LinkTarget is not { } target || !IsTargetCovered(target, sources)) issues.Add(issue);
@@ -204,6 +209,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     }
 
                     observeFile?.Invoke(path);
+                    health?.ObserveFile(path);
                     if (extensions is not null && !extensions.Contains(Path.GetExtension(path)))
                     {
                         continue;
@@ -216,7 +222,9 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
 
                     try
                     {
-                        files.Add(path, new DiscoveredFile(path, fileSystem.GetFileStamp(path), source.Path));
+                        var stamp = fileSystem.GetFileStamp(path);
+                        files.Add(path, new DiscoveredFile(path, stamp, source.Path));
+                        health?.ObserveFile(path, stamp);
                         if (files.Count % 100 == 0)
                         {
                             reportProgress?.Invoke($"已找到 {files.Count:N0} 个文件…", files.Count);

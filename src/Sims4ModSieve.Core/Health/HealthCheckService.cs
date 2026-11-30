@@ -1,0 +1,136 @@
+using Sims4ModSieve.Core.Conflicts;
+using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Scripts;
+
+namespace Sims4ModSieve.Core.Health;
+
+public sealed class HealthCheckService
+{
+    public HealthCheckReport Analyze(PackageConflictScanReport packages, ScriptModuleScanReport scripts,
+        string? modsRoot, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var issues = new List<HealthIssue>();
+        var seen = new HashSet<(string Path, string Code, string? Entry)>();
+        var affectedPaths = new HashSet<string>(PathRules.Comparer);
+        void Add(HealthIssue issue)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (seen.Add((issue.Path.ToUpperInvariant(), issue.Code, issue.EntryName)))
+            {
+                issues.Add(issue);
+                affectedPaths.Add(issue.Path);
+            }
+        }
+
+        foreach (var issue in packages.Issues)
+            Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path, ReadSummary(issue.Code), !IsDefinitiveFinding(issue.Code)));
+        foreach (var issue in scripts.Issues)
+            Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path, ReadSummary(issue.Code), !IsDefinitiveFinding(issue.Code), issue.EntryName));
+        foreach (var path in packages.IncompletePackagePaths)
+            if (!affectedPaths.Contains(path))
+                Add(new(HealthIssueGroup.ReadStatus, "health-package-unchecked", path, "这个 package 未完成检查", true));
+        foreach (var path in scripts.IncompleteArchivePaths)
+            if (!affectedPaths.Contains(path))
+                Add(new(HealthIssueGroup.ReadStatus, "health-script-unchecked", path, "这个脚本文件未完成检查", true));
+
+        string? root = null;
+        try { if (!string.IsNullOrWhiteSpace(modsRoot)) root = PathRules.Normalize(modsRoot); }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
+        if (root is null)
+            Add(new(HealthIssueGroup.ReadStatus, "health-mods-root-unavailable", modsRoot ?? "",
+                "未设置有效的 Mods 文件夹，未检查文件层级与 Mods 内未解压的压缩包", true));
+
+        if (packages.HealthDiscovery is not { } discovery)
+        {
+            Add(new(HealthIssueGroup.ReadStatus, "health-discovery-unavailable", packages.Sources.FirstOrDefault()?.Path ?? "",
+                "未取得完整目录信息，请重新检查", true));
+        }
+        else
+        {
+            foreach (var file in discovery.Files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var extension = Path.GetExtension(file.Path).ToLowerInvariant();
+                if (extension is ".part" or ".crdownload" or ".tmp" or ".download")
+                    Add(new(HealthIssueGroup.Unfinished, "health-download-residue", file.Path, "可能是尚未完成的下载或临时文件"));
+                if (root is null || !PathRules.IsStrictDescendant(file.Path, root)) continue;
+                if (extension is ".zip" or ".rar" or ".7z")
+                    Add(new(HealthIssueGroup.Unfinished, "health-unextracted-archive", file.Path, "Mods 文件夹里有未解压的压缩包"));
+                if (extension is not (".package" or ".ts4script")) continue;
+                var relativeDirectory = Path.GetRelativePath(root, Path.GetDirectoryName(file.Path)!);
+                var depth = relativeDirectory == "." ? 0 : relativeDirectory.Split(
+                    [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Length;
+                if (extension == ".package" && depth > 5)
+                    Add(new(HealthIssueGroup.Structure, "health-package-too-deep", file.Path,
+                        "游戏默认设置下读不到这个文件，除非你改过 Resource.cfg"));
+                if (extension == ".ts4script" && depth > 1)
+                    Add(new(HealthIssueGroup.Structure, "health-script-too-deep", file.Path,
+                        "脚本放得太深，游戏只读取 Mods 下最多一层子文件夹里的脚本"));
+            }
+
+            foreach (var path in discovery.SkippedPaths)
+                if (!affectedPaths.Contains(path))
+                    Add(new(HealthIssueGroup.ReadStatus, "health-path-skipped", path, "此位置已跳过，未完成检查", true));
+
+            // 按子目录到父目录汇总；未成功枚举的条目不会进入 empty，因此不能证明父目录为空。
+            var empty = new HashSet<string>(PathRules.Comparer);
+            var skipped = discovery.SkippedPaths.ToHashSet(PathRules.Comparer);
+            foreach (var directory in discovery.Directories.OrderByDescending(directory => PathRules.Depth(directory.Path)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!skipped.Contains(directory.Path) && directory.Entries.All(empty.Contains)) empty.Add(directory.Path);
+            }
+            var roots = packages.Sources.Select(source => source.Path)
+                .Concat(new[] { root, discovery.ApplicationDirectory }.OfType<string>()).ToArray();
+            var candidates = empty.Where(path => !roots.Any(source => PathRules.IsWithin(source, path))
+                    && (discovery.ApplicationDirectory is null || !PathRules.IsWithin(path, discovery.ApplicationDirectory)))
+                .ToHashSet(PathRules.Comparer);
+            foreach (var path in candidates.Order(PathRules.Comparer))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Path.GetDirectoryName(path) is not { } parent || !candidates.Contains(parent))
+                    Add(new(HealthIssueGroup.Structure, "health-empty-directory", path, "空文件夹（包括其中的空子文件夹）"));
+            }
+        }
+
+        var ordered = issues.OrderBy(issue => issue.Group).ThenBy(issue => issue.Path, PathRules.Comparer)
+            .ThenBy(issue => issue.Code, StringComparer.Ordinal).ThenBy(issue => issue.EntryName, StringComparer.Ordinal).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
+        return new(Array.AsReadOnly(ordered), !ordered.Any(issue => issue.IsUnchecked));
+    }
+
+    /// <summary>读完了、确认文件本身有问题（损坏或不完整）；这类结果算检查完成，不算「未完成检查」。</summary>
+    private static bool IsDefinitiveFinding(string code) => code is PackageReadIssueCode.TooSmallForHeader
+        or PackageReadIssueCode.MagicMismatch or PackageReadIssueCode.IndexOutOfBounds
+        or PackageReadIssueCode.IndexSizeMismatch or PackageReadIssueCode.DuplicateResourceKeys
+        or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt;
+
+    private static string ReadSummary(string code) => code switch
+    {
+        PackageReadIssueCode.TooSmallForHeader or PackageReadIssueCode.MagicMismatch
+            or PackageReadIssueCode.IndexOutOfBounds or PackageReadIssueCode.IndexSizeMismatch
+            or PackageReadIssueCode.DuplicateResourceKeys or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt
+            => "可能下载不完整或已损坏，建议重新下载",
+        ScriptArchiveIssueCode.EntryCorrupt => "部分脚本条目无法读取，可能损坏、加密或使用了不支持的格式",
+        PackageReadIssueCode.UnsupportedVersion or PackageReadIssueCode.UnsupportedIndexVersion
+            or ScriptArchiveIssueCode.Zip64Unsupported or ScriptArchiveIssueCode.PycUnsupported
+            or ScriptArchiveIssueCode.PycStale or ScriptArchiveIssueCode.PycTimestampUnknown
+            => "本工具暂不支持或无法确认此格式，未完成检查",
+        PackageReadIssueCode.TooLarge or PackageReadIssueCode.ResourceCountExceedsLimit
+            or ScriptArchiveIssueCode.TooLarge or ScriptArchiveIssueCode.EntryCountExceedsLimit
+            or ScriptArchiveIssueCode.EntrySizeExceedsLimit or ScriptArchiveIssueCode.BudgetExhausted
+            => "超过本工具的检查上限，未完成检查",
+        PackageReadIssueCode.ChangedDuringRead or ScriptArchiveIssueCode.ChangedDuringRead
+            => "扫描期间文件发生变化，请重新检查",
+        PackageReadIssueCode.NotFound or "source-not-found" => "找不到此位置，它可能已被移动或删除，未完成检查",
+        PackageReadIssueCode.PathInvalid or "invalid-source-path" or "invalid-source-id"
+            => "检查路径无法识别，未完成检查",
+        "source-is-reparse-point" or "reparse-point-skipped" => "链接没有跟进去检查",
+        PackageReadIssueCode.AccessFailed or ScriptArchiveIssueCode.AccessFailed
+            or "directory-enumeration-failed" or "source-metadata-failed" or "entry-metadata-failed" or "file-metadata-failed"
+            => "无法访问此位置，未完成检查",
+        _ => "本工具未能完成读取检查，请重试",
+    };
+}

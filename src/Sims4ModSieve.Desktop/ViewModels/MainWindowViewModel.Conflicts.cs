@@ -5,6 +5,7 @@ using Sims4ModSieve.Core.Diagnostics;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Reporting;
 using Sims4ModSieve.Core.Scripts;
+using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.Infrastructure;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
@@ -82,7 +83,7 @@ public sealed partial class MainWindowViewModel
     public string ConflictSection => conflictSection;
     public bool IsConflictOverview => IsConflictVisible && conflictSection == "overview";
     public bool IsConflictBasic => IsConflictVisible && conflictSection == "basic";
-    public bool IsConflictUnavailable => IsConflictVisible && conflictSection is "logs" or "health" or "bisect";
+    public bool IsConflictUnavailable => IsConflictVisible && conflictSection is "logs" or "bisect";
     public string ConflictUnavailableTitle => conflictSection switch
     {
         "logs" => "报错日志分析",
@@ -188,6 +189,7 @@ public sealed partial class MainWindowViewModel
 
     private void InitializeConflict()
     {
+        InitializeHealth();
         InitializeConflictActions();
         InitializeConflictSelection();
         OpenConflictSectionCommand = new RelayCommand(section => SelectConflictSection(section as string), _ => !IsBusy);
@@ -228,6 +230,7 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshConflictVisibility()
     {
+        RefreshHealthResults();
         OnPropertyChanged(nameof(IsConflictOverview));
         OnPropertyChanged(nameof(IsConflictBasic));
         OnPropertyChanged(nameof(IsConflictUnavailable));
@@ -392,6 +395,7 @@ public sealed partial class MainWindowViewModel
 
     private void ResetConflictSession()
     {
+        ResetHealthSession();
         ClearConflictFileActionHistory();
         ConflictRelationships = null;
         conflictTypes.Clear();
@@ -433,6 +437,7 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshConflictResults()
     {
+        RefreshHealthResults();
         foreach (var name in new[] { nameof(ConflictRunState), nameof(ConflictStatus), nameof(ConflictPhase),
             nameof(IsConflictScanning), nameof(IsConflictComplete), nameof(HasConflictProblems),
             nameof(ShowConflictWarning),
@@ -457,6 +462,9 @@ public sealed partial class MainWindowViewModel
         var timingOutcome = "未完成";
         ScanPerformance.Stage? renderingTiming = null;
         ResetConflictSession();
+        var healthForScan = healthSession;
+        healthForScan.State = HealthRunState.Scanning;
+        healthForScan.Status = "随基础排查检查中…";
         var generation = conflictGeneration;
         var scanningSession = conflictSession;
         var initialRequest = ++conflictRowsRequest;
@@ -479,6 +487,8 @@ public sealed partial class MainWindowViewModel
             OnPropertyChanged(nameof(ConflictProgressMaximum));
             OnPropertyChanged(nameof(ConflictProgressText));
             OnPropertyChanged(nameof(ConflictIndeterminate));
+            OnPropertyChanged(nameof(ConflictWorkProgressText));
+            OnPropertyChanged(nameof(ConflictWorkIndeterminate));
         }
 
         void Report(int stage, string phase, int completed, int? total)
@@ -500,10 +510,13 @@ public sealed partial class MainWindowViewModel
                 conflictCompleted = Math.Min(completed, safeTotal);
                 conflictIndeterminate = total is null or <= 0;
                 OnPropertyChanged(nameof(ConflictStatus));
+                OnPropertyChanged(nameof(ConflictWorkStatus));
                 OnPropertyChanged(nameof(ConflictCompleted));
                 OnPropertyChanged(nameof(ConflictProgressMaximum));
                 OnPropertyChanged(nameof(ConflictProgressText));
                 OnPropertyChanged(nameof(ConflictIndeterminate));
+                OnPropertyChanged(nameof(ConflictWorkProgressText));
+                OnPropertyChanged(nameof(ConflictWorkIndeterminate));
             }
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher is not null && !dispatcher.CheckAccess()) dispatcher.BeginInvoke(Apply);
@@ -537,7 +550,7 @@ public sealed partial class MainWindowViewModel
             using var cache = await OpenScanCacheAsync();
             var results = await Task.Run(async () =>
             {
-                var packages = await packageConflictScanner.ScanAsync(new(sources) { Options = scanOptions }, packageProgress, cancellation.Token);
+                var packages = await packageConflictScanner.ScanAsync(new(sources) { Options = scanOptions, CollectHealthData = true }, packageProgress, cancellation.Token);
                 async Task<(ResourceContentComparisonReport, ScriptModuleScanReport, DuplicateReport)> ReadEvidenceAsync(
                     IStableFileHasher? fileHasher, IResourceContentHasher contentHasher)
                 {
@@ -574,7 +587,8 @@ public sealed partial class MainWindowViewModel
                     sessionTiming.Entries = packages.ResourceInventories.Sum(inventory => (long)inventory.ResourceCount);
                     sessionTiming.ResultItems = rows.Count;
                 }
-                return (Session: mapped, Rows: rows, ParentCount: rows.Count(row => row.Depth == 0), View: view);
+                var health = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellation.Token);
+                return (Session: mapped, Rows: rows, ParentCount: rows.Count(row => row.Depth == 0), View: view, Health: health);
             }, cancellation.Token);
             if (generation != conflictGeneration) return;
             cancellation.Token.ThrowIfCancellationRequested();
@@ -622,6 +636,7 @@ public sealed partial class MainWindowViewModel
             OnPropertyChanged(nameof(ConflictView));
             PublishConflictRows(initialRows, parentCount);
             conflictRunState = "complete";
+            PublishHealthReport(healthForScan, results.Health);
             conflictStatus = NoConflictModFiles ? "这个文件夹里没有找到 mod 文件"
                 : HasConflictMatches ? "扫描完成" : HasConflictProblems ? "扫描完成，部分项目未完成分析" : "已分析范围未发现冲突";
             ClearProgress();
@@ -661,6 +676,12 @@ public sealed partial class MainWindowViewModel
         {
             if (ReferenceEquals(conflictCancellation, cancellation))
             {
+                if (ReferenceEquals(healthForScan, healthSession) && healthForScan.State == HealthRunState.Scanning)
+                {
+                    healthForScan.State = cancellation.IsCancellationRequested ? HealthRunState.Cancelled : HealthRunState.Failed;
+                    healthForScan.Status = cancellation.IsCancellationRequested ? "检查已取消，本次检查未完成" : "健康检查没有完成，请重试";
+                    RefreshHealthResults();
+                }
                 conflictCancellation = null;
                 IsBusy = false;
                 RefreshConflictResults();

@@ -11,6 +11,7 @@
 | ConflictInteractionTests | `OpenFilterPopupAllowsNativeWheelScrollingAndOutsideClick`、`ResultScrollbarsSupportNativeThumbDraggingAndTrackPaging` | 原生滚轮、外部点击、滑块拖动和轨道翻页 |
 | ConflictMultiSelectTests | `MultiSelectRevealsCheckboxesActionsAndLiveCount`、`GroupCheckboxSelectsAllFilesAndSyncsPartialState`、`MultiSelectContextMenuNamesSelectionActions` | 原生点击、悬停与右键菜单 |
 | ConflictPageRenderTests | `FileContextMenuTargetsRowAndCopiesFullPathWithoutIcons` | 原生右键菜单、悬停及点击 |
+| HealthCheckTests | `HealthPageRendersThreeGroupsAndContextMenuOnlyCopiesOrOpensTarget` | 健康结果的原生右键菜单及目标路径复制 |
 | ConflictPageRenderTests | `ResourceAnnotationHoverShowsCountsWithoutOpeningFileRelationships`、`CollectionExplanationAndAnnotationsDoNotOpenEmptyTooltips` | 验证真实鼠标悬停是否打开提示 |
 | ConflictPageRenderTests | `AllConflictFilterTracksSelectionAndSupportsHoverAndKeyboard` | 真实悬停与键盘空格切换 |
 | ConflictRelationshipsDialogTests | `GroupHeadingAndFileTextAreasRouteToTheirActions`、`FileActionsHaveRectangularHitAreasAndTechnicalTableStaysInline` | 验证按钮获得键盘焦点及空格操作 |

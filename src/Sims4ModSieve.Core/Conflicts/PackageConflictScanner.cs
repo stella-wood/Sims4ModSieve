@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Diagnostics;
 using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Health;
 
 namespace Sims4ModSieve.Core.Conflicts;
 
@@ -70,6 +71,8 @@ public sealed class PackageConflictScanner(
             PackageConflictScanPhase.Discovering,
             "正在查找 package 文件…"));
 
+        var health = request.CollectHealthData ? new HealthDiscoveryCollector(
+            PathRules.Normalize(applicationDirectory ?? AppContext.BaseDirectory)) : null;
         var discovered = _discovery.DiscoverFiles(
             validSources,
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { PackageExtension },
@@ -80,7 +83,7 @@ public sealed class PackageConflictScanner(
                     PackageConflictScanPhase.Discovering,
                     message,
                     DiscoveredPackageCount: count)),
-            cancellationToken);
+            cancellationToken, health: health);
 
         if (request.Options is { } options)
         {
@@ -154,6 +157,7 @@ public sealed class PackageConflictScanner(
             candidates,
             OrderIssues(issues))
         {
+            HealthDiscovery = health?.Snapshot(),
             ToolingMetadataTypes = EnumerateWithCancellation(analyzed, cancellationToken)
                 .SelectMany(package => package.Summary.ToolingMetadataTypes).ToFrozenSet(),
             ResourceInventories = ReadOnlyLists.Freeze(EnumerateWithCancellation(analyzed, cancellationToken)

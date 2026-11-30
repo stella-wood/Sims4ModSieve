@@ -849,6 +849,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (ConflictSources.Count == 0) ResetConflictSession();
             OnPropertyChanged(nameof(ConflictSources));
             StartConflictScanCommand?.RaiseCanExecuteChanged();
+            StartHealthScanCommand?.RaiseCanExecuteChanged();
         }
         RefreshApplicationLocationWarning();
         RefreshLinkTargetActions();
@@ -860,6 +861,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             StartScanCommand.RaiseCanExecuteChanged();
             StartConflictScanCommand?.RaiseCanExecuteChanged();
+            StartHealthScanCommand?.RaiseCanExecuteChanged();
             RefreshApplicationLocationWarning();
             RefreshLinkTargetActions();
         }
@@ -1013,6 +1015,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CancelScanCommand.RaiseCanExecuteChanged();
         StartConflictScanCommand?.RaiseCanExecuteChanged();
         CancelConflictScanCommand?.RaiseCanExecuteChanged();
+        RefreshHealthResults();
         ConflictBackCommand?.RaiseCanExecuteChanged();
         OpenConflictSectionCommand?.RaiseCanExecuteChanged();
         IgnoreConflictCommand?.RaiseCanExecuteChanged();
