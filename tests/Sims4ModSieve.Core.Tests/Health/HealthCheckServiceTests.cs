@@ -116,7 +116,6 @@ public sealed class HealthCheckServiceTests
     [DataRow(PackageReadIssueCode.MagicMismatch)]
     [DataRow(PackageReadIssueCode.IndexOutOfBounds)]
     [DataRow(PackageReadIssueCode.IndexSizeMismatch)]
-    [DataRow(PackageReadIssueCode.DuplicateResourceKeys)]
     [DataRow(ScriptArchiveIssueCode.NotZip)]
     [DataRow(ScriptArchiveIssueCode.Corrupt)]
     public void StructuralFailuresSuggestPossibleDamage(string code)
@@ -169,6 +168,7 @@ public sealed class HealthCheckServiceTests
     [DataRow(PackageReadIssueCode.PathInvalid)]
     [DataRow(PackageReadIssueCode.ChangedDuringRead)]
     [DataRow(PackageReadIssueCode.IndexReadFailed)]
+    [DataRow(PackageReadIssueCode.DuplicateResourceKeys)]
     [DataRow(ScriptArchiveIssueCode.AccessFailed)]
     [DataRow(ScriptArchiveIssueCode.ChangedDuringRead)]
     [DataRow(ScriptArchiveIssueCode.UnexpectedError)]
@@ -182,6 +182,29 @@ public sealed class HealthCheckServiceTests
         Assert.IsFalse(report.HasNoProblems);
         Assert.IsFalse(report.IsComplete);
         Assert.IsFalse(report.Issues.Single().Summary.Contains("损坏", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void FindingSeveritySeparatesGameImpactFromReadLimits()
+    {
+        var report = Analyze(
+            files: [new(InMods("a", "b", "mod.ts4script")),
+                new(InMods("a", "b", "c", "d", "e", "f", "mod.package")),
+                new(InMods("download.part")), new(InMods("bundle.zip"))],
+            directories: [new(InMods("empty"), [])],
+            packageIssues: [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, InMods("bad.package"), ""),
+                new(PackageReadIssueCode.UnsupportedVersion, PackageConflictScanIssueStage.IndexRead, InMods("version.package"), ""),
+                new(PackageReadIssueCode.DuplicateResourceKeys, PackageConflictScanIssueStage.IndexRead, InMods("keys.package"), "")]);
+        var readings = report.Issues.ToDictionary(issue => issue.Code, issue => (issue.Kind, issue.Severity));
+        Assert.AreEqual((HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Abnormal), readings["health-script-too-deep"]);
+        Assert.AreEqual((HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Risk), readings["health-package-too-deep"]);
+        Assert.AreEqual((HealthIssueKind.DownloadResidue, HealthIssueSeverity.Risk), readings["health-download-residue"]);
+        Assert.AreEqual((HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk), readings["health-unextracted-archive"]);
+        Assert.AreEqual((HealthIssueKind.EmptyDirectory, HealthIssueSeverity.NoEffect), readings["health-empty-directory"]);
+        Assert.AreEqual((HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal), readings[PackageReadIssueCode.MagicMismatch]);
+        Assert.AreEqual((HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete), readings[PackageReadIssueCode.UnsupportedVersion]);
+        Assert.AreEqual((HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete), readings[PackageReadIssueCode.DuplicateResourceKeys]);
+        Assert.IsFalse(report.IsComplete);
     }
 
     [TestMethod]

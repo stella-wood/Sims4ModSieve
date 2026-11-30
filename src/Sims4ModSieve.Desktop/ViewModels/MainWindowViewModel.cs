@@ -847,6 +847,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         else
         {
             if (ConflictSources.Count == 0) ResetConflictSession();
+            RefreshHealthSourceWarnings();
             OnPropertyChanged(nameof(ConflictSources));
             StartConflictScanCommand?.RaiseCanExecuteChanged();
             StartHealthScanCommand?.RaiseCanExecuteChanged();
@@ -875,6 +876,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot!);
+        RefreshHealthSourceWarnings();
     }
 
     private bool TrySaveFolder(string kind, string? path) => TryUpdateSettings(settings =>

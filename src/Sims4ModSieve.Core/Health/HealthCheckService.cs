@@ -19,7 +19,8 @@ public sealed class HealthCheckService
             cancellationToken.ThrowIfCancellationRequested();
             if (seen.Add((issue.Path.ToUpperInvariant(), issue.Code, issue.EntryName)))
             {
-                issues.Add(issue);
+                var (kind, severity) = Classify(issue);
+                issues.Add(issue with { Kind = kind, Severity = severity });
                 affectedPaths.Add(issue.Path);
             }
         }
@@ -104,15 +105,31 @@ public sealed class HealthCheckService
     /// <summary>读完了、确认文件本身有问题（损坏或不完整）；这类结果算检查完成，不算「未完成检查」。</summary>
     private static bool IsDefinitiveFinding(string code) => code is PackageReadIssueCode.TooSmallForHeader
         or PackageReadIssueCode.MagicMismatch or PackageReadIssueCode.IndexOutOfBounds
-        or PackageReadIssueCode.IndexSizeMismatch or PackageReadIssueCode.DuplicateResourceKeys
+        or PackageReadIssueCode.IndexSizeMismatch
         or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt;
+
+    private static (HealthIssueKind, HealthIssueSeverity) Classify(HealthIssue issue) => issue.Code switch
+    {
+        "health-script-too-deep" => (HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Abnormal),
+        "health-package-too-deep" => (HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Risk),
+        "health-download-residue" => (HealthIssueKind.DownloadResidue, HealthIssueSeverity.Risk),
+        "health-unextracted-archive" => (HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk),
+        "health-empty-directory" => (HealthIssueKind.EmptyDirectory, HealthIssueSeverity.NoEffect),
+        "health-mods-root-unavailable" or "health-discovery-unavailable" or "health-path-skipped"
+            or "source-not-found" or "invalid-source-path" or "invalid-source-id" or "source-is-reparse-point"
+            or "reparse-point-skipped" or "directory-enumeration-failed" or "source-metadata-failed" or "entry-metadata-failed"
+            => (HealthIssueKind.ScanScope, HealthIssueSeverity.Incomplete),
+        _ when !issue.IsUnchecked => (HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal),
+        _ => (HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete),
+    };
 
     private static string ReadSummary(string code) => code switch
     {
         PackageReadIssueCode.TooSmallForHeader or PackageReadIssueCode.MagicMismatch
             or PackageReadIssueCode.IndexOutOfBounds or PackageReadIssueCode.IndexSizeMismatch
-            or PackageReadIssueCode.DuplicateResourceKeys or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt
+            or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt
             => "可能下载不完整或已损坏，建议重新下载",
+        PackageReadIssueCode.DuplicateResourceKeys => "文件索引有重复的资源编号，本工具未完成读取检查",
         ScriptArchiveIssueCode.EntryCorrupt => "部分脚本条目无法读取，可能损坏、加密或使用了不支持的格式",
         PackageReadIssueCode.UnsupportedVersion or PackageReadIssueCode.UnsupportedIndexVersion
             or ScriptArchiveIssueCode.Zip64Unsupported or ScriptArchiveIssueCode.PycUnsupported

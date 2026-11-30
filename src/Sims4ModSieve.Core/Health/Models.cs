@@ -15,8 +15,19 @@ public sealed record HealthDiscoverySnapshot(
 
 public enum HealthIssueGroup { ReadStatus, Structure, Unfinished }
 
+public enum HealthIssueSeverity { Abnormal, Risk, NoEffect, Incomplete }
+
+public enum HealthIssueKind
+{
+    DamagedFile, ExcessiveDepth, DownloadResidue, UnextractedArchive, EmptyDirectory, ReadIncomplete, ScanScope,
+}
+
 public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Path, string Summary,
-    bool IsUnchecked = false, string? EntryName = null);
+    bool IsUnchecked = false, string? EntryName = null)
+{
+    public HealthIssueKind Kind { get; init; } = HealthIssueKind.ReadIncomplete;
+    public HealthIssueSeverity Severity { get; init; } = HealthIssueSeverity.Incomplete;
+}
 
 public sealed record HealthCheckReport(IReadOnlyList<HealthIssue> Issues, bool IsComplete)
 {

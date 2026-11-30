@@ -50,7 +50,7 @@
 | `AbnormalBrush` | `#D33C2E` | 异常 | `ConflictPage.xaml` 局部 `ConflictNeedReviewBrush` |
 | `RiskBrush` | `#D99316` | 有隐患 | `ConflictPage.xaml` 局部 `ConflictCanOrganizeBrush` |
 | `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush` |
-| `NoEffectBrush` | 待定 | 不影响 | 界面上还没有绿色结果 |
+| `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
 | `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 待迁移（9 处） |
 | `UpdateFailureToastBrush` | `#F8EFED` | 检查更新失败提示底色 | 关于页局部资源 |
 | `UpdateFailureToastTextBrush` | `#9F4944` | 检查更新失败提示文字 | 关于页局部资源 |
@@ -104,6 +104,10 @@
 文件操作结果弹窗用 `FileActionWarningWidth`（526 DIP）、`FileActionWarningSingleHeight`（172 DIP）和 `FileActionWarningBatchHeight`（276 DIP）。`FileActionWarningFirstRowInset` 和 `FileActionWarningRowInset` 为右侧留 8 DIP，后续条目额外在上方留 12 DIP。`FileActionWarningReasonGap` 为路径与原因之间的 2 DIP。
 
 常规设置的「扫描性能」卡片沿用 `SettingsGroup`，缓存行使用 `SettingsButton` 和上下留白对应 `SpaceL` 的 `SettingsGroupRowInset`。`SettingsGroupDivider` 共用于游戏文件夹和扫描性能卡片，颜色为 `#ECE9E5`，高 1 DIP。
+
+基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查标题区使用 `HealthResultsHeaderMargin`、`HealthResultsHeaderPadding` 和 `HealthResultsHeaderBorderThickness`。评级栏沿用基础排查的按钮样式，使用 `HealthSeverityTabsPadding` 和 `HealthSeverityTabsHeight`。「全部」和「异常」分别用 `HealthAllSeverityTabMargin`（右 8 DIP）和 `HealthAbnormalSeverityTabMargin`（右 2 DIP）。相邻标签文字之间的间距依次为 24、18、16、16 DIP。
+
+未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
 `ClearCacheButtonStyle` 沿用设置按钮的底色、文字色、`RadiusM` 和悬停色 `SettingsButtonHoverBrush`（`#ECEAE7`）。进度和成功图标使用 `CacheClearIconSize`（12 DIP），与文字的间距使用 `CacheClearIconGap`（4 DIP）。成功勾号使用 `CacheClearCheckBrush`（`#39734F`）。
 

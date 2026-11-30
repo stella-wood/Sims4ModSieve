@@ -23,9 +23,21 @@ public sealed partial class MainWindowViewModel
     public bool IsHealthComplete => healthSession.State == HealthRunState.Complete;
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
+    public bool IsAllHealthSeveritiesSelected => healthSession.SeverityFilter is null;
+    public bool IsAbnormalHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Abnormal;
+    public bool IsRiskHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Risk;
+    public bool IsNoEffectHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.NoEffect;
+    public bool IsIncompleteHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Incomplete;
     public bool ShowHealthPlaceholder => HealthRows.Count == 0;
-    public string HealthPlaceholderText => IsHealthComplete && HealthReport?.HasNoProblems == true
-        ? "没有发现问题" : healthSession.Status;
+    public string HealthPlaceholderText
+    {
+        get
+        {
+            if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
+            if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
+            return HealthReport is { Issues.Count: > 0 } && ShowHealthPlaceholder ? "这个评级没有结果" : healthSession.Status;
+        }
+    }
     public string HealthStatus => healthSession.Status;
     public AsyncRelayCommand StartConflictWorkScanCommand => IsConflictHealth ? StartHealthScanCommand : StartConflictScanCommand;
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
@@ -75,18 +87,41 @@ public sealed partial class MainWindowViewModel
     private void PublishHealthReport(HealthResultSession session, HealthCheckReport report)
     {
         if (!ReferenceEquals(session, healthSession)) return;
-        session.Report = report;
+        session.ReplaceReport(report, GetHealthSourceWarnings());
         session.State = HealthRunState.Complete;
         session.Status = report.HasNoProblems ? "没有发现问题"
             : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
-        session.Rows = report.Issues.GroupBy(issue => issue.Group).SelectMany(group =>
-            new object[] { new HealthGroupHeader(group.Key switch
-            {
-                HealthIssueGroup.ReadStatus => "读取状态",
-                HealthIssueGroup.Structure => "文件结构",
-                _ => "未完成项",
-            }) }.Concat(group)).ToArray();
         RefreshHealthResults();
+    }
+
+    internal HealthGroupHeader? ToggleHealthGroup(HealthGroupHeader header)
+    {
+        var updated = healthSession.ToggleExpanded(header);
+        if (updated is not null) OnPropertyChanged(nameof(HealthRows));
+        return updated;
+    }
+
+    internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
+    {
+        if (!healthSession.SelectSeverity(severity)) return false;
+        RefreshHealthResults();
+        return true;
+    }
+
+    private IReadOnlySet<string> GetHealthSourceWarnings()
+    {
+        var paths = ConflictSources.Where(source => source.HasAvailabilityWarning)
+            .Select(source => NormalizePathOrNull(source.Path)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (HasModsRootAvailabilityWarning && ModsRoot is { } modsRoot) paths.Add(modsRoot);
+        return paths;
+    }
+
+    private void RefreshHealthSourceWarnings()
+    {
+        if (HealthReport is null || !healthSession.UpdateSourceWarnings(GetHealthSourceWarnings())) return;
+        OnPropertyChanged(nameof(HealthRows));
+        OnPropertyChanged(nameof(ShowHealthPlaceholder));
+        OnPropertyChanged(nameof(HealthPlaceholderText));
     }
 
     private void FailHealthSession(HealthResultSession session)
@@ -152,6 +187,8 @@ public sealed partial class MainWindowViewModel
     {
         foreach (var name in new[] { nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
             nameof(IsHealthComplete), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
+            nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
+            nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),
             nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate) })
