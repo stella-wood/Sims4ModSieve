@@ -40,18 +40,9 @@ internal sealed class HealthResultSession
             {
                 var count = card.Count();
                 var number = groups.Count + 1;
-                if (group.Key.Kind == HealthIssueKind.ReadIncomplete)
-                {
-                    var reasons = card.Select(issue => string.IsNullOrEmpty(issue.EntryName)
-                        ? issue.Summary : $"{issue.EntryName} · {issue.Summary}").Distinct(StringComparer.Ordinal).ToArray();
-                    groups.Add((new(group.Key.Kind, group.Key.Severity, title, number, count, Reasons: reasons),
-                        [new(card.First(), true)]));
-                }
-                else
-                {
-                    var findings = card.Select((issue, index) => new HealthFindingRow(issue, index == count - 1)).ToArray();
-                    groups.Add((new(group.Key.Kind, group.Key.Severity, title, number, count), findings));
-                }
+                var findings = card.Select((issue, index) => new HealthFindingRow(issue, index == count - 1)).ToArray();
+                var header = new HealthGroupHeader(group.Key.Kind, group.Key.Severity, title, number, count);
+                groups.Add((byLocation ? header with { Reasons = ReasonsOf(findings) } : header, findings));
             }
         }
         RebuildRows();
@@ -75,7 +66,7 @@ internal sealed class HealthResultSession
 
     public HealthGroupHeader? ToggleExpanded(HealthGroupHeader header)
     {
-        if (header.IsFileReadProblem || !Rows.Any(row => ReferenceEquals(row, header))) return null;
+        if (header.IsFlatCard || !Rows.Any(row => ReferenceEquals(row, header))) return null;
         var index = header.GroupIndex - 1;
         var group = groups[index];
         groups[index] = (group.Header with { IsExpanded = !header.IsExpanded }, group.Findings);
@@ -96,21 +87,33 @@ internal sealed class HealthResultSession
             var hasDuplicates = findings.Length != allFindings.Length;
             HasSourceWarningsInRange |= hasDuplicates;
             if (findings.Length == 0) continue;
+            if (header.IsFlatCard)
+            {
+                // 未分析的卡片按位置平铺：卡头列全部原因，下面只放这一个位置
+                rows.Add(header with { Count = findings.Length, Reasons = ReasonsOf(findings) });
+                rows.Add(findings[0] with { IsCardEnd = true });
+                continue;
+            }
             rows.Add(hasDuplicates ? header with { Count = findings.Length } : header);
-            if (!header.IsExpanded && !header.IsFileReadProblem) continue;
+            if (!header.IsExpanded) continue;
             rows.AddRange(findings);
             if (hasDuplicates && !findings[^1].IsCardEnd)
                 rows[^1] = findings[^1] with { IsCardEnd = true };
         }
         Rows = rows;
     }
+
+    private static string[] ReasonsOf(IEnumerable<HealthFindingRow> findings) => findings
+        .Select(row => string.IsNullOrEmpty(row.Issue.EntryName) ? row.Issue.Summary : $"{row.Issue.EntryName} · {row.Issue.Summary}")
+        .Distinct(StringComparer.Ordinal).ToArray();
 }
 
 public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity Severity, string Title,
     int GroupIndex, int Count, bool IsExpanded = false, IReadOnlyList<string>? Reasons = null)
 {
     public string Key => $"health/{GroupIndex}";
-    public bool IsFileReadProblem => Kind == HealthIssueKind.ReadIncomplete;
+    /// <summary>未分析（读取未完成、检查范围问题）按位置平铺显示，不折叠。</summary>
+    public bool IsFlatCard => Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
     public string? MainReason => Reasons?.FirstOrDefault();
     public IEnumerable<string> AdditionalReasons => Reasons?.Skip(1) ?? [];
     public string GroupLabel => $"第 {GroupIndex} 组";
@@ -127,6 +130,6 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
 
 public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
 {
-    public bool IsFileReadProblem => Issue.Kind == HealthIssueKind.ReadIncomplete;
+    public bool IsFlatCard => Issue.Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
     public string FileName { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Issue.Path));
 }

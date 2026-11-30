@@ -414,7 +414,7 @@
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="HealthCardDivider" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsFileReadProblem}" Value="True">
+                <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
                     <Setter TargetName="HealthExpandableHeader" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="HealthReadProblemHeader" Property="Visibility" Value="Visible" />
                     <Setter TargetName="HealthCardDivider" Property="Visibility" Value="Collapsed" />
@@ -443,7 +443,7 @@
                 <DataTrigger Binding="{Binding FileName}" Value=""><Setter TargetName="FindingName" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Issue.Path}" Value=""><Setter TargetName="FindingPath" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Issue.EntryName}" Value="{x:Null}"><Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsFileReadProblem}" Value="True">
+                <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
                     <Setter TargetName="HealthFileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" />
                     <Setter TargetName="FindingSummary" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" />

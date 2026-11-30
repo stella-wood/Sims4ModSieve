@@ -310,24 +310,21 @@ public sealed class HealthCheckTests
         await model.StartHealthScanCommand.ExecuteAsync();
         await WpfTestHost.LayoutAsync(window);
 
-        var unread = model.HealthRows.OfType<HealthGroupHeader>().Where(header => header.IsFileReadProblem).ToArray();
+        var unread = model.HealthRows.OfType<HealthGroupHeader>().Where(header => header.Kind == HealthIssueKind.ReadIncomplete).ToArray();
         Assert.AreEqual(2, unread.Length);
         Assert.IsTrue(unread.All(header => header.Severity == HealthIssueSeverity.Incomplete));
         Assert.AreEqual(2, unread[0].Reasons!.Count);
-        CollectionAssert.AreEqual(new[] { first, second }, model.HealthRows.OfType<HealthFindingRow>()
+        CollectionAssert.AreEqual(new[] { first, second, missing }, model.HealthRows.OfType<HealthFindingRow>()
             .Select(row => row.Issue.Path).ToArray());
         Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "HealthGroupChevron"
-            && button.DataContext is HealthGroupHeader { IsFileReadProblem: true }));
-        Assert.AreEqual(2, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "HealthFileSurface"));
+            && button.DataContext is HealthGroupHeader { IsFlatCard: true }));
+        Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "HealthFileSurface"));
         foreach (var reason in unread.SelectMany(header => header.Reasons!))
             Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == reason));
 
-        var range = Descendants<Button>(window).Single(button => button.IsVisible && button.Name == "HealthGroupChevron"
-            && button.DataContext is HealthGroupHeader { Kind: HealthIssueKind.ScanScope });
-        range.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, range));
-        await WpfTestHost.LayoutAsync(window);
-        CollectionAssert.AreEqual(new[] { first, second, missing }, model.HealthRows.OfType<HealthFindingRow>()
-            .Select(row => row.Issue.Path).ToArray());
+        var range = model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.ScanScope);
+        Assert.IsTrue(range.IsFlatCard);
+        Assert.IsNull(model.ToggleHealthGroup(range));
         window.Close();
     });
 
@@ -353,13 +350,13 @@ public sealed class HealthCheckTests
         Assert.IsFalse(report.IsComplete);
         var visible = model.HealthRows.OfType<HealthGroupHeader>().Single();
         Assert.AreEqual(HealthIssueKind.ScanScope, visible.Kind);
-        Assert.IsNotNull(model.ToggleHealthGroup(visible));
+        Assert.IsTrue(visible.IsFlatCard);
         CollectionAssert.AreEqual(new[] { child }, model.HealthRows.OfType<HealthFindingRow>().Select(row => row.Issue.Path).ToArray());
 
         model.ConflictSources.Remove(source);
         Assert.AreSame(report, model.HealthReport);
         Assert.AreEqual(2, model.HealthRows.OfType<HealthGroupHeader>().Count());
-        Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.GroupIndex == visible.GroupIndex).IsExpanded);
+        Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(header => header.IsFlatCard));
 
         model.ConflictSources.Add(source);
         Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
