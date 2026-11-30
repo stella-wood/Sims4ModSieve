@@ -2,6 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Sims4ModSieve.Desktop"
+             xmlns:vm="clr-namespace:Sims4ModSieve.Desktop.ViewModels"
+             xmlns:health="clr-namespace:Sims4ModSieve.Core.Health;assembly=Sims4ModSieve.Core"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:infra="clr-namespace:Sims4ModSieve.Desktop.Infrastructure">
     <UserControl.Resources>
         <Style x:Key="ConflictOverviewMainColumnStyle" TargetType="ColumnDefinition">
@@ -83,6 +86,7 @@
         <SolidColorBrush x:Key="ConflictNeedReviewBrush" Color="#D33C2E" />
         <SolidColorBrush x:Key="ConflictCanOrganizeBrush" Color="#D99316" />
         <SolidColorBrush x:Key="ConflictIncompleteBrush" Color="#948C84" />
+        <SolidColorBrush x:Key="NoEffectBrush" Color="#58966B" />
         <SolidColorBrush x:Key="ConflictFilterHoverBrush" Color="#A892C5" />
         <Style x:Key="ConflictQuickFilterStyle" TargetType="Button">
             <Setter Property="Height" Value="31" />
@@ -240,8 +244,46 @@
             <Setter Property="IsHitTestVisible" Value="False" />
             <Style.Triggers><DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter Property="Data" Value="M1,8 C4,2 12,2 15,8 C12,14 4,14 1,8 M2,2 L14,14 M6,6 L10,10" /></DataTrigger></Style.Triggers>
         </Style>
+        <sys:Double x:Key="FontSizeBodyLarge">14</sys:Double>
+        <sys:Double x:Key="FontSizeGroupTitle">15</sys:Double>
+        <Thickness x:Key="ConflictCardHeaderMargin">0,6</Thickness>
+        <Thickness x:Key="ConflictCardTitleMargin">5,0,8,0</Thickness>
+        <Thickness x:Key="ConflictCardCountMargin">12,4,0,0</Thickness>
+        <Thickness x:Key="ConflictCardGroupLabelMargin">0,3,9,0</Thickness>
+        <Thickness x:Key="ConflictResultsListPadding">20,6,8,12</Thickness>
+        <Thickness x:Key="ConflictProblemHeaderMargin">6,6,0,4</Thickness>
+        <Thickness x:Key="ConflictProblemFilePadding">38,4,10,10</Thickness>
+        <Style x:Key="ConflictCardDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ConflictCardDividerStyle" TargetType="Line">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Margin" Value="20,0,0,10" />
+            <Setter Property="X2" Value="1" />
+            <Setter Property="Stretch" Value="Fill" />
+            <Setter Property="Stroke" Value="{StaticResource BorderBrush}" />
+            <Setter Property="StrokeDashArray" Value="2,4" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+        <Style x:Key="HealthCardDotStyle" TargetType="Ellipse" BasedOn="{StaticResource ConflictCardDotStyle}">
+            <Setter Property="Fill" Value="{StaticResource ConflictIncompleteBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Abnormal}"><Setter Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Risk}"><Setter Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.NoEffect}"><Setter Property="Fill" Value="{StaticResource NoEffectBrush}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ConflictFileSurfaceStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource SurfaceSunkenBrush}" />
+            <Setter Property="Margin" Value="20,0,0,0" />
+            <Setter Property="Padding" Value="38,10,10,10" />
+        </Style>
         <DataTemplate x:Key="ConflictHeaderTemplate">
-            <Grid Margin="0,6">
+            <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="24" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /></Grid.ColumnDefinitions>
                 <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
                         Click="ExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView" />
@@ -255,15 +297,15 @@
                           Visibility="Collapsed"
                           Click="ConflictGroupSelection_Click"
                           AutomationProperties.Name="选择本组文件" />
-                <Button x:Name="ExpandButton" Grid.Column="2" Margin="5,0,8,0" Style="{StaticResource ConflictHeaderContentButtonStyle}"
+                <Button x:Name="ExpandButton" Grid.Column="2" Margin="{StaticResource ConflictCardTitleMargin}" Style="{StaticResource ConflictHeaderContentButtonStyle}"
                         Click="ExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Ellipse x:Name="StateDot" Width="10" Height="10" Fill="{StaticResource ConflictIncompleteBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,3,9,0" />
+                        <Ellipse x:Name="StateDot" Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
+                        <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
                         <WrapPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="Title" Text="{Binding Title}" Foreground="{StaticResource InkBrush}" FontSize="15" FontWeight="SemiBold" ToolTip="{Binding Tooltip}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding FileCountText}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="12,4,0,0" />
+                            <TextBlock x:Name="Title" Text="{Binding Title}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold" ToolTip="{Binding Tooltip}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding FileCountText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
                         </WrapPanel>
                     </Grid>
                 </Button>
@@ -280,12 +322,25 @@
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <Style x:Key="ConflictProblemGroupLabelStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,9,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ConflictProblemReasonStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <DataTemplate x:Key="ConflictProblemHeaderTemplate">
-            <Grid Margin="6,6,0,4">
+            <Grid Margin="{StaticResource ConflictProblemHeaderMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Ellipse Width="10" Height="10" Fill="{StaticResource ConflictIncompleteBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,9,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="ProblemReason" Grid.Column="2" Text="{Binding Annotation}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
+                <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Style="{StaticResource ConflictProblemGroupLabelStyle}" />
+                <TextBlock x:Name="ProblemReason" Grid.Column="2" Text="{Binding Annotation}" Style="{StaticResource ConflictProblemReasonStyle}" />
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter TargetName="GroupLabel" Property="FontWeight" Value="Normal" /></DataTrigger>
@@ -319,8 +374,84 @@
                 <Border Height="1" Margin="8,4" Background="#E9E5DF" />
             </ControlTemplate></Setter.Value></Setter>
         </Style>
+        <Thickness x:Key="HealthResultsHeaderMargin">20,0</Thickness>
+        <Thickness x:Key="HealthResultsHeaderPadding">0,16,0,3.48</Thickness>
+        <Thickness x:Key="HealthResultsHeaderBorderThickness">0,0,0,1</Thickness>
+        <Thickness x:Key="HealthSeverityTabsPadding">18,0,0,0</Thickness>
+        <Thickness x:Key="HealthAllSeverityTabMargin">0,0,8,0</Thickness>
+        <Thickness x:Key="HealthAbnormalSeverityTabMargin">0,0,2,0</Thickness>
+        <sys:Double x:Key="HealthSeverityTabsHeight">32</sys:Double>
+        <DataTemplate DataType="{x:Type vm:HealthGroupHeader}">
+            <StackPanel Background="{StaticResource SurfaceBrush}">
+                <Grid x:Name="HealthExpandableHeader" Margin="{StaticResource ConflictCardHeaderMargin}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Button x:Name="HealthGroupChevron" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
+                            Click="HealthExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView" />
+                    <Button Grid.Column="1" Margin="{StaticResource ConflictCardTitleMargin}" Style="{StaticResource ConflictHeaderContentButtonStyle}"
+                            Focusable="False" Click="HealthExpandToggle_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Style="{StaticResource HealthCardDotStyle}" />
+                            <TextBlock Text="{Binding GroupLabel}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                       FontWeight="SemiBold" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
+                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ItemCountText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid x:Name="HealthReadProblemHeader" Margin="{StaticResource ConflictProblemHeaderMargin}" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding GroupLabel}" Style="{StaticResource ConflictProblemGroupLabelStyle}" />
+                    <TextBlock Grid.Column="2" Text="{Binding MainReason}" Style="{StaticResource ConflictProblemReasonStyle}" />
+                    <ItemsControl Grid.Row="1" Grid.Column="2" ItemsSource="{Binding AdditionalReasons}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource ConflictProblemReasonStyle}" /></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+                <Line x:Name="HealthCardDivider" Style="{StaticResource ConflictCardDividerStyle}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="HealthCardDivider" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
+                    <Setter TargetName="HealthExpandableHeader" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="HealthReadProblemHeader" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="HealthCardDivider" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
+            <StackPanel Background="{StaticResource SurfaceBrush}">
+                <Border x:Name="HealthFileSurface" Style="{StaticResource ConflictFileSurfaceStyle}"
+                        ToolTip="{Binding Issue.Path}" AutomationProperties.Name="{Binding Issue.Summary}" Focusable="True"
+                        ContextMenuOpening="HealthContextMenu_Opening">
+                    <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
+                    <StackPanel>
+                        <TextBlock x:Name="FindingName" Text="{Binding FileName}" Style="{StaticResource BodyTextStyle}"
+                                   FontSize="{StaticResource FontSizeBodyLarge}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="FindingPath" Text="{Binding Issue.Path}" TextTrimming="CharacterEllipsis"
+                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock x:Name="FindingSummary" Text="{Binding Issue.Summary}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="FindingEntry" Text="{Binding Issue.EntryName}" FontSize="{StaticResource FontSizeSmall}"
+                                   Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Issue.EntryName}" />
+                    </StackPanel>
+                </Border>
+                <Line Style="{StaticResource ConflictCardDividerStyle}" Visibility="{Binding IsCardEnd, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding FileName}" Value=""><Setter TargetName="FindingName" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding Issue.Path}" Value=""><Setter TargetName="FindingPath" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding Issue.EntryName}" Value="{x:Null}"><Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
+                    <Setter TargetName="HealthFileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" />
+                    <Setter TargetName="FindingSummary" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
         <DataTemplate x:Key="ConflictFileTemplate">
-            <Border x:Name="FileSurface" Background="#F3F1ED" Margin="20,0,0,0" Padding="38,10,10,10" ToolTip="{Binding FilePath}" ContextMenuOpening="FileContextMenu_Opening" MouseLeftButtonUp="ConflictFileSurface_MouseLeftButtonUp">
+            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath}" ContextMenuOpening="FileContextMenu_Opening" MouseLeftButtonUp="ConflictFileSurface_MouseLeftButtonUp">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -372,7 +503,7 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsProblemFileContent}" Value="True"><Setter TargetName="FileSurface" Property="Margin" Value="0" /><Setter TargetName="FileSurface" Property="Padding" Value="38,4,10,10" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsProblemFileContent}" Value="True"><Setter TargetName="FileSurface" Property="Margin" Value="0" /><Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" /></DataTrigger>
                 <DataTrigger Binding="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
                     <Setter TargetName="FileSelection" Property="Visibility" Value="Visible" />
                     <Setter TargetName="FileSurface" Property="Padding" Value="12,10,10,10" />
@@ -546,7 +677,7 @@
                             </Style.Triggers>
                         </Style></ContentControl.Style>
                     </ContentControl>
-                    <Line Grid.Row="1" Height="1" Margin="20,0,0,10" X1="0" X2="1" Stretch="Fill" Stroke="{StaticResource BorderBrush}" StrokeDashArray="2,4" StrokeThickness="1" SnapsToDevicePixels="True" Visibility="{Binding IsCardEnd, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Line Grid.Row="1" Style="{StaticResource ConflictCardDividerStyle}" Visibility="{Binding IsCardEnd, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -601,7 +732,7 @@
                             <TextBlock Text="健康性检查" FontSize="22" FontWeight="SemiBold" />
                             <TextBlock Margin="0,8,0,0" Text="检查文件结构、读取状态与未完成项" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="暂未开放" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                        <Button Grid.Row="2" VerticalAlignment="Bottom" Content="进入检查 →" Command="{Binding OpenConflictSectionCommand}" CommandParameter="health" Style="{StaticResource ConflictOverviewActionStyle}" AutomationProperties.Name="进入健康性检查" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">
@@ -624,7 +755,7 @@
             <TextBlock Margin="0,28,0,12" Text="{Binding ConflictUnavailableTitle}" FontSize="23" FontWeight="SemiBold" />
             <Border Style="{StaticResource CardStyle}"><TextBlock Text="尚未开放" Foreground="{StaticResource MutedBrush}" /></Border>
         </StackPanel>
-        <Grid Margin="28,18,28,28" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <Grid Margin="28,18,28,28" Visibility="{Binding IsConflictWorkPage, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="31*" MinWidth="300" MaxWidth="346.6666666666667" /><ColumnDefinition Width="16" /><ColumnDefinition Width="69*" /></Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="24" /><RowDefinition Height="*" /></Grid.RowDefinitions>
@@ -652,19 +783,59 @@
                                 </Grid>
                             </DataTemplate></ListBox.ItemTemplate></ListBox>
                         <StackPanel Grid.Row="3" Margin="0,12,0,0">
-                            <ProgressBar Height="7" Maximum="{Binding ConflictProgressMaximum, Mode=OneWay}" Value="{Binding ConflictCompleted, Mode=OneWay}" IsIndeterminate="{Binding ConflictIndeterminate, Mode=OneWay}" Visibility="{Binding IsConflictScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <ProgressBar Height="7" Maximum="{Binding ConflictProgressMaximum, Mode=OneWay}" Value="{Binding ConflictCompleted, Mode=OneWay}" IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
-                                <TextBlock Text="{Binding ConflictStatus}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-                                <TextBlock x:Name="ConflictProgressText" Text="{Binding ConflictProgressText}" Margin="8,0,0,0" Style="{StaticResource SectionTitleTextStyle}" />
+                                <TextBlock Text="{Binding ConflictWorkStatus}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="ConflictProgressText" Text="{Binding ConflictWorkProgressText}" Margin="8,0,0,0" Style="{StaticResource SectionTitleTextStyle}" />
                             </StackPanel>
-                            <TextBlock Text="{Binding ConflictPhase}" Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" />
-                            <Button Margin="0,14,0,0" Content="开始扫描" Command="{Binding StartConflictScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Visibility="{Binding IsConflictNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <Button Margin="0,14,0,0" Content="取消扫描" Command="{Binding CancelConflictScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding IsConflictScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding ConflictWorkPhase}" Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" />
+                            <Button Margin="0,14,0,0" Content="开始扫描" Command="{Binding StartConflictWorkScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Button Margin="0,14,0,0" Content="取消扫描" Command="{Binding CancelConflictWorkScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
                     </Grid>
                 </Border>
             </Grid>
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0">
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0" Visibility="{Binding IsConflictHealth, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Border Margin="{StaticResource HealthResultsHeaderMargin}" BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="{StaticResource HealthResultsHeaderBorderThickness}">
+                        <StackPanel>
+                            <Border Padding="{StaticResource HealthResultsHeaderPadding}">
+                                <TextBlock Text="健康性检查" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeSectionTitle}" />
+                            </Border>
+                            <Border Padding="{StaticResource HealthSeverityTabsPadding}" Height="{StaticResource HealthSeverityTabsHeight}">
+                                <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsHealthComplete}">
+                                    <Button x:Name="HealthAllSeverityFilter" Content="全部" Tag="{Binding IsAllHealthSeveritiesSelected}" Click="HealthSeverityFilter_Click"
+                                            Style="{StaticResource ConflictAllFilterStyle}" Margin="{StaticResource HealthAllSeverityTabMargin}" AutomationProperties.Name="全部" />
+                                    <Button x:Name="HealthAbnormalSeverityFilter" Content="异常" CommandParameter="{x:Static health:HealthIssueSeverity.Abnormal}"
+                                            Tag="{Binding IsAbnormalHealthSeveritySelected}" Click="HealthSeverityFilter_Click"
+                                            Style="{StaticResource ConflictQuickFilterStyle}" Margin="{StaticResource HealthAbnormalSeverityTabMargin}" AutomationProperties.Name="异常" />
+                                    <Button x:Name="HealthRiskSeverityFilter" Content="有隐患" CommandParameter="{x:Static health:HealthIssueSeverity.Risk}"
+                                            Tag="{Binding IsRiskHealthSeveritySelected}" Click="HealthSeverityFilter_Click"
+                                            Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="有隐患" />
+                                    <Button x:Name="HealthNoEffectSeverityFilter" Content="不影响" CommandParameter="{x:Static health:HealthIssueSeverity.NoEffect}"
+                                            Tag="{Binding IsNoEffectHealthSeveritySelected}" Click="HealthSeverityFilter_Click"
+                                            Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="不影响" />
+                                    <Button x:Name="HealthIncompleteSeverityFilter" Content="未分析" CommandParameter="{x:Static health:HealthIssueSeverity.Incomplete}"
+                                            Tag="{Binding IsIncompleteHealthSeveritySelected}" Click="HealthSeverityFilter_Click"
+                                            Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="未分析" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <Grid Grid.Row="1" ClipToBounds="True">
+                        <ListBox x:Name="HealthRowsList" Padding="{StaticResource ConflictResultsListPadding}" ItemsSource="{Binding HealthRows}"
+                                 Style="{StaticResource ConflictListStyle}" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="健康检查结果">
+                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
+                        </ListBox>
+                        <TextBlock Text="{Binding HealthPlaceholderText}" Foreground="{StaticResource MutedBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowHealthPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid Margin="20,16,10,3.48">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -739,7 +910,7 @@
                     <Grid x:Name="TechnicalViewport" ClipToBounds="True" Background="Transparent" Focusable="True"
                           FocusVisualStyle="{x:Null}" KeyboardNavigation.IsTabStop="False">
                         <TextBlock Text="{Binding ConflictStatus}" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowConflictPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <ListBox x:Name="ConflictRowsList" Padding="20,6,8,12" ItemsSource="{Binding ConflictRows}" ItemTemplate="{StaticResource ConflictRowTemplate}" VirtualizingPanel.ScrollUnit="Pixel"
+                        <ListBox x:Name="ConflictRowsList" Padding="{StaticResource ConflictResultsListPadding}" ItemsSource="{Binding ConflictRows}" ItemTemplate="{StaticResource ConflictRowTemplate}" VirtualizingPanel.ScrollUnit="Pixel"
                                  PreviewMouseWheel="TechnicalOverlay_PreviewMouseWheel" PreviewMouseDown="TechnicalResults_PreviewMouseDown" PreviewKeyDown="TechnicalResults_PreviewKeyDown"
                                  Loaded="TechnicalResults_Loaded" Unloaded="TechnicalResults_Unloaded" LayoutUpdated="TechnicalResults_LayoutUpdated">
                             <ListBox.Style>

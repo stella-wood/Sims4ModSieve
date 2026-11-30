@@ -1,0 +1,263 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Core.Conflicts;
+using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Scripts;
+
+namespace Sims4ModSieve.Core.Tests.Health;
+
+[TestClass]
+public sealed class HealthCheckServiceTests
+{
+    private static readonly string Mods = Path.GetFullPath(Path.Combine("health-tests", "Mods"));
+    private static string InMods(params string[] parts) => Path.Combine([Mods, .. parts]);
+
+    [TestMethod]
+    [DataRow(".package", 5, false)]
+    [DataRow(".package", 6, true)]
+    [DataRow(".ts4script", 0, false)]
+    [DataRow(".ts4script", 1, false)]
+    [DataRow(".ts4script", 2, true)]
+    [DataRow(".PACKAGE", 6, true)]
+    public void DepthUsesModsRootAndExactBoundaries(string extension, int depth, bool expected)
+    {
+        var path = Path.Combine([Mods, .. Enumerable.Range(0, depth).Select(index => "d" + index), "a" + extension]);
+        var report = Analyze(files: [new(path)]);
+        Assert.AreEqual(expected, report.Issues.Any(issue => issue.Group == HealthIssueGroup.Structure));
+    }
+
+    [TestMethod]
+    public void OutsideModsDoesNotUseDepthOrArchiveRules()
+    {
+        var outside = Path.GetFullPath(Path.Combine("health-tests", "Mods-backup", "a", "b", "c"));
+        var report = Analyze(files: [new(Path.Combine(outside, "mod.ts4script")), new(Path.Combine(outside, "mod.zip"))]);
+        Assert.IsTrue(report.HasNoProblems);
+    }
+
+    [TestMethod]
+    [DataRow(".part")]
+    [DataRow(".crdownload")]
+    [DataRow(".tmp")]
+    [DataRow(".download")]
+    [DataRow(".PART")]
+    public void DownloadResiduesAreUnfinishedItems(string extension)
+    {
+        var report = Analyze(files: [new(InMods("mod.package" + extension))]);
+        Assert.AreEqual("health-download-residue", report.Issues.Single().Code);
+        Assert.AreEqual(HealthIssueGroup.Unfinished, report.Issues.Single().Group);
+    }
+
+    [TestMethod]
+    [DataRow(".zip")]
+    [DataRow(".rar")]
+    [DataRow(".7z")]
+    [DataRow(".ZIP")]
+    public void ArchivesInModsAreUnfinishedItems(string extension) =>
+        Assert.AreEqual("health-unextracted-archive", Analyze(files: [new(InMods("mod" + extension))]).Issues.Single().Code);
+
+    [TestMethod]
+    public void ScriptArchiveAndOtherExtensionsAreNotUnextractedDownloads()
+    {
+        var report = Analyze(files: [new(InMods("mod.ts4script")), new(InMods("Resource.cfg")), new(InMods("readme.txt"))]);
+        Assert.IsTrue(report.HasNoProblems);
+    }
+
+    [TestMethod]
+    public void NestedEmptyDirectoriesOnlyReportOutermostAndNeverRoots()
+    {
+        var outer = InMods("empty");
+        var inner = InMods("empty", "inner");
+        var report = Analyze(directories: [new(Mods, [outer]), new(outer, [inner]), new(inner, [])]);
+        CollectionAssert.AreEqual(new[] { outer }, report.Issues.Select(issue => issue.Path).ToArray());
+        Assert.IsFalse(report.HasNoProblems);
+        Assert.IsTrue(report.IsComplete);
+    }
+
+    [TestMethod]
+    public void SourceRootsAndApplicationSubtreeAreExcluded()
+    {
+        var source = InMods("source");
+        var app = InMods("Sieve");
+        var appChild = Path.Combine(app, "empty");
+        var report = Analyze(directories: [new(Mods, [source, app]), new(source, []), new(app, [appChild]), new(appChild, [])],
+            extraSources: [new("child", source, 1, source, true, false)], applicationDirectory: app);
+        Assert.IsTrue(report.HasNoProblems);
+    }
+
+    [TestMethod]
+    public void AnyFileIncludingHiddenDisabledAndUnknownPreventsEmptyDirectory()
+    {
+        foreach (var name in new[] { ".hidden", "mod.package.off", "readme.txt" })
+        {
+            var outer = InMods("not-empty");
+            var report = Analyze(files: [new(Path.Combine(outer, name))], directories: [new(Mods, [outer]), new(outer, [Path.Combine(outer, name)])]);
+            Assert.IsTrue(report.HasNoProblems, name);
+        }
+    }
+
+    [TestMethod]
+    public void UnvisitedChildOrSkippedLinkNeverProvesParentEmpty()
+    {
+        var outer = InMods("outer");
+        var unknown = InMods("outer", "unknown");
+        foreach (var skipped in new IReadOnlyList<string>[] { [], [unknown] })
+        {
+            var report = Analyze(directories: [new(Mods, [outer]), new(outer, [unknown])], skipped: skipped);
+            Assert.IsFalse(report.Issues.Any(issue => issue.Code == "health-empty-directory"));
+        }
+        var linkReport = Analyze(directories: [new(Mods, [outer]), new(outer, [])], skipped: [outer]);
+        Assert.IsFalse(linkReport.Issues.Any(issue => issue.Code == "health-empty-directory"));
+        Assert.IsFalse(linkReport.HasNoProblems);
+    }
+
+    [TestMethod]
+    [DataRow(PackageReadIssueCode.TooSmallForHeader)]
+    [DataRow(PackageReadIssueCode.MagicMismatch)]
+    [DataRow(PackageReadIssueCode.IndexOutOfBounds)]
+    [DataRow(PackageReadIssueCode.IndexSizeMismatch)]
+    [DataRow(ScriptArchiveIssueCode.NotZip)]
+    [DataRow(ScriptArchiveIssueCode.Corrupt)]
+    public void StructuralFailuresSuggestPossibleDamage(string code)
+    {
+        var report = WithCode(code);
+        Assert.AreEqual("可能下载不完整或已损坏，建议重新下载", report.Issues.Single().Summary);
+        Assert.IsFalse(report.HasNoProblems);
+    }
+
+    [TestMethod]
+    [DataRow(PackageReadIssueCode.UnsupportedVersion)]
+    [DataRow(PackageReadIssueCode.UnsupportedIndexVersion)]
+    [DataRow(ScriptArchiveIssueCode.Zip64Unsupported)]
+    [DataRow(ScriptArchiveIssueCode.PycUnsupported)]
+    [DataRow(ScriptArchiveIssueCode.PycStale)]
+    [DataRow(ScriptArchiveIssueCode.PycTimestampUnknown)]
+    public void UnsupportedFormatsDoNotClaimDamage(string code)
+    {
+        var issue = WithCode(code).Issues.Single();
+        Assert.IsTrue(issue.Summary.Contains("暂不支持", StringComparison.Ordinal));
+        Assert.IsFalse(issue.Summary.Contains("损坏", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(PackageReadIssueCode.TooLarge)]
+    [DataRow(PackageReadIssueCode.ResourceCountExceedsLimit)]
+    [DataRow(ScriptArchiveIssueCode.TooLarge)]
+    [DataRow(ScriptArchiveIssueCode.EntryCountExceedsLimit)]
+    [DataRow(ScriptArchiveIssueCode.EntrySizeExceedsLimit)]
+    [DataRow(ScriptArchiveIssueCode.BudgetExhausted)]
+    public void LimitsAndBudgetsRemainUnchecked(string code)
+    {
+        var report = WithCode(code);
+        Assert.AreEqual("超过本工具的检查上限，未完成检查", report.Issues.Single().Summary);
+        Assert.IsFalse(report.IsComplete);
+    }
+
+    [TestMethod]
+    public void EntryCorruptKeepsUncertaintyAndEntryName()
+    {
+        var issue = WithCode(ScriptArchiveIssueCode.EntryCorrupt).Issues.Single();
+        Assert.AreEqual("module.pyc", issue.EntryName);
+        Assert.IsTrue(issue.Summary.Contains("可能损坏、加密", StringComparison.Ordinal));
+        Assert.IsFalse(issue.Summary.Contains("建议重新下载", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(PackageReadIssueCode.AccessFailed)]
+    [DataRow(PackageReadIssueCode.NotFound)]
+    [DataRow(PackageReadIssueCode.PathInvalid)]
+    [DataRow(PackageReadIssueCode.ChangedDuringRead)]
+    [DataRow(PackageReadIssueCode.IndexReadFailed)]
+    [DataRow(PackageReadIssueCode.DuplicateResourceKeys)]
+    [DataRow(ScriptArchiveIssueCode.AccessFailed)]
+    [DataRow(ScriptArchiveIssueCode.ChangedDuringRead)]
+    [DataRow(ScriptArchiveIssueCode.UnexpectedError)]
+    [DataRow("directory-enumeration-failed")]
+    [DataRow("entry-metadata-failed")]
+    [DataRow("reparse-point-skipped")]
+    [DataRow("future-unknown-code")]
+    public void OtherReadFailuresCannotProduceHealthyResult(string code)
+    {
+        var report = WithCode(code);
+        Assert.IsFalse(report.HasNoProblems);
+        Assert.IsFalse(report.IsComplete);
+        Assert.IsFalse(report.Issues.Single().Summary.Contains("损坏", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void FindingSeveritySeparatesGameImpactFromReadLimits()
+    {
+        var report = Analyze(
+            files: [new(InMods("a", "b", "mod.ts4script")),
+                new(InMods("a", "b", "c", "d", "e", "f", "mod.package")),
+                new(InMods("download.part")), new(InMods("bundle.zip"))],
+            directories: [new(InMods("empty"), [])],
+            packageIssues: [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, InMods("bad.package"), ""),
+                new(PackageReadIssueCode.UnsupportedVersion, PackageConflictScanIssueStage.IndexRead, InMods("version.package"), ""),
+                new(PackageReadIssueCode.DuplicateResourceKeys, PackageConflictScanIssueStage.IndexRead, InMods("keys.package"), "")]);
+        var readings = report.Issues.ToDictionary(issue => issue.Code, issue => (issue.Kind, issue.Severity));
+        Assert.AreEqual((HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Abnormal), readings["health-script-too-deep"]);
+        Assert.AreEqual((HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Risk), readings["health-package-too-deep"]);
+        Assert.AreEqual((HealthIssueKind.DownloadResidue, HealthIssueSeverity.Risk), readings["health-download-residue"]);
+        Assert.AreEqual((HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk), readings["health-unextracted-archive"]);
+        Assert.AreEqual((HealthIssueKind.EmptyDirectory, HealthIssueSeverity.NoEffect), readings["health-empty-directory"]);
+        Assert.AreEqual((HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal), readings[PackageReadIssueCode.MagicMismatch]);
+        Assert.AreEqual((HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete), readings[PackageReadIssueCode.UnsupportedVersion]);
+        Assert.AreEqual((HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete), readings[PackageReadIssueCode.DuplicateResourceKeys]);
+        Assert.IsFalse(report.IsComplete);
+    }
+
+    [TestMethod]
+    public void DuplicateRangeIssuesAreMergedWithoutUsingRawMessages()
+    {
+        var report = Analyze(packageIssues: [new("directory-enumeration-failed", PackageConflictScanIssueStage.Discovery, Mods, "raw secret detail")],
+            scriptIssues: [new("directory-enumeration-failed", ScriptArchiveIssueStage.Discovery, Mods, "different raw detail")]);
+        Assert.AreEqual(1, report.Issues.Count);
+        Assert.IsFalse(report.Issues.Single().Summary.Contains("raw", StringComparison.Ordinal));
+        Assert.IsFalse(report.HasNoProblems);
+    }
+
+    [TestMethod]
+    public void MissingDiscoveryOrModsRootDoesNotMeanHealthy()
+    {
+        var packages = Packages(null, []);
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), null);
+        Assert.IsFalse(report.HasNoProblems);
+        Assert.IsFalse(report.IsComplete);
+        Assert.IsTrue(report.Issues.Any(issue => issue.Code == "health-discovery-unavailable"));
+        Assert.IsTrue(report.Issues.Any(issue => issue.Code == "health-mods-root-unavailable"));
+    }
+
+    [TestMethod]
+    public void CompleteCleanScanHasExplicitHealthyResult() => Assert.IsTrue(Analyze().HasNoProblems);
+
+    [TestMethod]
+    public void CancellationDoesNotPublishPartialReport()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.ThrowsExactly<OperationCanceledException>(() => new HealthCheckService().Analyze(
+            Packages(new([], [], []), []), Scripts([]), Mods, cancellation.Token));
+    }
+
+    private static HealthCheckReport WithCode(string code) => code.StartsWith("script-", StringComparison.Ordinal)
+        ? Analyze(scriptIssues: [new(code, ScriptArchiveIssueStage.Entry, InMods("a.ts4script"), "untrusted", EntryName: "module.pyc")])
+        : Analyze(packageIssues: [new(code, PackageConflictScanIssueStage.IndexRead, InMods("a.package"), "untrusted")]);
+
+    private static HealthCheckReport Analyze(IReadOnlyList<HealthFile>? files = null,
+        IReadOnlyList<HealthDirectory>? directories = null, IReadOnlyList<string>? skipped = null,
+        IReadOnlyList<PackageConflictScanIssue>? packageIssues = null, IReadOnlyList<ScriptArchiveIssue>? scriptIssues = null,
+        IReadOnlyList<ScanSourceSnapshot>? extraSources = null, string? applicationDirectory = null)
+    {
+        var packages = Packages(new(files ?? [], directories ?? [], skipped ?? [], applicationDirectory), packageIssues ?? []);
+        if (extraSources is not null) packages = packages with { Sources = [.. packages.Sources, .. extraSources] };
+        return new HealthCheckService().Analyze(packages, Scripts(scriptIssues ?? []), Mods);
+    }
+
+    private static PackageConflictScanReport Packages(HealthDiscoverySnapshot? discovery, IReadOnlyList<PackageConflictScanIssue> issues) =>
+        new(DateTime.UnixEpoch, DateTime.UnixEpoch, [new("mods", Mods, 0, "Mods", false, false)], 0, 0, [], [], issues)
+        { HealthDiscovery = discovery };
+
+    private static ScriptModuleScanReport Scripts(IReadOnlyList<ScriptArchiveIssue> issues) =>
+        new(DateTime.UnixEpoch, DateTime.UnixEpoch, [], ScriptModuleLimits.Default, 0, 0, [], 0, [], issues, 0);
+}

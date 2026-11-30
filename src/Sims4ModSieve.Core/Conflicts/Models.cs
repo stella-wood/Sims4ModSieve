@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Health;
 
 namespace Sims4ModSieve.Core.Conflicts;
 
@@ -17,6 +18,7 @@ public sealed record PackageConflictScanRequest(
     int? MaxDegreeOfParallelism = null)
 {
     public ConflictScanOptions? Options { get; init; }
+    public bool CollectHealthData { get; init; }
 }
 
 public enum PackageConflictScanPhase
@@ -153,6 +155,8 @@ public sealed record PackageConflictScanReport(
         ReadOnlyLists.Freeze(Array.Empty<PackageResourceInventory>());
 
     public int IncompletePackageCount => IncompletePackagePaths.Count;
+
+    public HealthDiscoverySnapshot? HealthDiscovery { get; init; }
 }
 
 internal static class ReadOnlyLists

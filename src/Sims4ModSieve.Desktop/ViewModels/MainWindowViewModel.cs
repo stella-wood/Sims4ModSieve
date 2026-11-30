@@ -847,8 +847,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         else
         {
             if (ConflictSources.Count == 0) ResetConflictSession();
+            RefreshHealthSourceWarnings();
             OnPropertyChanged(nameof(ConflictSources));
             StartConflictScanCommand?.RaiseCanExecuteChanged();
+            StartHealthScanCommand?.RaiseCanExecuteChanged();
         }
         RefreshApplicationLocationWarning();
         RefreshLinkTargetActions();
@@ -860,6 +862,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             StartScanCommand.RaiseCanExecuteChanged();
             StartConflictScanCommand?.RaiseCanExecuteChanged();
+            StartHealthScanCommand?.RaiseCanExecuteChanged();
             RefreshApplicationLocationWarning();
             RefreshLinkTargetActions();
         }
@@ -873,6 +876,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot!);
+        RefreshHealthSourceWarnings();
     }
 
     private bool TrySaveFolder(string kind, string? path) => TryUpdateSettings(settings =>
@@ -1013,6 +1017,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CancelScanCommand.RaiseCanExecuteChanged();
         StartConflictScanCommand?.RaiseCanExecuteChanged();
         CancelConflictScanCommand?.RaiseCanExecuteChanged();
+        RefreshHealthResults();
         ConflictBackCommand?.RaiseCanExecuteChanged();
         OpenConflictSectionCommand?.RaiseCanExecuteChanged();
         IgnoreConflictCommand?.RaiseCanExecuteChanged();

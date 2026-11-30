@@ -28,12 +28,12 @@ public sealed class MainWindowViewModelTests
         model.OpenConflictCommand.Execute(null);
         Assert.AreEqual(section, model.ConflictSection);
         Assert.IsFalse(model.IsConflictOverview);
-        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : model.IsConflictUnavailable);
+        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : section == "health" ? model.IsConflictHealth : model.IsConflictUnavailable);
         model.OpenDuplicateScannerCommand.Execute(null);
         model.OpenConflictCommand.Execute(null);
         model.OpenConflictCommand.Execute(null);
         Assert.AreEqual(section, model.ConflictSection);
-        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : model.IsConflictUnavailable);
+        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : section == "health" ? model.IsConflictHealth : model.IsConflictUnavailable);
 
         model.ConflictBackCommand.Execute(null);
         Assert.IsTrue(model.IsConflictOverview);

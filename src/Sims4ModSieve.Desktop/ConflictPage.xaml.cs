@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.ViewModels;
 
 namespace Sims4ModSieve.Desktop;
@@ -32,6 +33,8 @@ public partial class ConflictPage : UserControl
     public ConflictPage()
     {
         InitializeComponent();
+        ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) => CloseFileMenu();
+        HealthRowsList.IsVisibleChanged += (_, _) => { if (!HealthRowsList.IsVisible) CloseFileMenu(); };
         resultTransitions = new(TechnicalViewport, ConflictRowsList);
         ConflictPathSearch.SubmitQuery = query => { if (DataContext is MainWindowViewModel model) model.SubmitConflictSearch(query); };
         ConflictPathSearch.CancelResultTransition = resultTransitions.CancelSwitch;
@@ -76,6 +79,37 @@ public partial class ConflictPage : UserControl
     {
         if (fileMenu is not null) fileMenu.IsOpen = false;
         fileMenu = null;
+    }
+
+    private void HealthContextMenu_Opening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not Border { DataContext: HealthFindingRow { Issue: var issue }, ContextMenu: { } menu }
+            || DataContext is not MainWindowViewModel model || model.IsBusy) { e.Handled = true; return; }
+        CloseFileMenu();
+        fileMenu = menu;
+        menu.Items.Clear();
+        foreach (var (text, command) in new[] { ("复制完整路径", model.CopyHealthPathCommand), ("打开所在文件夹", model.OpenHealthFolderCommand) })
+            menu.Items.Add(new MenuItem { Header = text, Command = command, CommandParameter = issue, Style = (Style)FindResource("FileMenuItemStyle") });
+    }
+
+    private void HealthExpandToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: HealthGroupHeader header } button
+            || DataContext is not MainWindowViewModel model) return;
+        var viewport = ResultListViewport.Capture(HealthRowsList);
+        var top = viewport?.Container(header) is { } container ? viewport.Top(container) : 0;
+        var restoreFocus = button.IsKeyboardFocused;
+        if (model.ToggleHealthGroup(header) is not { } updated || viewport is null) return;
+        viewport.Restore(updated, top);
+        if (restoreFocus && viewport.Container(updated) is { } item)
+            ResultListViewport.FindChild<Button>(item)?.Focus();
+    }
+
+    private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && DataContext is MainWindowViewModel model
+            && model.SelectHealthSeverity(button.CommandParameter as HealthIssueSeverity?))
+            ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();
     }
 
     private void FileContextMenu_Opening(object sender, ContextMenuEventArgs e)

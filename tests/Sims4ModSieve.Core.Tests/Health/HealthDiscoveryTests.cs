@@ -1,0 +1,141 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Core.Conflicts;
+using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Scripts;
+using Sims4ModSieve.Core.Tests.Conflicts;
+
+namespace Sims4ModSieve.Core.Tests.Health;
+
+[TestClass]
+public sealed class HealthDiscoveryTests
+{
+    [TestMethod]
+    public async Task CollectionKeepsNonModFilesWithoutExtraEnumerationOrContentReads()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var empty = temp.CreateDirectory("Mods", "empty", "inner");
+        var paths = new[] { "a.package", "b.ts4script", "archive.ZIP", "download.part", ".hidden", "mod.package.off" }
+            .Select(name => temp.WriteFile(Path.Combine("Mods", name), "not parsed by discovery")).ToArray();
+        var fileSystem = new ObservedFileSystem();
+        var reader = new FakePackageIndexReader();
+        var scanner = new PackageConflictScanner(fileSystem, reader);
+        var baseline = await scanner.ScanAsync(new([new("mods", mods)]));
+        var baselineVisits = fileSystem.Visits.ToDictionary(pair => pair.Key, pair => pair.Value);
+        fileSystem.Visits.Clear();
+        var report = await scanner.ScanAsync(new([new("mods", mods)]) { CollectHealthData = true });
+
+        Assert.IsNull(baseline.HealthDiscovery);
+        Assert.IsNotNull(report.HealthDiscovery);
+        CollectionAssert.AreEquivalent(paths, report.HealthDiscovery.Files.Select(file => file.Path).ToArray());
+        Assert.IsTrue(report.HealthDiscovery.Directories.Any(directory => directory.Path == empty && directory.Entries.Count == 0));
+        Assert.AreEqual(baseline.DiscoveredPackageCount, report.DiscoveredPackageCount);
+        Assert.AreEqual(baseline.AnalyzedPackageCount, report.AnalyzedPackageCount);
+        Assert.AreEqual(baseline.Issues.Count, report.Issues.Count);
+        Assert.AreEqual(baselineVisits.Count, fileSystem.Visits.Count);
+        foreach (var (path, count) in baselineVisits) Assert.AreEqual(count, fileSystem.Visits[path], path);
+        Assert.IsTrue(fileSystem.Visits.Values.All(count => count == 1));
+        Assert.AreEqual(0, fileSystem.ContentReads);
+        Assert.AreEqual(2, reader.ReadCounts.Values.Sum());
+        Assert.IsNotNull(report.HealthDiscovery.Files.Single(file => file.Path.EndsWith("a.package", StringComparison.Ordinal)).Stamp);
+    }
+
+    [TestMethod]
+    public async Task OverlappingSourcesVisitDirectoriesOnceAndProtectEachSourceRoot()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var source = temp.CreateDirectory("Mods", "child");
+        var leaf = temp.CreateDirectory("Mods", "child", "leaf");
+        var fileSystem = new ObservedFileSystem();
+        var report = await new PackageConflictScanner(fileSystem, new FakePackageIndexReader()).ScanAsync(
+            new([new("mods", mods), new("child", source)]) { CollectHealthData = true });
+        var health = Analyze(report, mods);
+        CollectionAssert.AreEqual(new[] { leaf }, health.Issues.Where(issue => issue.Code == "health-empty-directory").Select(issue => issue.Path).ToArray());
+        Assert.IsTrue(fileSystem.Visits.Values.All(count => count == 1));
+    }
+
+    [TestMethod]
+    [DataRow("directory")]
+    [DataRow("metadata")]
+    [DataRow("link")]
+    [DataRow("program")]
+    public async Task FailedOrSkippedChildrenCannotMakeParentEmpty(string kind)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var outer = temp.CreateDirectory("Mods", "outer");
+        var child = temp.CreateDirectory("Mods", "outer", kind == "program" ? "Assets" : "child");
+        var fileSystem = new ObservedFileSystem
+        {
+            DeniedDirectory = kind == "directory" ? child : null,
+            DeniedMetadata = kind == "metadata" ? child : null,
+            Link = kind == "link" ? child : null,
+        };
+        var report = await new PackageConflictScanner(fileSystem, new FakePackageIndexReader(),
+            kind == "program" ? outer : null).ScanAsync(new([new("mods", mods)]) { CollectHealthData = true });
+        var health = Analyze(report, mods);
+        Assert.IsFalse(health.Issues.Any(issue => issue.Code == "health-empty-directory"));
+        Assert.IsFalse(health.HasNoProblems);
+        Assert.IsFalse(health.IsComplete);
+    }
+
+    [TestMethod]
+    public async Task AnalysisUsesSnapshotWithoutReadingDirectoriesAgain()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var empty = temp.CreateDirectory("Mods", "empty");
+        var fileSystem = new ObservedFileSystem();
+        var report = await new PackageConflictScanner(fileSystem, new FakePackageIndexReader())
+            .ScanAsync(new([new("mods", mods)]) { CollectHealthData = true });
+        var visits = fileSystem.Visits.Values.Sum();
+        File.WriteAllText(Path.Combine(empty, "created-after-scan.txt"), "new file");
+        var health = Analyze(report, mods);
+        Assert.AreEqual(empty, health.Issues.Single().Path);
+        Assert.AreEqual(visits, fileSystem.Visits.Values.Sum());
+        Assert.AreEqual(0, fileSystem.ContentReads);
+    }
+
+    [TestMethod]
+    public async Task MissingSourceIsUncheckedRatherThanHealthy()
+    {
+        using var temp = new TempDirectory();
+        var missing = Path.Combine(temp.Path, "missing");
+        var packages = await new PackageConflictScanner(new PhysicalFileSystemAccess(), new FakePackageIndexReader())
+            .ScanAsync(new([new("missing", missing)]) { CollectHealthData = true });
+        var report = Analyze(packages, missing);
+        Assert.IsFalse(report.IsComplete);
+        Assert.IsFalse(report.HasNoProblems);
+        Assert.AreEqual("source-not-found", report.Issues.Single().Code);
+    }
+
+    private static HealthCheckReport Analyze(PackageConflictScanReport packages, string mods) =>
+        new HealthCheckService().Analyze(packages,
+            new(DateTime.UnixEpoch, DateTime.UnixEpoch, [], ScriptModuleLimits.Default, 0, 0, [], 0, [], [], 0), mods);
+
+    private sealed class ObservedFileSystem : IFileSystemAccess
+    {
+        private readonly PhysicalFileSystemAccess physical = new();
+        public Dictionary<string, int> Visits { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public int ContentReads { get; private set; }
+        public string? DeniedDirectory { get; init; }
+        public string? DeniedMetadata { get; init; }
+        public string? Link { get; init; }
+        public bool DirectoryExists(string path) => physical.DirectoryExists(path);
+        public IReadOnlyList<string> EnumerateFileSystemEntries(string directory)
+        {
+            Visits[directory] = Visits.GetValueOrDefault(directory) + 1;
+            if (directory == DeniedDirectory) throw new UnauthorizedAccessException("test denied directory");
+            return physical.EnumerateFileSystemEntries(directory);
+        }
+        public FileAttributes GetAttributes(string path)
+        {
+            if (path == DeniedMetadata) throw new UnauthorizedAccessException("test denied metadata");
+            return path == Link ? FileAttributes.Directory | FileAttributes.ReparsePoint : physical.GetAttributes(path);
+        }
+        public FileStamp GetFileStamp(string path) => physical.GetFileStamp(path);
+        public Stream OpenRead(string path) { ContentReads++; throw new InvalidOperationException("Discovery must not parse file content"); }
+    }
+}
