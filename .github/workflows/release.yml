@@ -1,0 +1,122 @@
+name: Release
+
+# 推一个 v 开头的 tag（例如 v0.3.0）时运行：
+# 核对版本 → 跑完整 CI（测试 + 打包）→ 建草稿 Release 并挂上安装包和 .sha256。
+# 只建草稿，不发布。点「Publish release」之前，已安装的程序不会收到更新。
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: check tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag must match project version and point at main
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+
+          project="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -n 1 | tr -d '[:space:]')"
+          if [ -z "$project" ]; then
+            echo "::error::Directory.Build.props 里没找到 <Version>。"
+            exit 1
+          fi
+          if [ "$version" != "$project" ]; then
+            echo "::error::tag 是 $tag，但代码里的版本号是 $project。先把 Directory.Build.props 改成 $version 并合进 main，再打 tag。"
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$tag 指向的提交不在 main 上。请在 main 最新的提交上打 tag。"
+            exit 1
+          fi
+
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "版本 $version，预发布：$prerelease"
+
+  ci:
+    needs: check-version
+    uses: ./.github/workflows/ci.yml
+
+  draft-release:
+    name: draft release
+    needs: [check-version, ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download installer and hash
+        uses: actions/download-artifact@v7
+        with:
+          name: Sims4ModSieve-win-x64
+          path: dist
+
+      - name: Create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+          PRERELEASE: ${{ needs.check-version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          setup="dist/Sims4ModSieve-${VERSION}-setup.exe"
+          if [ ! -f "$setup" ] || [ ! -f "$setup.sha256" ]; then
+            echo "::error::没找到 $setup 或它的 .sha256。"
+            ls -la dist
+            exit 1
+          fi
+
+          expected="$(tr -d '[:space:]' < "$setup.sha256" | tr '[:upper:]' '[:lower:]')"
+          actual="$(sha256sum "$setup" | cut -d ' ' -f 1)"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::.sha256 和安装包对不上（记录 $expected，实际 $actual）。"
+            exit 1
+          fi
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG 已经有 Release（可能是之前的草稿）。先在 Releases 页面删掉它再重跑。"
+            exit 1
+          fi
+
+          flags=(--draft --verify-tag --title "$TAG")
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+
+          notes="## Sims4ModSieve ${VERSION}
+
+          （发布前在这里写更新说明。）"
+
+          gh release create "$TAG" "$setup" "$setup.sha256" "${flags[@]}" --notes "$notes"
+          echo "草稿已建好：$TAG。去 Releases 页面写更新说明，再点 Publish release。"

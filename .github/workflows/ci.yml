@@ -6,6 +6,8 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+  # release.yml 打 tag 时调用，复用同一套测试和打包。
+  workflow_call:
 
 permissions:
   contents: read
