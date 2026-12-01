@@ -65,7 +65,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Func<string, bool>? confirmModChange = null,
         Func<DownloadedUpdate, Task>? startUpdate = null,
         long? conflictGroupingMemoryBudgetBytes = null,
-        string? scanCacheDirectory = null)
+        string? scanCacheDirectory = null,
+        Func<IReadOnlyList<ScanSource>, string?, Sims4ModSieve.Core.Health.HealthEnvironmentSnapshot>? readHealthEnvironment = null)
     {
         this.duplicateRunService = duplicateRunService;
         this.conflictDetailsCopy = conflictDetailsCopy ?? System.Windows.Clipboard.SetText;
@@ -88,6 +89,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         this.fileActionDialogs = fileActionDialogs ?? new FileActionDialogService();
         this.conflictGroupingMemoryBudgetBytes = conflictGroupingMemoryBudgetBytes;
         this.scanCacheDirectory = scanCacheDirectory;
+        this.readHealthEnvironment = readHealthEnvironment ?? ReadHealthEnvironment;
         this.unexpectedErrorHandler = unexpectedErrorHandler ?? new UnexpectedErrorHandler();
         this.packageConflictScanner = packageConflictScanner ?? new PackageConflictScanner(
             new PhysicalFileSystemAccess(), Sims4ModSieve.Packages.LlamaLogicPackageIndexReader.CreateDefault());
@@ -349,7 +351,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public bool HasFileActionStatus => !string.IsNullOrWhiteSpace(FileActionStatusText);
 
-    public bool CanUndoLastDelete => lastDeleteOwner != "conflict" && fileActionService.CanUndoLastDelete;
+    public bool CanUndoLastDelete => lastDeleteOwner is not ("conflict" or "health") && fileActionService.CanUndoLastDelete;
 
     private void LoadSettings()
     {
@@ -750,6 +752,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var snapshot = lastDeleteSnapshot;
         var generation = lastDeleteResultGeneration;
         var relatedSession = lastDeleteConflictSession;
+        var relatedHealthSession = lastDeleteHealthSession;
         var owner = lastDeleteOwner;
         var pending = new HashSet<string>(lastDeletePendingPaths, StringComparer.OrdinalIgnoreCase);
         var restoreViewport = ConflictViewportCaptureRequested?.Invoke(false);
@@ -761,7 +764,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             {
                 IReadOnlyList<string> duplicatePaths = result.CompletedPaths;
                 IReadOnlyList<string> conflictPaths = result.CompletedPaths;
-                if (owner == "conflict")
+                if (owner is "conflict" or "health")
                 {
                     var disabledByPath = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is not null)
                         .ToDictionary(record => record.Item.OriginalPath, record => record.DisabledMod!, StringComparer.OrdinalIgnoreCase);
@@ -779,6 +782,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
                         record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
                 }
                 pending.ExceptWith(result.CompletedPaths);
+                if (ReferenceEquals(relatedHealthSession, healthSession))
+                {
+                    if (result.RestoredRecords is { Count: > 0 } records) SynchronizeHealthRestoredRecords(records);
+                    else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue =>
+                        result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
+                }
                 if (ReferenceEquals(snapshot, lastDeleteSnapshot)) lastDeletePendingPaths.ExceptWith(result.CompletedPaths);
                 if (snapshot is not null && generation == resultGeneration)
                 {
@@ -798,10 +807,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
                     FileManagementFeedback = string.Join("\n", new[] { restoredText, FileManagementFeedback }.Where(text => text.Length > 0));
                 }
                 else if (owner == "conflict" && ReferenceEquals(relatedSession, conflictSession)) ConflictFileActionStatusText = restoredText;
-                else if (owner != "conflict" && generation == resultGeneration) FileActionStatusText = restoredText;
+                else if (owner == "health" && ReferenceEquals(relatedHealthSession, healthSession)) healthSession.ActionStatus = restoredText;
+                else if (owner is not ("conflict" or "health") && generation == resultGeneration) FileActionStatusText = restoredText;
             }
 
-            ShowFileActionFailures(result, "恢复");
+            if (owner == "health" && result.Failures.Count > 0) ShowHealthActionError(string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct()));
+            else ShowFileActionFailures(result, "恢复");
 
             if (!fileActionService.CanUndoLastDelete)
             {
@@ -817,6 +828,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void ShowFileActionFailures(FileActionBatchResult result, string action)
     {
+        if (action == "删除") SynchronizeHealthDeletedPaths(result.CompletedPaths);
         if (result.Failures.Count == 0) return;
         if (result.CompletedPaths.Count == 0)
         {
@@ -960,7 +972,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         resultGeneration++;
         scanCancellation?.Cancel();
-        if (lastDeleteOwner != "conflict") ClearFileActionHistory();
+        if (lastDeleteOwner is not ("conflict" or "health")) ClearFileActionHistory();
         FileActionStatusText = string.Empty;
         resultSession.Reset();
         IssueCount = 0;
@@ -981,9 +993,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         lastDeletePendingPaths.Clear();
         lastDeleteOwner = null;
         lastDeleteConflictSession = null;
+        lastDeleteHealthSession = null;
         FileActionStatusText = string.Empty;
         OnPropertyChanged(nameof(CanUndoConflictDelete));
         OnPropertyChanged(nameof(CanUndoLastDelete));
+        RefreshHealthResults();
         UndoLastDeleteCommand.RaiseCanExecuteChanged();
     }
 
@@ -991,6 +1005,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanUndoConflictDelete));
         OnPropertyChanged(nameof(CanUndoLastDelete));
+        RefreshHealthResults();
         RefreshResultCommands();
     }
 

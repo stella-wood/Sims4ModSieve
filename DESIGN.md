@@ -52,8 +52,8 @@
 | `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush` |
 | `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
 | `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 待迁移（9 处） |
-| `UpdateFailureToastBrush` | `#F8EFED` | 检查更新失败提示底色 | 关于页局部资源 |
-| `UpdateFailureToastTextBrush` | `#9F4944` | 检查更新失败提示文字 | 关于页局部资源 |
+| `UpdateFailureToastBrush` | `#F8EFED` | 关于页及健康检查错误提示底色 | `App.xaml` 共享资源 |
+| `UpdateFailureToastTextBrush` | `#9F4944` | 关于页及健康检查错误提示文字 | `App.xaml` 共享资源 |
 | `UpdateReleaseLinkBrush` | `#8068A3` | 「打开发布页」文字 | 关于页局部资源 |
 
 `#F8EFED`、`#F8F3E8`、`#88774E`、`#FBF8FC` 各只出现一两次，迁移时逐个看是并入上面的令牌还是新增，新增要先写进本表。

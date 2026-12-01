@@ -377,7 +377,7 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
-    public Task HealthPageRendersThreeGroupsAndContextMenuOnlyCopiesOrOpensTarget() => WpfTestHost.RunAsync(async () =>
+    public Task HealthPageRendersGroupsAndContextMenuUsesFileActions() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         var path = Path.Combine(fixture.Root, "中文文件.package");
@@ -419,11 +419,12 @@ public sealed class HealthCheckTests
         var menu = surface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
         var items = menu.Items.OfType<MenuItem>().ToArray();
-        CollectionAssert.AreEqual(new[] { "复制完整路径", "打开所在文件夹" }, items.Select(item => item.Header.ToString()).ToArray());
-        Assert.AreSame(model.CopyHealthPathCommand, items[0].Command);
-        Assert.AreSame(model.OpenHealthFolderCommand, items[1].Command);
+        CollectionAssert.AreEqual(new[] { "打开所在文件夹", "复制路径", "禁用", "删除", "忽略" }, items.Select(item => item.Header.ToString()).ToArray());
+        Assert.AreSame(model.OpenHealthFolderCommand, items[0].Command);
+        Assert.AreSame(model.CopyHealthPathCommand, items[1].Command);
+        Assert.IsTrue(items.All(item => item.IsEnabled), "缺少文件身份不能把应有菜单项置灰");
         Assert.IsTrue(items.All(item => ReferenceEquals(((HealthFindingRow)surface.DataContext).Issue, item.CommandParameter)));
-        await WpfTestHost.MoveMouseAsync(items[0]);
+        await WpfTestHost.MoveMouseAsync(items[1]);
         mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
         await Task.Delay(150);
@@ -456,6 +457,297 @@ public sealed class HealthCheckTests
         window.Close();
     });
 
+    [TestMethod]
+    [DataRow(".package")]
+    [DataRow(".ts4script")]
+    [DataRow(".zip")]
+    [DataRow(".part")]
+    [DataRow(".crdownload")]
+    [DataRow(".tmp")]
+    public Task HealthDeletionUsesSharedServiceAndUndoRestoresOnlyCurrentSession(string extension) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "待处理" + extension);
+        File.WriteAllText(path, "temporary test data");
+        fixture.Packages.Files = [new(path)];
+        if (extension is ".package" or ".ts4script")
+            fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "raw")];
+        var bin = new HealthRecycleBin();
+        var store = new FileManagementStore();
+        var dialogs = new HealthDialogs();
+        var actions = new FileActionService(bin, new PhysicalFileMetadataAccess(), store);
+        var model = fixture.CreateModel(actions: actions, dialogs: dialogs, management: store);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        Assert.IsNotNull(issue.Stamp?.Identity);
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        CollectionAssert.AreEqual(new[] { path }, bin.Deleted.ToArray());
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.AreEqual(1, dialogs.Confirmations);
+        Assert.AreEqual(1, store.Load().Deleted.Count);
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        Assert.IsFalse(model.CanUndoLastDelete);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(path));
+        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        Assert.IsFalse(model.CanUndoHealthDelete);
+        Assert.AreEqual(0, store.Load().Deleted.Count);
+
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        fixture.Packages.Files = [];
+        fixture.Packages.Issues = [];
+        await model.StartHealthScanCommand.ExecuteAsync();
+        Assert.IsFalse(model.CanUndoHealthDelete);
+        await model.RestoreManagedFilesAsync(store.Load().Deleted.Select(record => record.Id).ToArray());
+        Assert.IsTrue(File.Exists(path));
+        Assert.AreEqual(0, model.HealthRows.Count, "旧历史恢复不能回填新扫描");
+    });
+
+    [TestMethod]
+    public Task HealthActionFailuresRemainExecutableAndProduceToastWithoutFileChanges() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "download.part");
+        File.WriteAllText(path, "initial");
+        fixture.Packages.Files = [new(path)];
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess()), dialogs: new HealthDialogs());
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        File.WriteAllText(path, "changed after scan, much longer");
+        Assert.IsTrue(model.DeleteHealthFileCommand.CanExecute(issue));
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        StringAssert.Contains(model.HealthActionErrorText, "发生变化");
+        await WpfTestHost.LayoutAsync(window);
+        Assert.IsTrue(Descendants<Border>(window).Single(border => border.Name == "HealthActionToast").IsVisible);
+        Assert.AreEqual(0, bin.Deleted.Count);
+        Assert.IsTrue(File.Exists(path));
+        model.ToggleHealthFileEnabledCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        StringAssert.Contains(model.HealthActionErrorText, "只有 package 和 ts4script");
+        model.ConflictSources.Clear();
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        StringAssert.Contains(model.HealthActionErrorText, "过期");
+        Assert.AreEqual(0, bin.Deleted.Count);
+        window.Close();
+    });
+
+    [TestMethod]
+    public Task HealthFileIgnorePersistsAndSettingsRemovalRestoresBothViews() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "ignored.package");
+        File.WriteAllText(path, "temporary package");
+        fixture.Packages.Files = [new(path)];
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "raw")];
+        var store = new FileManagementStore(Path.Combine(fixture.Root, "settings"));
+        var model = fixture.CreateModel(management: store);
+        await model.StartConflictScanCommand.ExecuteAsync();
+        model.IgnoreHealthCommand.Execute(model.HealthReport!.Issues.Single());
+        await model.ConflictRowsRefreshTask;
+        Assert.AreEqual(path, store.Load().Ignored.Single().Path);
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.IsTrue(model.ConflictRows.All(row => row.File?.Path != path));
+        var restarted = fixture.CreateModel(management: new FileManagementStore(Path.Combine(fixture.Root, "settings")));
+        await restarted.StartConflictScanCommand.ExecuteAsync();
+        Assert.AreEqual(0, restarted.HealthRows.Count);
+        Assert.IsTrue(restarted.ConflictRows.All(row => row.File?.Path != path));
+        restarted.ToggleShowIgnoredHealthCommand.Execute(null);
+        Assert.AreEqual(1, restarted.HealthRows.OfType<HealthGroupHeader>().Count());
+        restarted.RemoveIgnoredFiles([path]);
+        await restarted.ConflictRowsRefreshTask;
+        Assert.AreEqual(0, store.Load().Ignored.Count);
+        Assert.AreEqual(1, restarted.HealthRows.OfType<HealthGroupHeader>().Count());
+        Assert.IsFalse(restarted.HealthRows.OfType<HealthGroupHeader>().Single().IsIgnored);
+        Assert.IsTrue(restarted.ConflictRows.Any(row => row.File?.Path == path));
+    });
+
+    [TestMethod]
+    public Task HealthDisableAndEnableKeepOriginalFactsAndCopyActualPath() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "mod.package");
+        File.WriteAllText(path, "temporary invalid package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "raw")];
+        string? copied = null;
+        var model = fixture.CreateModel(copy: text => copied = text, dialogs: new HealthDialogs());
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        model.ToggleHealthFileEnabledCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.IsFalse(File.Exists(path));
+        Assert.IsTrue(File.Exists(path + ".off"));
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        Assert.IsTrue(model.HealthRows.OfType<HealthFindingRow>().Single().IsDisabled);
+        model.CopyHealthPathCommand.Execute(issue);
+        Assert.AreEqual(path + ".off", copied);
+        Assert.IsFalse(model.CanUndoHealthDelete);
+        model.ToggleHealthFileEnabledCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.IsTrue(File.Exists(path));
+        Assert.IsFalse(model.HealthRows.OfType<HealthFindingRow>().Single().IsDisabled);
+        Assert.AreSame(issue, model.HealthReport!.Issues.Single());
+    });
+
+    [TestMethod]
+    public Task HealthArchiveDirectoryAndEnvironmentMenusRespectScope() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = [new(Path.Combine(fixture.Root, "archive.zip")), new(Path.Combine(fixture.Root, "download.part"))];
+        fixture.Packages.EmptyDirectory = Path.Combine(fixture.Root, "empty");
+        fixture.Environment = new([fixture.Root], ThumbnailCacheSize: 42);
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+        await WpfTestHost.LayoutAsync(window);
+        var page = Descendants<Sims4ModSieve.Desktop.ConflictPage>(window).Single();
+        var opening = typeof(Sims4ModSieve.Desktop.ConflictPage).GetMethod("HealthContextMenu_Opening", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var list = Descendants<ListBox>(window).Single(box => box.Name == "HealthRowsList");
+        foreach (var finding in model.HealthRows.OfType<HealthFindingRow>().ToArray())
+        {
+            list.ScrollIntoView(finding);
+            await WpfTestHost.LayoutAsync(window);
+            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface" && ReferenceEquals(border.DataContext, finding));
+            var row = (HealthFindingRow)surface.DataContext;
+            opening.Invoke(page, [surface, null]);
+            var items = surface.ContextMenu.Items.OfType<MenuItem>().ToArray();
+            var expected = row.Issue.TargetKind switch
+            {
+                HealthTargetKind.Directory => new[] { "打开所在文件夹", "复制路径" },
+                HealthTargetKind.Environment => new[] { "打开所在文件夹", "复制路径", "忽略" },
+                _ => new[] { "打开所在文件夹", "复制路径", "删除", "忽略" },
+            };
+            CollectionAssert.AreEqual(expected, items.Select(item => item.Header.ToString()).ToArray());
+            Assert.IsTrue(items.All(item => item.IsEnabled));
+        }
+        window.Close();
+    });
+
+    [TestMethod]
+    public void CacheProbeReadsOnlySelectedModsParentAndLeavesCacheUntouched()
+    {
+        using var fixture = new Fixture();
+        var mods = Directory.CreateDirectory(Path.Combine(fixture.Root, "The Sims 4", "Mods")).FullName;
+        var cache = Path.Combine(Path.GetDirectoryName(mods)!, "localthumbcache.package");
+        File.WriteAllText(cache, "cache test");
+        var original = File.ReadAllBytes(cache);
+        var selected = MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods);
+        Assert.AreEqual((long)original.Length, selected.ThumbnailCacheSize);
+        var child = MainWindowViewModel.ReadHealthEnvironment([new("child", Path.Combine(mods, "child"))], mods);
+        Assert.IsNull(child.ThumbnailCacheSize);
+        Assert.IsFalse(child.ThumbnailCacheUnavailable);
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(cache));
+        File.Delete(cache);
+        Directory.CreateDirectory(cache);
+        Assert.IsTrue(MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods).ThumbnailCacheUnavailable);
+    }
+
+    [TestMethod]
+    public Task BasicAndHealthDeletionSynchronizeBothSessionsAndKeepUndoOwner() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "broken.package");
+        File.WriteAllText(path, "temporary package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "raw")];
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess()), dialogs: new HealthDialogs());
+        await model.StartConflictScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.IsTrue(model.ConflictRows.All(row => row.File?.Path != path));
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        Assert.IsFalse(model.CanUndoConflictDelete);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(model.ConflictRows.Any(row => row.File?.Path == path));
+        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        await model.DeleteConflictFileAsync(model.ConflictRows.First(row => row.File?.Path == path));
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.IsTrue(model.CanUndoConflictDelete);
+        Assert.IsFalse(model.CanUndoHealthDelete);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+    });
+
+    [TestMethod]
+    public Task HealthDisabledDeletionUndoKeepsOffNameAndCollisionKeepsHistory() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "disabled.package");
+        File.WriteAllText(path, "temporary package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "raw")];
+        var store = new FileManagementStore();
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess(), store, fixture.Disabled),
+            dialogs: new HealthDialogs(), management: store);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        model.ToggleHealthFileEnabledCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.AreEqual(path + ".off", bin.Deleted.Single());
+        Assert.AreEqual(0, model.HealthRows.Count);
+        File.WriteAllText(path + ".off", "occupied");
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.AreEqual("occupied", File.ReadAllText(path + ".off"));
+        Assert.AreEqual(1, store.Load().Deleted.Count);
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        Assert.IsTrue(model.HealthActionErrorText.Length > 0);
+        File.Delete(path + ".off");
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(path + ".off"));
+        Assert.IsFalse(File.Exists(path));
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        Assert.IsTrue(model.HealthRows.OfType<HealthFindingRow>().Single().IsDisabled);
+        Assert.AreEqual(0, store.Load().Deleted.Count);
+    });
+
+    private sealed class HealthDialogs : IFileActionDialogService
+    {
+        public int Confirmations { get; private set; }
+        public bool ConfirmDeletion(FileDeletionPreflight preflight) { Confirmations++; return true; }
+        public bool ConfirmFiles(string title, string message) => true;
+        public void ShowProblems(string title, IReadOnlyList<FileActionFailure> failures) => Assert.Fail(title + ": " + string.Join("; ", failures.Select(failure => failure.Message)));
+    }
+
+    private sealed class HealthRecycleBin : IRecycleBinAdapter
+    {
+        public List<string> Deleted { get; } = [];
+        public bool CanRecycle(string path) => true;
+        public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+        {
+            var items = paths.Select(path =>
+            {
+                var recycled = path + ".test-recycled";
+                File.Move(path, recycled);
+                Deleted.Add(path);
+                return new RecycleBinItem(path, [0, 0], recycled);
+            }).ToArray();
+            return Task.FromResult(new RecycleBinDeleteResult(items, []));
+        }
+        public Task<RecycleBinPresence> QueryAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new RecycleBinPresence(items.Where(item => File.Exists(item.RecycledPath)).ToArray(), items.Where(item => !File.Exists(item.RecycledPath)).ToArray(), []));
+        public Task<FileActionBatchResult> RestoreAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default)
+        {
+            if (items.Any(item => File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath)))
+                return Task.FromResult(new FileActionBatchResult([], [new(items[0].OriginalPath, "原位置已有同名文件或文件夹，未覆盖")], true));
+            foreach (var item in items) File.Move(item.RecycledPath!, item.OriginalPath);
+            return Task.FromResult(new FileActionBatchResult(items.Select(item => item.OriginalPath).ToArray(), [], false));
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "Sims4ModSieve-Health-" + Guid.NewGuid().ToString("N"));
@@ -463,10 +755,14 @@ public sealed class HealthCheckTests
         public ScriptScanner Scripts { get; } = new();
         public CountingComparer Comparer { get; } = new();
         public CountingDuplicates Duplicates { get; } = new();
-        public Fixture() => Directory.CreateDirectory(Root);
-        public MainWindowViewModel CreateModel(Action<string>? copy = null) => new(Duplicates, new FolderPicker(),
+        public ModDisableService Disabled { get; }
+        public Fixture() { Directory.CreateDirectory(Root); Disabled = new(Path.Combine(Root, "disabled")); }
+        public HealthEnvironmentSnapshot Environment { get; set; } = new([]);
+        public MainWindowViewModel CreateModel(Action<string>? copy = null, IFileActionService? actions = null,
+            IFileActionDialogService? dialogs = null, FileManagementStore? management = null) => new(Duplicates, new FolderPicker(),
             new SettingsStore(new(Root, [])), packageConflictScanner: Packages, scriptModuleScanner: Scripts,
-            resourceContentComparer: Comparer, conflictDetailsCopy: copy);
+            resourceContentComparer: Comparer, conflictDetailsCopy: copy, fileActionService: actions,
+            fileActionDialogs: dialogs, fileManagementStore: management, modDisableService: Disabled, readHealthEnvironment: (_, _) => Environment);
         public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 

@@ -44,7 +44,11 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 合集包含 | 一个大 package（合集）里完整包含了另一个文件的资源 | `bundle_containment`、`BundleContainment` |
 | 脚本撞名 | 两个 `.ts4script` 里有同名的 Python 模块 | `script_collision`、`script_duplicate`（内容相同时） |
 | 未分析 | 文件读不了、结构坏了或压缩方式不支持，这次没法判断。不等于没问题 | `incomplete`、`read_incomplete` |
-| 健康检查 | 查看文件自身的读取状态、文件结构和未完成项；首版只提示，不改动文件 | `Core/Health/HealthCheckService`、`HealthResultSession` |
+| 健康检查 | 查看文件自身的读取状态、文件结构、未完成项及来源环境；扫描只读，文件操作由玩家手动发起 | `Core/Health/HealthCheckService`、`HealthResultSession` |
+| 没有资源的 package | 成功读取完整索引后，资源总数为 0 的 package | `HealthIssueKind.EmptyPackage` |
+| 空脚本压缩包 | 成功读取 ZIP 后，总条目数为 0 的 ts4script；README、目录条目也计数 | `HealthIssueKind.EmptyScript` |
+| OneDrive 同步范围 | Windows 为当前用户登记的 OneDrive 同步根及其子目录 | `HealthIssueKind.OneDriveSource` |
+| 缩略图缓存 | Mods 上一层的 localthumbcache.package；健康页只显示大小和手动清理建议 | `HealthIssueKind.ThumbnailCache` |
 | 评级 | 每条结果的轻重：异常、有隐患、不影响、未分析。另有把握：确定、可能 | `severity`、`certainty` |
 | v2 文件关系分组 | 把冲突按「两个文件之间是什么关系」分组的规则，见[分组方案 v2](docs/design/冲突检测分组方案-v2.md) | `PackageConflictGroupingBuilder` |
 | 结果会话 | 一次扫描的结果，只留在这次运行里，切页面保留，重启就没了 | `DuplicateResultSession`、`ConflictResultSession` |

@@ -197,7 +197,10 @@ public sealed record ScriptModuleCollision(
 }
 
 /// <summary>归档中按实际加载候选去重的完整模块名称清单，包括未碰撞和内容未比完的模块。</summary>
-public sealed record ScriptArchiveInventory(string Path, FileStamp ScannedStamp, IReadOnlyList<string> ModuleNames);
+public sealed record ScriptArchiveInventory(string Path, FileStamp ScannedStamp, IReadOnlyList<string> ModuleNames)
+{
+    public int? EntryCount { get; init; }
+}
 
 /// <summary>
 /// 脚本模块碰撞扫描结果。

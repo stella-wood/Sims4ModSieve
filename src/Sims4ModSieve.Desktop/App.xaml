@@ -4,6 +4,11 @@
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:local="clr-namespace:Sims4ModSieve.Desktop.Infrastructure">
     <Application.Resources>
+        <SolidColorBrush x:Key="UpdateFailureToastBrush" Color="#F8EFED" />
+        <SolidColorBrush x:Key="UpdateFailureToastTextBrush" Color="#9F4944" />
+        <Thickness x:Key="UpdateFailureToastInset">16,32,16,0</Thickness>
+        <Thickness x:Key="UpdateFailureToastPadding">12,8</Thickness>
+        <sys:Double x:Key="AboutUpdatePopupMaxWidth">320</sys:Double>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <local:MultiplyConverter x:Key="MultiplyConverter" />
         <local:SearchResultCountConverter x:Key="SearchResultCountConverter" />

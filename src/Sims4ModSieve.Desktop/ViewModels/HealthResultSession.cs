@@ -1,4 +1,5 @@
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
@@ -8,6 +9,11 @@ internal sealed class HealthResultSession
 {
     private readonly List<(HealthGroupHeader Header, HealthFindingRow[] Findings)> groups = [];
     private IReadOnlySet<string> sourceWarnings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> ignoredGroups = new(StringComparer.Ordinal);
+    private readonly HashSet<string> ignoredFindings = new(StringComparer.Ordinal);
+    private readonly HashSet<string> ignoredFiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> removedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> disabledPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public HealthRunState State { get; set; }
     public string Status { get; set; } = "尚未检查";
@@ -15,6 +21,8 @@ internal sealed class HealthResultSession
     public IReadOnlyList<object> Rows { get; private set; } = [];
     public HealthIssueSeverity? SeverityFilter { get; private set; }
     public bool HasSourceWarningsInRange { get; private set; }
+    public bool ShowIgnored { get; private set; }
+    public string ActionStatus { get; set; } = "";
 
     public void ReplaceReport(HealthCheckReport report, IReadOnlySet<string> unavailableSources)
     {
@@ -33,6 +41,10 @@ internal sealed class HealthResultSession
                 (_, HealthIssueKind.UnextractedArchive) => "未解压压缩包",
                 (_, HealthIssueKind.EmptyDirectory) => "空文件夹",
                 (_, HealthIssueKind.ScanScope) => "检查范围问题",
+                (_, HealthIssueKind.OneDriveSource) => "OneDrive 同步范围",
+                (_, HealthIssueKind.ThumbnailCache) => "缩略图缓存",
+                (_, HealthIssueKind.EmptyPackage) => "没有资源的 package",
+                (_, HealthIssueKind.EmptyScript) => "空脚本压缩包",
                 _ => "文件读取未完成",
             };
             var byLocation = group.Key.Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
@@ -47,6 +59,53 @@ internal sealed class HealthResultSession
         }
         RebuildRows();
     }
+
+    public bool Contains(HealthIssue issue) => Report?.Issues.Any(item => ReferenceEquals(item, issue)) == true
+        && !removedPaths.Contains(issue.Path);
+
+    public void SetIgnoredFiles(IEnumerable<string> paths)
+    {
+        ignoredFiles.Clear();
+        ignoredFiles.UnionWith(paths);
+        RebuildRows();
+    }
+
+    public void ToggleShowIgnored() { ShowIgnored = !ShowIgnored; RebuildRows(); }
+
+    public void ToggleIgnored(object target)
+    {
+        var (set, key) = target switch
+        {
+            HealthGroupHeader header when groups.Any(group => group.Header.Key == header.Key) => (ignoredGroups, header.Key),
+            HealthIssue issue when Contains(issue) => (ignoredFindings, FindingKey(issue)),
+            _ => (ignoredFindings, ""),
+        };
+        if (key.Length == 0) return;
+        if (!set.Remove(key)) set.Add(key);
+        RebuildRows();
+    }
+
+    public bool IsIgnored(HealthIssue issue) => ignoredFiles.Contains(issue.Path) || ignoredFindings.Contains(FindingKey(issue));
+    public bool IsGroupIgnored(HealthGroupHeader header) => ignoredGroups.Contains(header.Key);
+    public string CurrentPath(HealthIssue issue) => disabledPaths.GetValueOrDefault(issue.Path, issue.Path);
+
+    public void ApplyDeletedPaths(IEnumerable<string> paths) { removedPaths.UnionWith(paths); RebuildRows(); }
+
+    public void ApplyRestoredPaths(IEnumerable<string> paths) { removedPaths.ExceptWith(paths); RebuildRows(); }
+
+    public bool MatchesOriginalFile(string path, FileStamp stamp) => Report?.Issues.Any(issue =>
+        StringComparer.OrdinalIgnoreCase.Equals(issue.Path, path) && issue.Stamp == stamp) == true;
+
+    public void SetDisabledFiles(IEnumerable<(string Path, string DisabledPath, FileStamp Stamp)> files)
+    {
+        disabledPaths.Clear();
+        foreach (var file in files)
+            if (Report?.Issues.Any(issue => StringComparer.OrdinalIgnoreCase.Equals(issue.Path, file.Path) && issue.Stamp == file.Stamp) == true)
+                disabledPaths[file.Path] = file.DisabledPath;
+        RebuildRows();
+    }
+
+    private static string FindingKey(HealthIssue issue) => issue.Code + "/" + issue.Path.ToUpperInvariant();
 
     public bool UpdateSourceWarnings(IReadOnlySet<string> paths)
     {
@@ -81,20 +140,33 @@ internal sealed class HealthResultSession
         foreach (var (header, allFindings) in groups)
         {
             if (SeverityFilter is { } severity && header.Severity != severity) continue;
-            var findings = allFindings;
-            if (header.Kind == HealthIssueKind.ScanScope && sourceWarnings.Contains(findings[0].Issue.Path))
-                findings = allFindings.Where(row => row.Issue.Code != "source-not-found").ToArray();
+            var groupIgnored = ignoredGroups.Contains(header.Key);
+            if (groupIgnored && !ShowIgnored) continue;
+            var findings = allFindings.Where(row => !removedPaths.Contains(row.Issue.Path)
+                && (ShowIgnored || !IsIgnored(row.Issue))).Select(row => row with
+                {
+                    IsIgnored = groupIgnored || IsIgnored(row.Issue),
+                    IsFileIgnored = IsIgnored(row.Issue),
+                    IsDisabled = disabledPaths.ContainsKey(row.Issue.Path),
+                    CurrentPath = CurrentPath(row.Issue),
+                }).ToArray();
+            if (header.Kind == HealthIssueKind.ScanScope && findings.Length > 0 && sourceWarnings.Contains(findings[0].Issue.Path))
+            {
+                var withoutWarnings = findings.Where(row => row.Issue.Code != "source-not-found").ToArray();
+                HasSourceWarningsInRange |= withoutWarnings.Length != findings.Length;
+                findings = withoutWarnings;
+            }
             var hasDuplicates = findings.Length != allFindings.Length;
-            HasSourceWarningsInRange |= hasDuplicates;
             if (findings.Length == 0) continue;
+            var currentHeader = header with { IsIgnored = groupIgnored, Count = findings.Length };
             if (header.IsFlatCard)
             {
                 // 未分析的卡片按位置平铺：卡头列全部原因，下面只放这一个位置
-                rows.Add(header with { Count = findings.Length, Reasons = ReasonsOf(findings) });
+                rows.Add(currentHeader with { Reasons = ReasonsOf(findings) });
                 rows.Add(findings[0] with { IsCardEnd = true });
                 continue;
             }
-            rows.Add(hasDuplicates ? header with { Count = findings.Length } : header);
+            rows.Add(currentHeader);
             if (!header.IsExpanded) continue;
             rows.AddRange(findings);
             if (hasDuplicates && !findings[^1].IsCardEnd)
@@ -111,6 +183,8 @@ internal sealed class HealthResultSession
 public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity Severity, string Title,
     int GroupIndex, int Count, bool IsExpanded = false, IReadOnlyList<string>? Reasons = null)
 {
+    public bool IsIgnored { get; init; }
+    public string IgnoreMenuText => IsIgnored ? "取消整组忽略" : "忽略整组";
     public string Key => $"health/{GroupIndex}";
     /// <summary>未分析（读取未完成、检查范围问题）按位置平铺显示，不折叠。</summary>
     public bool IsFlatCard => Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
@@ -130,6 +204,14 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
 
 public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
 {
+    public bool IsIgnored { get; init; }
+    public bool IsDisabled { get; init; }
+    public bool IsFileIgnored { get; init; }
+    public string CurrentPath { get; init; } = Issue.Path;
+    public string IgnoreMenuText => IsFileIgnored ? "取消忽略" : "忽略";
+    public string DisableMenuText => IsDisabled ? "启用" : "禁用";
+    public bool CanOfferFileActions => Issue.TargetKind == HealthTargetKind.File;
+    public string StateText => IsDisabled ? "已禁用" : IsIgnored ? "已忽略" : "";
     public bool IsFlatCard => Issue.Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
     public string FileName { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Issue.Path));
 }

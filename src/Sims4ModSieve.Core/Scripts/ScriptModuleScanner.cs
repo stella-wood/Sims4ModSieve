@@ -150,7 +150,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
 
             var sourceIds = SourceIdsFor(path, validSources);
             inventories.Add(new(path, outcome.Stamp,
-                ReadOnlyLists.Freeze(outcome.Modules.Select(module => module.Entry.ModuleName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))));
+                ReadOnlyLists.Freeze(outcome.Modules.Select(module => module.Entry.ModuleName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)))
+                { EntryCount = outcome.EntryCount });
             occurrences.AddRange(outcome.Modules.Select(module => new ScriptModuleOccurrence(
                 module.Entry.ModuleName,
                 path,
@@ -254,6 +255,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
         }
 
         List<ModuleResult> modules;
+        int entryCount;
         var issues = new List<ScriptArchiveIssue>();
         await using (stream.ConfigureAwait(false))
         {
@@ -269,6 +271,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             }
 
             ScanPerformance.CurrentStage?.ObserveEntries(directory.Entries.Count);
+            entryCount = directory.Entries.Count;
             var selected = ScriptModuleNames.GetCandidates(directory.Entries, entry => entry.Name);
             modules = new List<ModuleResult>(selected.Count);
             foreach (var candidates in selected)
@@ -351,7 +354,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                 "读取期间这个脚本文件被改动了，结果已作废，请重新扫描。"));
         }
 
-        return new ArchiveOutcome(before, modules, issues);
+        return new ArchiveOutcome(before, modules, issues, entryCount);
     }
 
     private static IReadOnlyList<ScriptModuleCollision> BuildCollisions(
@@ -435,7 +438,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
     private sealed record ArchiveOutcome(
         FileStamp Stamp,
         IReadOnlyList<ModuleResult>? Modules,
-        IReadOnlyList<ScriptArchiveIssue> Issues)
+        IReadOnlyList<ScriptArchiveIssue> Issues,
+        int? EntryCount = null)
     {
         public static ArchiveOutcome Failed(ScriptArchiveIssue issue) => new(default, null, [issue]);
     }

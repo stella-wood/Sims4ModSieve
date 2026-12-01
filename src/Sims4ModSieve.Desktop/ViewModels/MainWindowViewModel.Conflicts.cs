@@ -587,7 +587,7 @@ public sealed partial class MainWindowViewModel
                     sessionTiming.Entries = packages.ResourceInventories.Sum(inventory => (long)inventory.ResourceCount);
                     sessionTiming.ResultItems = rows.Count;
                 }
-                var health = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellation.Token);
+                var health = CreateHealthReport(packages, scripts, sources, modsRoot, cancellation.Token);
                 return (Session: mapped, Rows: rows, ParentCount: rows.Count(row => row.Depth == 0), View: view, Health: health);
             }, cancellation.Token);
             if (generation != conflictGeneration) return;

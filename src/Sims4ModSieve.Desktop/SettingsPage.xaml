@@ -23,17 +23,12 @@
         <sys:Double x:Key="CacheClearIconSize">12</sys:Double>
         <Thickness x:Key="CacheClearIconGap">0,0,4,0</Thickness>
         <SolidColorBrush x:Key="CacheClearCheckBrush" Color="#39734F" />
-        <SolidColorBrush x:Key="UpdateFailureToastBrush" Color="#F8EFED" />
-        <SolidColorBrush x:Key="UpdateFailureToastTextBrush" Color="#9F4944" />
         <SolidColorBrush x:Key="UpdateReleaseLinkBrush" Color="#8068A3" />
-        <Thickness x:Key="UpdateFailureToastInset">16,32,16,0</Thickness>
-        <Thickness x:Key="UpdateFailureToastPadding">12,8</Thickness>
         <sys:Double x:Key="AboutUpdatePopupGap">6</sys:Double>
         <Thickness x:Key="AboutUpdatePopupPadding">18,14</Thickness>
         <Thickness x:Key="AboutUpdatePopupVersionMargin">0,8,0,16</Thickness>
         <Thickness x:Key="AboutUpdatePopupRowMargin">0,0,0,8</Thickness>
         <Thickness x:Key="AboutUpdatePopupBorderThickness">1</Thickness>
-        <sys:Double x:Key="AboutUpdatePopupMaxWidth">320</sys:Double>
         <sys:Double x:Key="AboutUpdatePopupProgressHeight">4</sys:Double>
         <Style x:Key="SettingsGroupDivider" TargetType="Border">
             <Setter Property="Background" Value="#ECE9E5" />

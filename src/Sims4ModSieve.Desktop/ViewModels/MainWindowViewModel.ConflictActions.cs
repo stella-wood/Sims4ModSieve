@@ -180,40 +180,71 @@ public sealed partial class MainWindowViewModel
         }
         var session = conflictSession;
         var duplicateHash = session.Cards.FirstOrDefault(card => card.Key == row.OwnerKey)?.Duplicate?.Sha256;
+        if (!ReferenceEquals(conflictRows, originalRows)) restoreViewport = ConflictViewportCaptureRequested?.Invoke(false);
+        await DeleteResultFileAsync(new(row.File.Path, stamp.Length, stamp.LastWriteTimeUtc, row.GroupLabel,
+            ExpectedIdentity: stamp.Identity, ExpectedSha256: duplicateHash), session, restoreViewport: restoreViewport);
+    }
+
+    private async Task DeleteResultFileAsync(FileDeletionCandidate candidate, ConflictResultSession session,
+        string owner = "conflict", HealthResultSession? health = null, ConflictViewportCapture? restoreViewport = null)
+    {
         var duplicateGeneration = resultGeneration;
         var duplicateSnapshot = Groups.Select(group => group.Model).ToArray();
-        if (!ReferenceEquals(conflictRows, originalRows)) restoreViewport = ConflictViewportCaptureRequested?.Invoke(false);
+        bool IsCurrent() => owner == "health" ? ReferenceEquals(health, healthSession) : ReferenceEquals(session, conflictSession);
         IsBusy = true;
         try
         {
             var preflight = await Task.Run(() => fileActionService.Preflight(
-                [new(row.File.Path, stamp.Length, stamp.LastWriteTimeUtc, row.GroupLabel,
-                    ExpectedIdentity: stamp.Identity, ExpectedSha256: duplicateHash)], []));
-            if (!ReferenceEquals(session, conflictSession)) return;
-            if (!preflight.CanExecute) { fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems); return; }
+                [candidate], []));
+            if (!IsCurrent()) return;
+            if (!preflight.CanExecute)
+            {
+                if (owner == "health") ShowHealthActionError(string.Join("\n", preflight.Problems.Select(problem => problem.Message).Distinct()));
+                else fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
+                return;
+            }
             if (!fileActionDialogs.ConfirmDeletion(preflight)) return;
+            if (!IsCurrent()) return;
             var result = await fileActionService.DeleteAsync(preflight);
+            var logicalPaths = candidate.DisabledMod is { } disabled
+                ? result.CompletedPaths.Select(path => PathRulesEqual(path, disabled.DisabledPath) ? disabled.OriginalPath : path).ToArray()
+                : result.CompletedPaths;
             if (result.CompletedPaths.Count > 0)
             {
-                if (!ReferenceEquals(session, conflictSession))
+                if (!IsCurrent())
                 {
                     if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(result.CompletedPaths);
                     fileActionService.ClearLastDelete();
                     return;
                 }
-                RememberDeletion("conflict", session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
+                RememberDeletion(owner, session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
                 if (ReferenceEquals(session, conflictSession))
                 {
                     // 旧投影继续使用其不可变快照，更新完成后才发布新行。
-                    await UpdateConflictFilePathsAsync(session, result.CompletedPaths, restore: false, restoreViewport);
+                    await UpdateConflictFilePathsAsync(session, logicalPaths, restore: false, restoreViewport);
                 }
-                if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(result.CompletedPaths);
-                if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(logicalPaths);
+                if (owner == "health")
+                {
+                    lastDeleteHealthSession = health;
+                    health!.ActionStatus = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                }
+                else if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
             }
-            ShowFileActionFailures(result, "删除");
+            if (owner == "health")
+            {
+                SynchronizeHealthDeletedPaths(result.CompletedPaths);
+                if (result.Failures.Count > 0) ShowHealthActionError(string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct()));
+                if (candidate.DisabledMod is not null && result.CompletedPaths.Count > 0) await RefreshFileManagementAsync();
+            }
+            else ShowFileActionFailures(result, "删除");
         }
-        catch (Exception exception) { unexpectedErrorHandler.Report("删除没有完成", exception); }
-        finally { IsBusy = false; RefreshResultProperties(); RefreshConflictResults(); OnPropertyChanged(nameof(CanUndoConflictDelete)); }
+        catch (Exception exception)
+        {
+            if (owner == "health") ShowHealthActionError("删除没有完成，请确认文件仍存在且没有被其他程序占用");
+            else unexpectedErrorHandler.Report("删除没有完成", exception);
+        }
+        finally { IsBusy = false; RefreshResultProperties(); RefreshConflictResults(); RefreshHealthResults(); }
     }
 
     private void RememberDeletion(string owner, ConflictResultSession session, IReadOnlyList<DuplicateGroup> snapshot, int generation, IReadOnlyList<string> completedPaths)
@@ -222,6 +253,7 @@ public sealed partial class MainWindowViewModel
         lastDeletePendingPaths.Clear();
         lastDeletePendingPaths.UnionWith(completedPaths);
         lastDeleteOwner = owner;
+        lastDeleteHealthSession = healthSession;
         lastDeleteConflictSession = session;
         lastDeleteSnapshot = snapshot;
         lastDeleteResultGeneration = generation;
