@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
+using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.FileOperations;
 
@@ -90,16 +91,19 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         var failures = new List<FileActionFailure>();
         for (var index = 0; index < normalized.Length; index++)
         {
-            if (cancellationToken.IsCancellationRequested && completed.Count > 0)
+            var candidate = normalized[index];
+            try
             {
-                failures.AddRange(normalized.Skip(index).Select(candidate => new FileActionFailure(candidate.Path, "操作已取消，此项目未执行")));
+                cancellationToken.ThrowIfCancellationRequested();
+                completed.Add(RecycleOne(candidate, verifyBeforeRecycle, cancellationToken));
+            }
+            catch (OperationCanceledException) when (completed.Count > 0)
+            {
+                failures.AddRange(normalized.Skip(index).Select(remaining => new FileActionFailure(remaining.Path, "操作已取消，此项目未执行")));
                 break;
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = normalized[index].Path;
-            try { completed.Add(RecycleOne(normalized[index], verifyBeforeRecycle, cancellationToken)); }
             catch (Exception exception) when (exception is COMException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            { failures.Add(new(path, exception.Message)); }
+            { failures.Add(new(candidate.Path, exception.Message)); }
         }
         return new(completed, failures);
     }
@@ -126,6 +130,7 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
             if (candidate.TargetKind == FileActionTargetKind.File && (File.GetAttributes(path) & FileAttributes.Directory) != 0)
                 throw new IOException("文件夹只能从健康检查的空文件夹结果删除");
             verifyBeforeRecycle(candidate);
+            cancellationToken.ThrowIfCancellationRequested();
             // This Shell operation can only recycle. DeleteItem can fall back to permanent deletion.
             ThrowIfFailed(transfer.RecycleItem(item, bin, 0, out recycled));
             if (recycled is null) throw new IOException("Windows 未返回可撤回的回收站文件");
@@ -243,8 +248,9 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         try
         {
             recycled = CreateShellItem(item.AbsolutePidl);
-            var attributes = File.GetAttributes(FileOperationProgressSink.GetFileSystemPath(recycled));
-            if ((attributes & FileAttributes.Directory) == 0 || (attributes & FileAttributes.ReparsePoint) != 0)
+            var recycledPath = FileOperationProgressSink.GetFileSystemPath(recycled);
+            if (!Path.IsPathFullyQualified(recycledPath) || item.DirectoryIdentity is not { } identity
+                || PhysicalFileIdentity.ReadDirectory(recycledPath) != identity)
                 throw new IOException("回收站条目不是原来的普通文件夹，未恢复");
             destination = CreateShellItem(parentPath);
             ThrowIfFailed(recycled.GetParent(out sourceParent));
@@ -266,11 +272,14 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
             }
             catch (FileNotFoundException) { }
             // TSF_FAIL_EXIST (0) forbids overwrite, merge and automatic renaming. Do not emulate a failed move.
-            var result = transfer.MoveItem(recycled, destination, Path.GetFileName(item.OriginalPath), TsfFailExist, out moved);
-            ThrowIfFailed(result);
-            if (result != 0 || moved is null
-                || !StringComparer.OrdinalIgnoreCase.Equals(FileOperationProgressSink.GetFileSystemPath(moved), item.OriginalPath))
-                throw new IOException("Windows 未能把原回收站文件夹恢复到原位置");
+            ThrowIfFailed(transfer.MoveItem(recycled, destination, Path.GetFileName(item.OriginalPath), TsfFailExist, out moved));
+
+            // The provider can move the directory without returning a usable destination object.
+            if (PhysicalFileIdentity.ReadDirectory(item.OriginalPath) != identity)
+                throw new IOException("原位置没有恢复记录中的文件夹");
+            try { File.GetAttributes(recycledPath); }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return; }
+            throw new IOException("回收站中仍有原条目，无法确认文件夹已恢复");
         }
         catch (DirectoryNotFoundException exception)
         { throw new IOException("原父文件夹已不存在，未恢复", exception); }

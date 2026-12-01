@@ -122,7 +122,10 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 $env:SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST='1'
 .\eng\dotnet.cmd test .\tests\Sims4ModSieve.Desktop.Tests\Sims4ModSieve.Desktop.Tests.csproj `
   -c Release --no-build --no-restore --nologo `
-  --filter 'FullyQualifiedName~WindowsRecycleBinIntegrationTests|FullyQualifiedName~EmptyDirectoryPreservesOriginalWhenVolumeRecycleIsDisabled'
+  --filter FullyQualifiedName~WindowsRecycleBinIntegrationTests
+.\eng\dotnet.cmd test .\tests\Sims4ModSieve.Desktop.Tests\Sims4ModSieve.Desktop.Tests.csproj `
+  -c Release --no-build --no-restore --nologo `
+  --filter FullyQualifiedName~EmptyDirectoryPreservesOriginalWhenVolumeRecycleIsDisabled
 ```
 
 运行桌面版：

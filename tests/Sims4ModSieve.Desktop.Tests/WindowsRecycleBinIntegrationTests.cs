@@ -38,11 +38,19 @@ public sealed class WindowsRecycleBinIntegrationTests
             Assert.AreEqual("keep this file", File.ReadAllText(path));
             File.Delete(path);
             Directory.CreateDirectory(path);
+            var replacementIdentity = PhysicalFileIdentity.ReadDirectory(path);
+            Assert.IsNotNull(replacementIdentity);
+            Assert.AreNotEqual(identity, replacementIdentity);
             blocked = await restarted.RestoreDeletedAsync([record.Id]);
             Assert.AreEqual(0, blocked.CompletedPaths.Count);
             Assert.IsFalse(Directory.EnumerateFileSystemEntries(path).Any(), "不合并回收站里的子目录");
+            Assert.AreEqual(replacementIdentity, PhysicalFileIdentity.ReadDirectory(path));
             Assert.AreEqual(1, (await restarted.GetRecentlyDeletedAsync()).Files.Count);
             Directory.Delete(path);
+            blocked = await adapter.RestoreAsync([record.Item with { DirectoryIdentity = replacementIdentity }]);
+            Assert.AreEqual(0, blocked.CompletedPaths.Count);
+            Assert.IsFalse(Directory.Exists(path), "记录的目录身份不匹配时，原回收站条目必须保留");
+            Assert.AreEqual(1, (await adapter.QueryAsync([record.Item])).PresentItems.Count);
             Directory.Delete(parent);
             blocked = await restarted.RestoreDeletedAsync([record.Id]);
             Assert.AreEqual(0, blocked.CompletedPaths.Count);
@@ -73,6 +81,46 @@ public sealed class WindowsRecycleBinIntegrationTests
             }
             // If this provider cannot restore, retain the test history and parent for manual recovery.
             if (recovered) temp.Dispose();
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("WindowsIntegration")]
+    public async Task CancelingSecondDirectoryCheckPreservesCompletedRecycleItems()
+    {
+        if (Environment.GetEnvironmentVariable("SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST") != "1")
+            Assert.Inconclusive("Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.");
+        var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var first = temp.CreateDirectory("first");
+        var second = temp.CreateDirectory("second");
+        var third = temp.CreateDirectory("third");
+        using var cancellation = new CancellationTokenSource();
+        var adapter = new WindowsRecycleBinAdapter();
+        RecycleBinDeleteResult? result = null;
+        try
+        {
+            var candidates = new[] { first, second, third }.Select(path =>
+                FileDeletionCandidate.ForEmptyDirectory(path, PhysicalFileIdentity.ReadDirectory(path))).ToArray();
+            result = await adapter.MoveToRecycleBinAsync(candidates, candidate =>
+            {
+                if (candidate.Path != second) return;
+                cancellation.Cancel();
+                cancellation.Token.ThrowIfCancellationRequested();
+            }, cancellation.Token);
+            Assert.AreEqual(first, result.CompletedItems.Single().OriginalPath);
+            CollectionAssert.AreEqual(new[] { second, third }, result.Failures.Select(failure => failure.Path).ToArray());
+            Assert.IsFalse(Directory.Exists(first));
+            Assert.IsTrue(Directory.Exists(second));
+            Assert.IsTrue(Directory.Exists(third));
+        }
+        finally
+        {
+            if (result is { CompletedItems.Count: > 0 })
+            {
+                var restored = await adapter.RestoreAsync(result.CompletedItems);
+                Assert.AreEqual(0, restored.Failures.Count, string.Join("\n", restored.Failures));
+            }
+            if (Directory.Exists(first)) temp.Dispose();
         }
     }
 

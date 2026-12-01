@@ -661,7 +661,9 @@ public sealed class FileManagementTests
     }
 
     [TestMethod]
-    public async Task DirectoryHistorySaveFailureKeepsProcessRecordForRefreshAndUndo()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DirectoryHistoryRetryKeepsRecordWithoutReplacingNewerBatch(bool deleteNewerFile)
     {
         using var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
         var path = temp.CreateDirectory("empty");
@@ -676,10 +678,20 @@ public sealed class FileManagementTests
         finally { held?.Dispose(); }
         Assert.AreEqual(1, result.CompletedPaths.Count);
         Assert.IsTrue(result.Failures.Any(failure => failure.Message.Contains("删除记录未保存", StringComparison.Ordinal)));
+        var directoryRecord = result.DeletedRecords!.Single();
+        var otherStore = new FileManagementStore(temp.Path);
+        var lastDeleteId = directoryRecord.Id;
+        if (deleteNewerFile)
+        {
+            var otherProcess = new FileActionService(bin, new PhysicalFileMetadataAccess(), otherStore);
+            var newer = await Delete(otherProcess, temp.WriteFile("newer.package", "newer"));
+            lastDeleteId = newer.DeletedRecords!.Single().Id;
+        }
         var recent = await service.GetRecentlyDeletedAsync();
-        Assert.AreEqual(result.DeletedRecords!.Single().Id, recent.Files.Single().Id);
-        Assert.AreEqual(1, new FileManagementStore(temp.Path).Load().Deleted.Count);
-        CollectionAssert.AreEqual(new[] { recent.Files.Single().Id }, new FileManagementStore(temp.Path).Load().LastDeleteIds!.ToArray());
+        var saved = otherStore.Load();
+        Assert.IsTrue(recent.Files.Any(record => record.Id == directoryRecord.Id));
+        Assert.AreEqual(deleteNewerFile ? 2 : 1, saved.Deleted.Count);
+        CollectionAssert.AreEqual(new[] { lastDeleteId }, saved.LastDeleteIds!.ToArray());
         Assert.AreEqual(1, (await service.UndoLastDeleteAsync()).CompletedPaths.Count);
         Assert.IsTrue(Directory.Exists(path));
     }

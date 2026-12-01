@@ -154,7 +154,7 @@ public sealed class FileActionService(
 
     private IReadOnlyList<RecycleBinItem> lastDeletedItems = Array.Empty<RecycleBinItem>();
     private readonly Dictionary<string, DeletedFileRecord> unsavedDirectoryRecords = new(StringComparer.Ordinal);
-    private IReadOnlyList<string>? unsavedDirectoryDeleteIds;
+    private (IReadOnlyList<string> Ids, IReadOnlyList<string> PreviousIds)? unsavedDirectoryBatch;
 
     public FileActionService()
         : this(new WindowsRecycleBinAdapter(), new PhysicalFileMetadataAccess(),
@@ -260,7 +260,8 @@ public sealed class FileActionService(
         CancellationToken cancellationToken = default)
     {
         using var operation = historyStore.WriteLock.Enter();
-        var history = LoadHistory();
+        var savedHistory = historyStore.Load();
+        var history = LoadHistory(savedHistory);
         var ready = new List<FileDeletionCandidate>();
         var preparationFailures = new List<FileActionFailure>();
         await Task.Run(async () =>
@@ -353,7 +354,8 @@ public sealed class FileActionService(
         }
         return new FileActionBatchResult(
             result.CompletedItems.Select(item => item.OriginalPath).ToArray(),
-            result.Failures.Concat(preparationFailures).Concat(SaveHistory(history, deletedIds)).ToArray(),
+            result.Failures.Concat(preparationFailures).Concat(SaveHistory(history, deletedIds.Count > 0
+                ? (deletedIds, savedHistory.GetLastDeleteIds()) : null)).ToArray(),
             CanUndoLastDelete, DeletedRecords: deletedRecords);
     }
 
@@ -463,9 +465,9 @@ public sealed class FileActionService(
         }
         return new FileActionBatchResult(paths, failures, CanUndoLastDelete, restoredRecords, paths);
     }
-    private List<DeletedFileRecord> LoadHistory()
+    private List<DeletedFileRecord> LoadHistory(FileManagementData? savedHistory = null)
     {
-        var records = historyStore.Load().Deleted.ToList();
+        var records = (savedHistory ?? historyStore.Load()).Deleted.ToList();
         foreach (var pending in unsavedDirectoryRecords.Values)
             if (!records.Any(record => SameItem(record.Item, pending.Item))) records.Add(pending);
         if (modDisableService is not null)
@@ -474,25 +476,33 @@ public sealed class FileActionService(
         return records;
     }
 
-    private IReadOnlyList<FileActionFailure> SaveHistory(List<DeletedFileRecord> history, IReadOnlyList<string>? deletedIds = null)
+    private IReadOnlyList<FileActionFailure> SaveHistory(List<DeletedFileRecord> history,
+        (IReadOnlyList<string> Ids, IReadOnlyList<string> PreviousIds)? deletionBatch = null)
     {
         try
         {
-            historyStore.Update(data => data with
+            historyStore.Update(data =>
             {
-                Deleted = history.ToArray(),
-                LastDeleteIds = deletedIds is { Count: > 0 } ? deletedIds : unsavedDirectoryDeleteIds ?? data.GetLastDeleteIds(),
+                var lastIds = data.GetLastDeleteIds();
+                if (deletionBatch is { } current)
+                    lastIds = current.Ids;
+                else if (unsavedDirectoryBatch is { } pending && lastIds.SequenceEqual(pending.PreviousIds, StringComparer.Ordinal))
+                    lastIds = pending.Ids;
+                return data with { Deleted = history.ToArray(), LastDeleteIds = lastIds };
             });
             unsavedDirectoryRecords.Clear();
-            unsavedDirectoryDeleteIds = null;
+            unsavedDirectoryBatch = null;
             return [];
         }
         catch (Exception exception) when (IsHistoryException(exception))
         {
+            var pending = history.Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory
+                && (unsavedDirectoryRecords.ContainsKey(record.Id) || deletionBatch?.Ids.Contains(record.Id) == true)).ToArray();
             unsavedDirectoryRecords.Clear();
-            foreach (var record in history.Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory))
+            foreach (var record in pending)
                 unsavedDirectoryRecords[record.Id] = record;
-            if (unsavedDirectoryRecords.Count > 0 && deletedIds is { Count: > 0 }) unsavedDirectoryDeleteIds = deletedIds;
+            if (deletionBatch is { } batch && batch.Ids.Any(unsavedDirectoryRecords.ContainsKey))
+                unsavedDirectoryBatch = batch;
             return [new("", "删除记录未保存：" + exception.Message)];
         }
     }
