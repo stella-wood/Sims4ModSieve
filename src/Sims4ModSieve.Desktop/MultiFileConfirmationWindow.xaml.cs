@@ -17,5 +17,8 @@ public partial class MultiFileConfirmationWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
+    public static string EmptyDirectoryConfirmationMessage(int count) => "请先关闭游戏。\n" +
+        (count == 1 ? "确定将这个空文件夹移入回收站？" : $"确定将这 {count} 个空文件夹移入回收站？");
+
     private void Confirm_Click(object sender, RoutedEventArgs e) => DialogResult = true;
 }

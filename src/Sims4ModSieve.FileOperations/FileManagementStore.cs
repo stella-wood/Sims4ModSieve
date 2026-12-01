@@ -44,6 +44,9 @@ public sealed class FileManagementStore(string? directory = null)
             if (data.Deleted is null
                 || data.Deleted.Any(item => item is null || item.Item is null || !Path.IsPathFullyQualified(item.Item.OriginalPath)
                     || item.Item.AbsolutePidl is null || item.Item.AbsolutePidl.Length < 2 || item.Size < 0 || string.IsNullOrWhiteSpace(item.Id)
+                    || !Enum.IsDefined(item.Item.TargetKind)
+                    || item.Item.TargetKind == FileActionTargetKind.EmptyDirectory
+                        && (item.DisabledMod is not null || item.Item.DirectoryIdentity is null || item.Size != 0)
                     || item.DisabledMod is { } disabled && (!ModDisableService.IsValidRecord(disabled)
                         || !StringComparer.OrdinalIgnoreCase.Equals(disabled.DisabledPath, item.Item.OriginalPath)
                         || disabled.Size != item.Size || disabled.LastWriteTimeUtc != item.LastWriteTimeUtc)))

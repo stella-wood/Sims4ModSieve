@@ -359,6 +359,12 @@ public sealed partial class MainWindowViewModel
     private async Task DeleteHealthFileAsync(object? value)
     {
         if (!TryHealthAction(value, out var issue)) return;
+        if (issue.TargetKind == HealthTargetKind.Directory && issue.Kind == HealthIssueKind.EmptyDirectory)
+        {
+            await DeleteResultFileAsync(FileDeletionCandidate.ForEmptyDirectory(issue.Path, issue.DirectoryIdentity),
+                conflictSession, "health", healthSession);
+            return;
+        }
         if (issue.TargetKind != HealthTargetKind.File)
         { ShowHealthActionError("这个位置只提供提醒，不能在这里删除"); return; }
         if (issue.Stamp is not { Identity: not null } stamp)
@@ -386,12 +392,18 @@ public sealed partial class MainWindowViewModel
         {
             try
             {
+                if (record.Item.TargetKind == FileActionTargetKind.EmptyDirectory)
+                {
+                    var identity = PhysicalFileIdentity.ReadDirectory(record.Item.OriginalPath);
+                    if (healthSession.MatchesDeletedDirectory(record, identity)) paths.Add(record.Item.OriginalPath);
+                    continue;
+                }
                 var stamp = new PhysicalFileSystemAccess().GetFileStamp(record.Item.OriginalPath);
                 var original = record.DisabledMod?.OriginalPath ?? record.Item.OriginalPath;
                 if (stamp.Length == record.Size && stamp.LastWriteTimeUtc == record.LastWriteTimeUtc
                     && healthSession.MatchesOriginalFile(original, stamp)) paths.Add(original);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         }
         healthSession.ApplyRestoredPaths(paths);
         RefreshHealthResults();

@@ -3,6 +3,8 @@ using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.FileOperations;
 
+public enum FileActionTargetKind { File, EmptyDirectory }
+
 public sealed record FileDeletionCandidate(
     string Path,
     long ExpectedSize,
@@ -10,7 +12,12 @@ public sealed record FileDeletionCandidate(
     string GroupLabel,
     DisabledModRecord? DisabledMod = null,
     FileIdentity? ExpectedIdentity = null,
-    string? ExpectedSha256 = null);
+    string? ExpectedSha256 = null,
+    FileActionTargetKind TargetKind = FileActionTargetKind.File)
+{
+    public static FileDeletionCandidate ForEmptyDirectory(string path, FileIdentity? identity) =>
+        new(path, 0, default, "健康检查", ExpectedIdentity: identity, TargetKind: FileActionTargetKind.EmptyDirectory);
+}
 
 public sealed record FileActionFailure(string Path, string Message);
 
@@ -31,9 +38,11 @@ public sealed record FileActionBatchResult(
     IReadOnlyList<FileActionFailure> Failures,
     bool CanUndo,
     IReadOnlyList<DeletedFileRecord>? RestoredRecords = null,
-    IReadOnlyList<string>? RestoredUndoPaths = null);
+    IReadOnlyList<string>? RestoredUndoPaths = null,
+    IReadOnlyList<DeletedFileRecord>? DeletedRecords = null);
 
-public sealed record RecycleBinItem(string OriginalPath, byte[] AbsolutePidl, string? RecycledPath = null);
+public sealed record RecycleBinItem(string OriginalPath, byte[] AbsolutePidl, string? RecycledPath = null,
+    FileActionTargetKind TargetKind = FileActionTargetKind.File, FileIdentity? DirectoryIdentity = null);
 
 public sealed record RecycleBinPresence(IReadOnlyList<RecycleBinItem> PresentItems,
     IReadOnlyList<RecycleBinItem> MissingItems, IReadOnlyList<FileActionFailure> Failures);
@@ -77,6 +86,20 @@ public interface IRecycleBinAdapter
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken = default);
 
+    async Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(
+        IReadOnlyList<FileDeletionCandidate> candidates, Action<FileDeletionCandidate> verifyBeforeRecycle,
+        CancellationToken cancellationToken = default)
+    {
+        // An older adapter must never silently treat a directory as an ordinary path.
+        var files = candidates.Where(candidate => candidate.TargetKind == FileActionTargetKind.File).ToArray();
+        var failures = candidates.Where(candidate => candidate.TargetKind != FileActionTargetKind.File)
+            .Select(candidate => new FileActionFailure(candidate.Path, "当前回收接口不支持空文件夹，未删除")).ToArray();
+        foreach (var file in files) verifyBeforeRecycle(file);
+        var result = files.Length == 0 ? new RecycleBinDeleteResult([], [])
+            : await MoveToRecycleBinAsync(files.Select(file => file.Path).ToArray(), cancellationToken).ConfigureAwait(false);
+        return result with { Failures = result.Failures.Concat(failures).ToArray() };
+    }
+
     Task<FileActionBatchResult> RestoreAsync(
         IReadOnlyList<RecycleBinItem> items,
         CancellationToken cancellationToken = default);
@@ -111,12 +134,14 @@ public sealed class FileActionService(
     FileManagementStore? historyStore = null,
     ModDisableService? modDisableService = null,
     string? applicationDirectory = null,
-    Action<string>? logProtectedPath = null) : IFileActionService
+    Action<string>? logProtectedPath = null,
+    IFileSystemAccess? directoryFileSystem = null) : IFileActionService
 {
     private readonly ApplicationDirectoryGuard applicationGuard = new(applicationDirectory,
         logProtectedPath);
     private readonly FileManagementStore historyStore = historyStore ?? new FileManagementStore();
     private readonly StableFileHasher verificationHasher = new(new MetadataFileSystem(metadata));
+    private readonly IFileSystemAccess directoryFileSystem = directoryFileSystem ?? new PhysicalFileSystemAccess();
 
     private sealed class MetadataFileSystem(IFileMetadataAccess metadata) : IFileSystemAccess
     {
@@ -128,6 +153,8 @@ public sealed class FileActionService(
     }
 
     private IReadOnlyList<RecycleBinItem> lastDeletedItems = Array.Empty<RecycleBinItem>();
+    private readonly Dictionary<string, DeletedFileRecord> unsavedDirectoryRecords = new(StringComparer.Ordinal);
+    private (IReadOnlyList<string> Ids, IReadOnlyList<string> PreviousIds)? unsavedDirectoryBatch;
 
     public FileActionService()
         : this(new WindowsRecycleBinAdapter(), new PhysicalFileMetadataAccess(),
@@ -155,6 +182,23 @@ public sealed class FileActionService(
 
         foreach (var candidate in uniqueCandidates)
         {
+            if (candidate.TargetKind == FileActionTargetKind.EmptyDirectory)
+            {
+                try
+                {
+                    VerifyEmptyDirectory(candidate);
+                    if (!recycleBin.CanRecycle(candidate.Path))
+                        problems.Add(new(candidate.Path, "该位置不支持可靠的 Windows 回收站操作"));
+                }
+                catch (Exception exception) when (IsDirectoryException(exception))
+                { problems.Add(new(candidate.Path, exception.Message)); }
+                continue;
+            }
+            if (candidate.TargetKind != FileActionTargetKind.File)
+            {
+                problems.Add(new(candidate.Path, "无法识别删除目标类型，未操作"));
+                continue;
+            }
             try { applicationGuard.EnsureAllowed(candidate.Path); }
             catch (IOException exception)
             {
@@ -216,7 +260,8 @@ public sealed class FileActionService(
         CancellationToken cancellationToken = default)
     {
         using var operation = historyStore.WriteLock.Enter();
-        var history = LoadHistory();
+        var savedHistory = historyStore.Load();
+        var history = LoadHistory(savedHistory);
         var ready = new List<FileDeletionCandidate>();
         var preparationFailures = new List<FileActionFailure>();
         await Task.Run(async () =>
@@ -272,24 +317,32 @@ public sealed class FileActionService(
             }
             }, cancellationToken).ConfigureAwait(false);
         if (ready.Count == 0) return new([], preparationFailures, CanUndoLastDelete);
-        var result = await recycleBin
-            .MoveToRecycleBinAsync(
-                ready.Select(candidate => candidate.Path).ToArray(),
-                cancellationToken)
-            .ConfigureAwait(false);
+        var result = ready.Any(candidate => candidate.TargetKind == FileActionTargetKind.EmptyDirectory)
+            ? await recycleBin.MoveToRecycleBinAsync(ready, candidate =>
+                {
+                    if (candidate.TargetKind == FileActionTargetKind.EmptyDirectory) VerifyEmptyDirectory(candidate, cancellationToken);
+                }, cancellationToken).ConfigureAwait(false)
+            : await recycleBin.MoveToRecycleBinAsync(ready.Select(candidate => candidate.Path).ToArray(), cancellationToken).ConfigureAwait(false);
 
         var deletedIds = new List<string>();
+        var deletedRecords = new List<DeletedFileRecord>();
         if (result.CompletedItems.Count > 0)
         {
-            lastDeletedItems = result.CompletedItems;
+            lastDeletedItems = result.CompletedItems.Select(item =>
+            {
+                var candidate = ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath));
+                return item with { TargetKind = candidate.TargetKind,
+                    DirectoryIdentity = candidate.TargetKind == FileActionTargetKind.EmptyDirectory ? candidate.ExpectedIdentity : null };
+            }).ToArray();
             var now = DateTime.UtcNow;
-            foreach (var item in result.CompletedItems)
+            foreach (var item in lastDeletedItems)
             {
                 var deleted = new DeletedFileRecord(Guid.NewGuid().ToString("N"), item, ready.Single(candidate =>
                     StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).ExpectedSize, now,
                     ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).ExpectedLastWriteTimeUtc,
                     ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).DisabledMod);
                 history.Add(deleted);
+                deletedRecords.Add(deleted);
                 deletedIds.Add(deleted.Id);
                 if (deleted.DisabledMod is not null)
                 {
@@ -301,9 +354,76 @@ public sealed class FileActionService(
         }
         return new FileActionBatchResult(
             result.CompletedItems.Select(item => item.OriginalPath).ToArray(),
-            result.Failures.Concat(preparationFailures).Concat(SaveHistory(history, deletedIds)).ToArray(),
-            CanUndoLastDelete);
+            result.Failures.Concat(preparationFailures).Concat(SaveHistory(history, deletedIds.Count > 0
+                ? (deletedIds, savedHistory.GetLastDeleteIds()) : null)).ToArray(),
+            CanUndoLastDelete, DeletedRecords: deletedRecords);
     }
+
+    private void VerifyEmptyDirectory(FileDeletionCandidate candidate, CancellationToken cancellationToken = default)
+    {
+        if (candidate.DisabledMod is not null || candidate.ExpectedSha256 is not null)
+            throw new IOException("空文件夹不能使用禁用记录或文件哈希，未删除");
+        if (candidate.ExpectedIdentity is null)
+            throw new IOException("检查时未取得可靠的文件夹身份，请重新检查");
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate.Path));
+        if (Path.GetDirectoryName(root) is null || applicationGuard.IsLocatedWithin(root)
+            || root.StartsWith(Path.TrimEndingDirectorySeparator(applicationGuard.DirectoryPath) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+            throw new IOException("根目录和程序目录不能作为空文件夹删除");
+        try
+        {
+            for (var parent = Path.GetDirectoryName(root); parent is not null; parent = Path.GetDirectoryName(parent))
+                RequireDirectory(parent);
+            RequireDirectory(root);
+            RequireIdentity();
+            var pending = new Stack<string>();
+            pending.Push(root);
+            while (pending.TryPop(out var directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RequireDirectory(directory);
+                IReadOnlyList<string> entries;
+                try { entries = directoryFileSystem.EnumerateFileSystemEntries(directory); }
+                catch (IOException exception) when (exception is not FileNotFoundException and not DirectoryNotFoundException)
+                { throw new IOException("有一层文件夹打不开，无法完整列出内容，未删除", exception); }
+                foreach (var entry in entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var attributes = directoryFileSystem.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("文件夹里有链接或重解析点，未删除");
+                    if ((attributes & FileAttributes.Directory) == 0)
+                        throw new IOException("这个文件夹里面多了文件，未删除");
+                    pending.Push(entry);
+                }
+                RequireDirectory(directory);
+            }
+            RequireDirectory(root);
+            RequireIdentity();
+            for (var parent = Path.GetDirectoryName(root); parent is not null; parent = Path.GetDirectoryName(parent))
+                RequireDirectory(parent);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        { throw new IOException("文件夹或其中一层已经不存在，未删除", exception); }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException)
+        { throw new IOException("有一层文件夹打不开，无法确认是否为空，未删除", exception); }
+
+        void RequireDirectory(string path)
+        {
+            var attributes = directoryFileSystem.GetAttributes(path);
+            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("文件夹或路径中有链接或重解析点，未删除");
+            if ((attributes & FileAttributes.Directory) == 0) throw new IOException("这个位置已经不是文件夹，未删除");
+        }
+        void RequireIdentity()
+        {
+            var identity = directoryFileSystem.GetDirectoryIdentity(root);
+            if (identity is null) throw new IOException("无法核对可靠的文件夹身份，未删除");
+            if (identity != candidate.ExpectedIdentity) throw new IOException("这个文件夹已经不是扫描时那个了，未删除");
+        }
+    }
+
+    private static bool IsDirectoryException(Exception exception) => exception is IOException or UnauthorizedAccessException
+        or System.Security.SecurityException or ArgumentException or NotSupportedException;
 
     public async Task<FileActionBatchResult> UndoLastDeleteAsync(
         CancellationToken cancellationToken = default)
@@ -345,28 +465,46 @@ public sealed class FileActionService(
         }
         return new FileActionBatchResult(paths, failures, CanUndoLastDelete, restoredRecords, paths);
     }
-    private List<DeletedFileRecord> LoadHistory()
+    private List<DeletedFileRecord> LoadHistory(FileManagementData? savedHistory = null)
     {
-        var records = historyStore.Load().Deleted.ToList();
+        var records = (savedHistory ?? historyStore.Load()).Deleted.ToList();
+        foreach (var pending in unsavedDirectoryRecords.Values)
+            if (!records.Any(record => SameItem(record.Item, pending.Item))) records.Add(pending);
         if (modDisableService is not null)
             foreach (var recovered in modDisableService.GetRecycledRecords())
                 if (!records.Any(record => SameItem(record.Item, recovered.Item))) records.Add(recovered);
         return records;
     }
 
-    private IReadOnlyList<FileActionFailure> SaveHistory(List<DeletedFileRecord> history, IReadOnlyList<string>? deletedIds = null)
+    private IReadOnlyList<FileActionFailure> SaveHistory(List<DeletedFileRecord> history,
+        (IReadOnlyList<string> Ids, IReadOnlyList<string> PreviousIds)? deletionBatch = null)
     {
         try
         {
-            historyStore.Update(data => data with
+            historyStore.Update(data =>
             {
-                Deleted = history.ToArray(),
-                LastDeleteIds = deletedIds is { Count: > 0 } ? deletedIds : data.GetLastDeleteIds(),
+                var lastIds = data.GetLastDeleteIds();
+                if (deletionBatch is { } current)
+                    lastIds = current.Ids;
+                else if (unsavedDirectoryBatch is { } pending && lastIds.SequenceEqual(pending.PreviousIds, StringComparer.Ordinal))
+                    lastIds = pending.Ids;
+                return data with { Deleted = history.ToArray(), LastDeleteIds = lastIds };
             });
+            unsavedDirectoryRecords.Clear();
+            unsavedDirectoryBatch = null;
             return [];
         }
         catch (Exception exception) when (IsHistoryException(exception))
-        { return [new("", "删除记录未保存：" + exception.Message)]; }
+        {
+            var pending = history.Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory
+                && (unsavedDirectoryRecords.ContainsKey(record.Id) || deletionBatch?.Ids.Contains(record.Id) == true)).ToArray();
+            unsavedDirectoryRecords.Clear();
+            foreach (var record in pending)
+                unsavedDirectoryRecords[record.Id] = record;
+            if (deletionBatch is { } batch && batch.Ids.Any(unsavedDirectoryRecords.ContainsKey))
+                unsavedDirectoryBatch = batch;
+            return [new("", "删除记录未保存：" + exception.Message)];
+        }
     }
 
     private static bool SameItem(RecycleBinItem first, RecycleBinItem second) =>
@@ -379,6 +517,8 @@ public sealed class FileActionService(
         CancellationToken cancellationToken)
     {
         var failures = new List<FileActionFailure>();
+        if (item.TargetKind == FileActionTargetKind.EmptyDirectory && disabled is not null)
+            return new([], [new(item.OriginalPath, "空文件夹不能使用禁用恢复记录")], CanUndoLastDelete);
         if (disabled is not null)
         {
             try { applicationGuard.EnsureAllowed(disabled.DisabledPath); }

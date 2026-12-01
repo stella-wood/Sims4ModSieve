@@ -188,6 +188,7 @@ public sealed partial class MainWindowViewModel
     private async Task DeleteResultFileAsync(FileDeletionCandidate candidate, ConflictResultSession session,
         string owner = "conflict", HealthResultSession? health = null, ConflictViewportCapture? restoreViewport = null)
     {
+        var isDirectory = candidate.TargetKind == FileActionTargetKind.EmptyDirectory;
         var duplicateGeneration = resultGeneration;
         var duplicateSnapshot = Groups.Select(group => group.Model).ToArray();
         bool IsCurrent() => owner == "health" ? ReferenceEquals(health, healthSession) : ReferenceEquals(session, conflictSession);
@@ -213,27 +214,38 @@ public sealed partial class MainWindowViewModel
             {
                 if (!IsCurrent())
                 {
-                    if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(result.CompletedPaths);
+                    if (!isDirectory && duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(result.CompletedPaths);
                     fileActionService.ClearLastDelete();
                     return;
                 }
-                RememberDeletion(owner, session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
-                if (ReferenceEquals(session, conflictSession))
+                if (isDirectory)
+                {
+                    lastDeleteOwner = "health";
+                    lastDeleteHealthSession = health;
+                    lastDeleteConflictSession = null;
+                    lastDeleteSnapshot = null;
+                    lastDeletePendingPaths.Clear();
+                    lastDeletePendingPaths.UnionWith(result.CompletedPaths);
+                    health!.ApplyDeletedDirectoryRecords(result.DeletedRecords ?? []);
+                }
+                else RememberDeletion(owner, session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
+                if (!isDirectory && ReferenceEquals(session, conflictSession))
                 {
                     // 旧投影继续使用其不可变快照，更新完成后才发布新行。
                     await UpdateConflictFilePathsAsync(session, logicalPaths, restore: false, restoreViewport);
                 }
-                if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(logicalPaths);
+                if (!isDirectory && duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(logicalPaths);
                 if (owner == "health")
                 {
                     lastDeleteHealthSession = health;
-                    health!.ActionStatus = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                    health!.ActionStatus = isDirectory ? $"本次删除 {result.CompletedPaths.Count} 个空文件夹，已移入回收站"
+                        : $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
                 }
                 else if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
             }
             if (owner == "health")
             {
-                SynchronizeHealthDeletedPaths(result.CompletedPaths);
+                if (!isDirectory) SynchronizeHealthDeletedPaths(result.CompletedPaths);
                 if (result.Failures.Count > 0) ShowHealthActionError(string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct()));
                 if (candidate.DisabledMod is not null && result.CompletedPaths.Count > 0) await RefreshFileManagementAsync();
             }

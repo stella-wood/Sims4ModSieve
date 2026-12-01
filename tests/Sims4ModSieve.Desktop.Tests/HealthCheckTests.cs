@@ -602,6 +602,8 @@ public sealed class HealthCheckTests
         using var fixture = new Fixture();
         fixture.Packages.Files = [new(Path.Combine(fixture.Root, "archive.zip")), new(Path.Combine(fixture.Root, "download.part"))];
         fixture.Packages.EmptyDirectory = Path.Combine(fixture.Root, "empty");
+        fixture.Packages.Issues = [new("directory-enumeration-failed", PackageConflictScanIssueStage.Discovery,
+            Path.Combine(fixture.Root, "unread-directory.package"), "test directory read failure")];
         fixture.Environment = new([fixture.Root], ThumbnailCacheSize: 42);
         var model = fixture.CreateModel();
         model.OpenConflictCommand.Execute(null);
@@ -624,6 +626,7 @@ public sealed class HealthCheckTests
             var items = surface.ContextMenu.Items.OfType<MenuItem>().ToArray();
             var expected = row.Issue.TargetKind switch
             {
+                HealthTargetKind.Directory when row.Issue.Kind == HealthIssueKind.EmptyDirectory => new[] { "打开所在文件夹", "复制路径", "删除" },
                 HealthTargetKind.Directory => new[] { "打开所在文件夹", "复制路径" },
                 HealthTargetKind.Environment => new[] { "打开所在文件夹", "复制路径", "忽略" },
                 _ => new[] { "打开所在文件夹", "复制路径", "删除", "忽略" },
@@ -714,10 +717,88 @@ public sealed class HealthCheckTests
         Assert.AreEqual(0, store.Load().Deleted.Count);
     });
 
+    [TestMethod]
+    public Task EmptyDirectoryDeleteCancelUndoAndHistoryRestoreStayInMatchingHealthSession() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "空文件夹");
+        Directory.CreateDirectory(Path.Combine(path, "里面", "仍为空"));
+        fixture.Packages.EmptyDirectory = path;
+        fixture.Packages.EmptyDirectoryIdentity = PhysicalFileIdentity.ReadDirectory(path);
+        var bin = new HealthRecycleBin();
+        var store = new FileManagementStore();
+        var dialogs = new HealthDialogs { Confirm = false };
+        var actions = new FileActionService(bin, new PhysicalFileMetadataAccess(), store);
+        var model = fixture.CreateModel(actions: actions, dialogs: dialogs, management: store);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.IsTrue(Directory.Exists(path));
+        Assert.AreEqual(0, bin.Deleted.Count);
+        dialogs.Confirm = true;
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        Assert.IsFalse(Directory.Exists(path));
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        await model.RefreshFileManagementAsync();
+        Assert.AreEqual("—", model.RecentDeletedFiles.Files.Single().SizeText);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(Directory.Exists(Path.Combine(path, "里面", "仍为空")));
+        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        Assert.IsFalse(model.CanUndoHealthDelete);
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        var id = store.Load().Deleted.Single().Id;
+        await model.RestoreManagedFilesAsync([id]);
+        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        id = store.Load().Deleted.Single().Id;
+        fixture.Packages.EmptyDirectory = null;
+        await model.StartHealthScanCommand.ExecuteAsync();
+        await model.RestoreManagedFilesAsync([id]);
+        Assert.IsTrue(Directory.Exists(path));
+        Assert.AreEqual(0, model.HealthRows.Count, "旧目录历史不能回填新健康会话");
+    });
+
+    [TestMethod]
+    [DataRow("identity", "身份")]
+    [DataRow("contents", "多了文件")]
+    [DataRow("replacement", "不是扫描时")]
+    public Task EmptyDirectoryActionFailuresShowToastWhileDeleteRemainsExecutable(string problem, string expected) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "empty");
+        Directory.CreateDirectory(path);
+        fixture.Packages.EmptyDirectory = path;
+        fixture.Packages.EmptyDirectoryIdentity = problem == "identity" ? null : PhysicalFileIdentity.ReadDirectory(path);
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess()), dialogs: new HealthDialogs());
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        if (problem == "contents") File.WriteAllText(Path.Combine(path, "new-file.txt"), "keep");
+        if (problem == "replacement") { Directory.Move(path, path + ".original"); Directory.CreateDirectory(path); }
+        Assert.IsTrue(model.DeleteHealthFileCommand.CanExecute(issue));
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+        StringAssert.Contains(model.HealthActionErrorText, expected);
+        await WpfTestHost.LayoutAsync(window);
+        Assert.IsTrue(Descendants<Border>(window).Single(border => border.Name == "HealthActionToast").IsVisible);
+        Assert.IsTrue(Directory.Exists(path));
+        Assert.AreEqual(0, bin.Deleted.Count);
+        window.Close();
+    });
+
     private sealed class HealthDialogs : IFileActionDialogService
     {
         public int Confirmations { get; private set; }
-        public bool ConfirmDeletion(FileDeletionPreflight preflight) { Confirmations++; return true; }
+        public bool Confirm { get; set; } = true;
+        public bool ConfirmDeletion(FileDeletionPreflight preflight) { Confirmations++; return Confirm; }
         public bool ConfirmFiles(string title, string message) => true;
         public void ShowProblems(string title, IReadOnlyList<FileActionFailure> failures) => Assert.Fail(title + ": " + string.Join("; ", failures.Select(failure => failure.Message)));
     }
@@ -738,12 +819,30 @@ public sealed class HealthCheckTests
             return Task.FromResult(new RecycleBinDeleteResult(items, []));
         }
         public Task<RecycleBinPresence> QueryAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new RecycleBinPresence(items.Where(item => File.Exists(item.RecycledPath)).ToArray(), items.Where(item => !File.Exists(item.RecycledPath)).ToArray(), []));
+            Task.FromResult(new RecycleBinPresence(items.Where(item => File.Exists(item.RecycledPath) || Directory.Exists(item.RecycledPath)).ToArray(),
+                items.Where(item => !File.Exists(item.RecycledPath) && !Directory.Exists(item.RecycledPath)).ToArray(), []));
+        public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<FileDeletionCandidate> candidates,
+            Action<FileDeletionCandidate> verifyBeforeRecycle, CancellationToken cancellationToken = default)
+        {
+            var items = new List<RecycleBinItem>();
+            foreach (var candidate in candidates)
+            {
+                verifyBeforeRecycle(candidate);
+                var recycled = candidate.Path + ".test-recycled";
+                Directory.Move(candidate.Path, recycled);
+                Deleted.Add(candidate.Path);
+                items.Add(new(candidate.Path, [4, 0, (byte)Deleted.Count, 0, 0, 0], recycled,
+                    candidate.TargetKind, candidate.ExpectedIdentity));
+            }
+            return Task.FromResult(new RecycleBinDeleteResult(items, []));
+        }
         public Task<FileActionBatchResult> RestoreAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default)
         {
             if (items.Any(item => File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath)))
                 return Task.FromResult(new FileActionBatchResult([], [new(items[0].OriginalPath, "原位置已有同名文件或文件夹，未覆盖")], true));
-            foreach (var item in items) File.Move(item.RecycledPath!, item.OriginalPath);
+            foreach (var item in items)
+                if (item.TargetKind == FileActionTargetKind.EmptyDirectory) Directory.Move(item.RecycledPath!, item.OriginalPath);
+                else File.Move(item.RecycledPath!, item.OriginalPath);
             return Task.FromResult(new FileActionBatchResult(items.Select(item => item.OriginalPath).ToArray(), [], false));
         }
     }
@@ -773,6 +872,7 @@ public sealed class HealthCheckTests
         public IReadOnlyList<HealthFile> Files { get; set; } = [];
         public IReadOnlyList<PackageConflictScanIssue> Issues { get; set; } = [];
         public string? EmptyDirectory { get; set; }
+        public FileIdentity? EmptyDirectoryIdentity { get; set; }
         public bool Fail { get; set; }
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource? Gate { get; set; }
@@ -789,7 +889,7 @@ public sealed class HealthCheckTests
                 0, 0, [], [], Issues)
             {
                 HealthDiscovery = request.CollectHealthData
-                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [])] : [], []) : null,
+                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [], EmptyDirectoryIdentity)] : [], []) : null,
             };
         }
     }

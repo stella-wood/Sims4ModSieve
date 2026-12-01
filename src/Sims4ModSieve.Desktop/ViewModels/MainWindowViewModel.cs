@@ -762,13 +762,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var result = await fileActionService.UndoLastDeleteAsync();
             if (result.CompletedPaths.Count > 0)
             {
-                IReadOnlyList<string> duplicatePaths = result.CompletedPaths;
-                IReadOnlyList<string> conflictPaths = result.CompletedPaths;
+                var directoryPaths = (result.RestoredRecords ?? []).Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory)
+                    .Select(record => record.Item.OriginalPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                IReadOnlyList<string> duplicatePaths = result.CompletedPaths.Where(path => !directoryPaths.Contains(path)).ToArray();
+                IReadOnlyList<string> conflictPaths = duplicatePaths;
                 if (owner is "conflict" or "health")
                 {
                     var disabledByPath = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is not null)
                         .ToDictionary(record => record.Item.OriginalPath, record => record.DisabledMod!, StringComparer.OrdinalIgnoreCase);
-                    conflictPaths = result.CompletedPaths.Select(path => disabledByPath.TryGetValue(path, out var disabled)
+                    conflictPaths = duplicatePaths.Select(path => disabledByPath.TryGetValue(path, out var disabled)
                         ? disabled.OriginalPath : path).ToArray();
                     if (disabledByPath.Count > 0) await RefreshFileManagementAsync();
                 }
@@ -785,8 +787,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 if (ReferenceEquals(relatedHealthSession, healthSession))
                 {
                     if (result.RestoredRecords is { Count: > 0 } records) SynchronizeHealthRestoredRecords(records);
-                    else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue =>
-                        result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
+                    else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue => issue.TargetKind == Sims4ModSieve.Core.Health.HealthTargetKind.File
+                        && result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
                 }
                 if (ReferenceEquals(snapshot, lastDeleteSnapshot)) lastDeletePendingPaths.ExceptWith(result.CompletedPaths);
                 if (snapshot is not null && generation == resultGeneration)
@@ -798,9 +800,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 {
                     await UpdateConflictFilePathsAsync(conflictSession, conflictPaths, restore: true, restoreViewport);
                 }
+                var targetLabel = directoryPaths.Count == result.CompletedPaths.Count ? "空文件夹" : directoryPaths.Count > 0 ? "项目" : "文件";
                 var restoredText = result.Failures.Count == 0
-                    ? $"已撤回，恢复 {result.CompletedPaths.Count} 个文件"
-                    : $"已恢复 {result.CompletedPaths.Count} 个文件，部分项目仍需处理";
+                    ? $"已撤回，恢复 {result.CompletedPaths.Count} 个{targetLabel}"
+                    : $"已恢复 {result.CompletedPaths.Count} 个{targetLabel}，部分项目仍需处理";
                 if (owner is "disabled" or "ignored")
                 {
                     await RefreshFileManagementAsync();

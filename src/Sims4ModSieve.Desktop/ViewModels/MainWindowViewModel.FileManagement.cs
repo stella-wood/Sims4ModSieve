@@ -419,7 +419,8 @@ public sealed partial class MainWindowViewModel
             var recent = await fileActionService.GetRecentlyDeletedAsync();
             RecentDeletedFiles.Replace(recent.Files.Select(record => new ManagedFileRow
             {
-                Id = record.Id, Path = record.Item.OriginalPath, SizeText = DuplicateGroupViewModel.FormatBytes(record.Size),
+                Id = record.Id, Path = record.Item.OriginalPath, SizeText = record.Item.TargetKind == FileActionTargetKind.EmptyDirectory
+                    ? "—" : DuplicateGroupViewModel.FormatBytes(record.Size),
                 TimeText = ManagementTime(record.DeletedAtUtc), TimeTooltip = record.DeletedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
                 CanRestore = true, RestoreCommand = ManagementCommand(() => RestoreManagedFilesAsync([record.Id])),
             }));
@@ -447,7 +448,8 @@ public sealed partial class MainWindowViewModel
         var result = await fileActionService.RestoreDeletedAsync(ids);
         if (result.CompletedPaths.Count > 0)
         {
-            var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null).ToArray();
+            var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null
+                && record.Item.TargetKind == FileActionTargetKind.File).ToArray();
             SynchronizeHealthRestoredRecords(result.RestoredRecords ?? []);
             var duplicatePaths = records.Where(record => duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
                 StringComparer.OrdinalIgnoreCase.Equals(file.Path, record.Item.OriginalPath) && file.Size == record.Size

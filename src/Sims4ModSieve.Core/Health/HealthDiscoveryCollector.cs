@@ -10,8 +10,8 @@ internal sealed class HealthDiscoveryCollector(string applicationDirectory)
 
     public void ObserveFile(string path, FileStamp? stamp = null) => files[path] = new(path, stamp);
 
-    public void ObserveDirectory(string path, IReadOnlyList<string> entries) =>
-        directories[path] = new(path, Array.AsReadOnly(entries.ToArray()));
+    public void ObserveDirectory(string path, IReadOnlyList<string> entries, FileIdentity? identity) =>
+        directories[path] = new(path, Array.AsReadOnly(entries.ToArray()), identity);
 
     public void Skip(string path) => skipped.Add(path);
 

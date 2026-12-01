@@ -4,7 +4,7 @@ namespace Sims4ModSieve.Core.Health;
 
 public sealed record HealthFile(string Path, FileStamp? Stamp = null);
 
-public sealed record HealthDirectory(string Path, IReadOnlyList<string> Entries);
+public sealed record HealthDirectory(string Path, IReadOnlyList<string> Entries, FileIdentity? Identity = null);
 
 /// <summary>文件发现阶段留下的事实；不重新访问磁盘，未列出的子目录不能当作空目录。</summary>
 public sealed record HealthDiscoverySnapshot(
@@ -38,6 +38,7 @@ public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Pat
     public HealthIssueCertainty Certainty { get; init; } = HealthIssueCertainty.Confirmed;
     public HealthTargetKind TargetKind { get; init; } = HealthTargetKind.File;
     public FileStamp? Stamp { get; init; }
+    public FileIdentity? DirectoryIdentity { get; init; }
     public long? Size { get; init; }
 }
 

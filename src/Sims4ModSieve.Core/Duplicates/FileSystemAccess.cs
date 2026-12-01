@@ -10,6 +10,8 @@ public interface IFileSystemAccess
 
     FileStamp GetFileStamp(string path);
 
+    FileIdentity? GetDirectoryIdentity(string path) => null;
+
     Stream OpenRead(string path);
 
     /// <summary>联接或符号链接指向的最终位置；不是链接或读不到时返回 null。</summary>
@@ -18,6 +20,8 @@ public interface IFileSystemAccess
 
 public sealed class PhysicalFileSystemAccess : IFileSystemAccess
 {
+    public FileIdentity? GetDirectoryIdentity(string path) => PhysicalFileIdentity.ReadDirectory(path);
+
     public bool DirectoryExists(string path) => Directory.Exists(path);
 
     public IReadOnlyList<string> EnumerateFileSystemEntries(string directory) =>

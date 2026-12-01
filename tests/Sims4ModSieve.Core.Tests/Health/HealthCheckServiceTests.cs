@@ -86,6 +86,22 @@ public sealed class HealthCheckServiceTests
     }
 
     [TestMethod]
+    public void EmptyDirectoryCarriesOnlyOutermostScannedIdentity()
+    {
+        var outer = InMods("empty");
+        var inner = InMods("empty", "inner");
+        var identity = new FileIdentity(10, 20, 30);
+        var report = Analyze(directories: [new(Mods, [outer]), new(outer, [inner], identity),
+            new(inner, [], new FileIdentity(10, 21, 30))]);
+        var issue = report.Issues.Single();
+        Assert.AreEqual(outer, issue.Path);
+        Assert.AreEqual(identity, issue.DirectoryIdentity);
+        Assert.IsNull(issue.Stamp);
+        Assert.AreEqual(HealthTargetKind.Directory, issue.TargetKind);
+        Assert.AreEqual(HealthIssueSeverity.NoEffect, issue.Severity);
+    }
+
+    [TestMethod]
     public void AnyFileIncludingHiddenDisabledAndUnknownPreventsEmptyDirectory()
     {
         foreach (var name in new[] { ".hidden", "mod.package.off", "readme.txt" })

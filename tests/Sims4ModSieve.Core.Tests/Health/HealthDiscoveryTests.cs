@@ -111,6 +111,59 @@ public sealed class HealthDiscoveryTests
         Assert.AreEqual("source-not-found", report.Issues.Single().Code);
     }
 
+    [TestMethod]
+    public async Task DirectoryIdentityIsCapturedDuringEnumerationWithoutExtraTraversal()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var empty = temp.CreateDirectory("Mods", "empty");
+        var identity = new FileIdentity(1, 2, 3);
+        var reads = new Dictionary<string, int>();
+        var fileSystem = new ObservedFileSystem { ReadDirectoryIdentity = path =>
+        {
+            reads[path] = reads.GetValueOrDefault(path) + 1;
+            return identity;
+        } };
+        var packages = await new PackageConflictScanner(fileSystem, new FakePackageIndexReader())
+            .ScanAsync(new([new("mods", mods)]) { CollectHealthData = true });
+        var finding = Analyze(packages, mods).Issues.Single();
+        Assert.AreEqual(empty, finding.Path);
+        Assert.AreEqual(identity, finding.DirectoryIdentity);
+        Assert.IsTrue(fileSystem.Visits.Values.All(count => count == 1));
+        Assert.IsTrue(reads.Values.All(count => count == 2));
+        Assert.AreEqual(0, fileSystem.ContentReads);
+    }
+
+    [TestMethod]
+    [DataRow("unsupported")]
+    [DataRow("denied")]
+    [DataRow("io")]
+    [DataRow("replaced")]
+    public async Task UnreliableDirectoryIdentityKeepsFindingWithoutInventingEvidence(string failure)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var empty = temp.CreateDirectory("Mods", "empty");
+        var reads = new Dictionary<string, int>();
+        var fileSystem = new ObservedFileSystem { ReadDirectoryIdentity = path =>
+        {
+            reads[path] = reads.GetValueOrDefault(path) + 1;
+            return failure switch
+            {
+                "unsupported" => null,
+                "denied" => throw new UnauthorizedAccessException("test denied"),
+                "io" => throw new IOException("test io"),
+                _ => new FileIdentity(1, (ulong)reads[path], 3),
+            };
+        } };
+        var packages = await new PackageConflictScanner(fileSystem, new FakePackageIndexReader())
+            .ScanAsync(new([new("mods", mods)]) { CollectHealthData = true });
+        var finding = Analyze(packages, mods).Issues.Single();
+        Assert.AreEqual(empty, finding.Path);
+        Assert.IsNull(finding.DirectoryIdentity);
+        Assert.IsTrue(fileSystem.Visits.Values.All(count => count == 1));
+    }
+
     private static HealthCheckReport Analyze(PackageConflictScanReport packages, string mods) =>
         new HealthCheckService().Analyze(packages,
             new(DateTime.UnixEpoch, DateTime.UnixEpoch, [], ScriptModuleLimits.Default, 0, 0, [], 0, [], [], 0), mods);
@@ -123,6 +176,8 @@ public sealed class HealthDiscoveryTests
         public string? DeniedDirectory { get; init; }
         public string? DeniedMetadata { get; init; }
         public string? Link { get; init; }
+        public Func<string, FileIdentity?>? ReadDirectoryIdentity { get; init; }
+        public FileIdentity? GetDirectoryIdentity(string path) => ReadDirectoryIdentity?.Invoke(path);
         public bool DirectoryExists(string path) => physical.DirectoryExists(path);
         public IReadOnlyList<string> EnumerateFileSystemEntries(string directory)
         {

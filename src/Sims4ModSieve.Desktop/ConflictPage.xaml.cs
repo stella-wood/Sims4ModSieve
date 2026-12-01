@@ -95,10 +95,10 @@ public partial class ConflictPage : UserControl
             { Header = text, Command = command, CommandParameter = row.Issue, Style = (Style)FindResource("FileMenuItemStyle") });
         Add("打开所在文件夹", model.OpenHealthFolderCommand);
         Add("复制路径", model.CopyHealthPathCommand);
-        if (row.CanOfferFileActions)
+        if (row.CanOfferDelete)
         {
             menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-            if (System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
+            if (row.CanOfferFileActions && System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
                 Add(row.DisableMenuText, model.ToggleHealthFileEnabledCommand);
             Add("删除", model.DeleteHealthFileCommand);
         }

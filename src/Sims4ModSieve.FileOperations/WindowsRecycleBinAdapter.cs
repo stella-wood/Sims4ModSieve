@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
+using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.FileOperations;
 
@@ -12,6 +13,7 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
     private const uint FofSilent = 0x0004;
     private const uint FofNoConfirmation = 0x0010;
     private const uint FofNoErrorUi = 0x0400;
+    private const uint TsfFailExist = 0;
     private const string RecycleBin = "shell:::{645FF040-5081-101B-9F08-00AA002F954E}";
 
     public bool CanRecycle(string path)
@@ -36,7 +38,13 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
     public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken = default) =>
-        RunStaAsync(() => MoveToRecycleBin(paths, cancellationToken), cancellationToken);
+        RunStaAsync(() => MoveToRecycleBin(paths.Select(path => new FileDeletionCandidate(path, 0, default, "")).ToArray(),
+            _ => { }, cancellationToken), cancellationToken);
+
+    public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(
+        IReadOnlyList<FileDeletionCandidate> candidates, Action<FileDeletionCandidate> verifyBeforeRecycle,
+        CancellationToken cancellationToken = default) =>
+        RunStaAsync(() => MoveToRecycleBin(candidates, verifyBeforeRecycle, cancellationToken), cancellationToken);
 
     public Task<FileActionBatchResult> RestoreAsync(
         IReadOnlyList<RecycleBinItem> items,
@@ -73,31 +81,39 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         }, cancellationToken);
 
     private static RecycleBinDeleteResult MoveToRecycleBin(
-        IReadOnlyList<string> paths,
+        IReadOnlyList<FileDeletionCandidate> candidates,
+        Action<FileDeletionCandidate> verifyBeforeRecycle,
         CancellationToken cancellationToken)
     {
-        var normalizedPaths = paths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var normalized = candidates.Select(candidate => candidate with { Path = Path.GetFullPath(candidate.Path) })
+            .DistinctBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         var completed = new List<RecycleBinItem>();
         var failures = new List<FileActionFailure>();
-        for (var index = 0; index < normalizedPaths.Length; index++)
+        for (var index = 0; index < normalized.Length; index++)
         {
-            if (cancellationToken.IsCancellationRequested && completed.Count > 0)
+            var candidate = normalized[index];
+            try
             {
-                failures.AddRange(normalizedPaths.Skip(index).Select(path => new FileActionFailure(path, "操作已取消，此文件未执行")));
+                cancellationToken.ThrowIfCancellationRequested();
+                completed.Add(RecycleOne(candidate, verifyBeforeRecycle, cancellationToken));
+            }
+            catch (OperationCanceledException) when (completed.Count > 0)
+            {
+                failures.AddRange(normalized.Skip(index).Select(remaining => new FileActionFailure(remaining.Path, "操作已取消，此项目未执行")));
                 break;
             }
-            cancellationToken.ThrowIfCancellationRequested();
-            var path = normalizedPaths[index];
-            try { completed.Add(RecycleOne(path)); }
             catch (Exception exception) when (exception is COMException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            { failures.Add(new(path, exception.Message)); }
+            { failures.Add(new(candidate.Path, exception.Message)); }
         }
         return new(completed, failures);
     }
 
-    private static RecycleBinItem RecycleOne(string path)
+    private static RecycleBinItem RecycleOne(FileDeletionCandidate candidate, Action<FileDeletionCandidate> verifyBeforeRecycle,
+        CancellationToken cancellationToken)
     {
-        RequireRecycleEnabled(path);
+        var path = candidate.Path;
+        if (!Enum.IsDefined(candidate.TargetKind)) throw new IOException("无法识别删除目标类型，未操作");
+        RequireRecycleEnabled(path, candidate.TargetKind);
         IShellItem? item = null, bin = null, parent = null, recycled = null;
         ITransferSource? transfer = null;
         try
@@ -110,10 +126,16 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
             ThrowIfFailed(parent.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var pointer));
             try { transfer = (ITransferSource)Marshal.GetObjectForIUnknown(pointer); }
             finally { Marshal.Release(pointer); }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (candidate.TargetKind == FileActionTargetKind.File && (File.GetAttributes(path) & FileAttributes.Directory) != 0)
+                throw new IOException("文件夹只能从健康检查的空文件夹结果删除");
+            verifyBeforeRecycle(candidate);
+            cancellationToken.ThrowIfCancellationRequested();
             // This Shell operation can only recycle. DeleteItem can fall back to permanent deletion.
             ThrowIfFailed(transfer.RecycleItem(item, bin, 0, out recycled));
             if (recycled is null) throw new IOException("Windows 未返回可撤回的回收站文件");
-            return new(path, FileOperationProgressSink.GetAbsolutePidl(recycled), FileOperationProgressSink.GetFileSystemPath(recycled));
+            return new(path, FileOperationProgressSink.GetAbsolutePidl(recycled), FileOperationProgressSink.GetFileSystemPath(recycled),
+                candidate.TargetKind, candidate.TargetKind == FileActionTargetKind.EmptyDirectory ? candidate.ExpectedIdentity : null);
         }
         finally
         {
@@ -125,7 +147,7 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         }
     }
 
-    private static void RequireRecycleEnabled(string path)
+    private static void RequireRecycleEnabled(string path, FileActionTargetKind kind)
     {
         using var policy = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer");
         var volume = new StringBuilder(512);
@@ -136,7 +158,8 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         using var settings = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volumeId}");
         if (policy?.GetValue("NoRecycleFiles") is int and not 0 || settings?.GetValue("NukeOnDelete") is int and not 0)
             throw new IOException("该卷的 Windows 回收站已禁用，未改动原文件");
-        if (settings?.GetValue("MaxCapacity") is int megabytes && new FileInfo(path).Length > (long)(uint)megabytes * 1024 * 1024)
+        if (kind == FileActionTargetKind.File && settings?.GetValue("MaxCapacity") is int megabytes
+            && new FileInfo(path).Length > (long)(uint)megabytes * 1024 * 1024)
             throw new IOException("文件超过该卷的 Windows 回收站容量，未改动原文件");
     }
 
@@ -150,6 +173,15 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         foreach (var item in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (item.TargetKind == FileActionTargetKind.EmptyDirectory)
+            {
+                try { RestoreEmptyDirectory(item); completed.Add(item.OriginalPath); }
+                catch (Exception exception) when (exception is COMException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                { failures.Add(new(item.OriginalPath, exception.Message)); }
+                continue;
+            }
+            if (item.TargetKind != FileActionTargetKind.File)
+            { failures.Add(new(item.OriginalPath, "无法识别恢复目标类型")); continue; }
             if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
             {
                 failures.Add(new FileActionFailure(item.OriginalPath, "原位置已有同名文件，未覆盖"));
@@ -205,6 +237,62 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         }
 
         return new FileActionBatchResult(completed, failures, items.Count > completed.Count);
+    }
+
+    private static void RestoreEmptyDirectory(RecycleBinItem item)
+    {
+        var parentPath = Path.GetDirectoryName(item.OriginalPath);
+        if (string.IsNullOrEmpty(parentPath)) throw new IOException("原父文件夹已不存在，未恢复");
+        IShellItem? recycled = null, destination = null, sourceParent = null, moved = null;
+        ITransferSource? transfer = null;
+        try
+        {
+            recycled = CreateShellItem(item.AbsolutePidl);
+            var recycledPath = FileOperationProgressSink.GetFileSystemPath(recycled);
+            if (!Path.IsPathFullyQualified(recycledPath) || item.DirectoryIdentity is not { } identity
+                || PhysicalFileIdentity.ReadDirectory(recycledPath) != identity)
+                throw new IOException("回收站条目不是原来的普通文件夹，未恢复");
+            destination = CreateShellItem(parentPath);
+            ThrowIfFailed(recycled.GetParent(out sourceParent));
+            var handler = new Guid("D5E346A1-F753-4932-B403-4574800E2498");
+            var iid = typeof(ITransferSource).GUID;
+            ThrowIfFailed(sourceParent.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var pointer));
+            try { transfer = (ITransferSource)Marshal.GetObjectForIUnknown(pointer); }
+            finally { Marshal.Release(pointer); }
+            for (var parent = parentPath; parent is not null; parent = Path.GetDirectoryName(parent))
+            {
+                var parentAttributes = File.GetAttributes(parent);
+                if ((parentAttributes & FileAttributes.Directory) == 0 || (parentAttributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("原父文件夹不可用或路径中有链接，未恢复");
+            }
+            try
+            {
+                File.GetAttributes(item.OriginalPath);
+                throw new IOException("原位置已有同名文件或文件夹，未覆盖、未合并");
+            }
+            catch (FileNotFoundException) { }
+            // TSF_FAIL_EXIST (0) forbids overwrite, merge and automatic renaming. Do not emulate a failed move.
+            ThrowIfFailed(transfer.MoveItem(recycled, destination, Path.GetFileName(item.OriginalPath), TsfFailExist, out moved));
+
+            // The provider can move the directory without returning a usable destination object.
+            if (PhysicalFileIdentity.ReadDirectory(item.OriginalPath) != identity)
+                throw new IOException("原位置没有恢复记录中的文件夹");
+            try { File.GetAttributes(recycledPath); }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return; }
+            throw new IOException("回收站中仍有原条目，无法确认文件夹已恢复");
+        }
+        catch (DirectoryNotFoundException exception)
+        { throw new IOException("原父文件夹已不存在，未恢复", exception); }
+        catch (COMException exception) when ((exception.HResult & 0xffff) is 80 or 183)
+        { throw new IOException("原位置已有同名文件或文件夹，未覆盖、未合并", exception); }
+        finally
+        {
+            ReleaseComObject(moved);
+            ReleaseComObject(transfer);
+            ReleaseComObject(sourceParent);
+            ReleaseComObject(destination);
+            ReleaseComObject(recycled);
+        }
     }
 
     private static Task<T> RunStaAsync<T>(Func<T> action, CancellationToken cancellationToken)
@@ -386,7 +474,8 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         void Unadvise();
         void SetProperties();
         void OpenItem();
-        void MoveItem();
+        [PreserveSig] int MoveItem(IShellItem item, IShellItem destination,
+            [MarshalAs(UnmanagedType.LPWStr)] string name, uint flags, out IShellItem moved);
         [PreserveSig] int RecycleItem(IShellItem item, IShellItem destination, uint flags, out IShellItem recycled);
     }
 

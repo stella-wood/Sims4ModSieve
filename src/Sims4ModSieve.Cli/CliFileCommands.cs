@@ -224,11 +224,12 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         var eligible = new List<(Target Target, DeletedFileRecord Record)>();
         foreach (var record in data.Deleted.Where(record => ids.Contains(record.Id)))
         {
-            var target = new Target(record.Item.OriginalPath) { Size = record.Size };
+            var isDirectory = record.Item.TargetKind == FileActionTargetKind.EmptyDirectory;
+            var target = new Target(record.Item.OriginalPath) { Size = isDirectory ? null : record.Size };
             targets.Add(target);
             try
             {
-                target.Path = ValidatePath(target.Path);
+                target.Path = ValidatePath(target.Path, historicalDirectory: isDirectory);
                 RequireFreeDestination(target.Path);
                 eligible.Add((target, record));
             }
@@ -252,21 +253,24 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
 
     private FileActionService CreateFileActions() => new(bin, metadata, history, disabled, applicationDirectory);
 
-    private string ValidatePath(string value, bool allowDisabled = false, bool checkDirectoryLinks = true)
+    private string ValidatePath(string value, bool allowDisabled = false, bool checkDirectoryLinks = true, bool historicalDirectory = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
         guard.EnsureAllowed(path);
+        if (historicalDirectory && (guard.IsLocatedWithin(path)
+            || path.StartsWith(Path.TrimEndingDirectorySeparator(guard.DirectoryPath) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("程序目录不能通过空文件夹历史恢复");
         var tail = path[(Path.GetPathRoot(path)?.Length ?? 0)..];
         if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)
             || tail.Contains(':') || tail.Split('\\').Any(part => part.EndsWith('.') || part.EndsWith(' ')))
             throw new IOException("不支持设备路径、备用数据流或含有末尾空格或点的路径");
-        if (!ModDisableService.IsModPath(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
+        if (!historicalDirectory && !ModDisableService.IsModPath(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
             throw new IOException("只能操作 .package 或 .ts4script 文件；.off 请用 restore");
         // A junction in a parent could redirect the operation outside the checked path.
         if (checkDirectoryLinks)
             for (var parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
-                if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0)
+                if ((File.GetAttributes(parent) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != FileAttributes.Directory)
                     throw new IOException("不支持经过目录链接的文件操作");
         return path;
     }
