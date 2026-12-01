@@ -9,6 +9,16 @@ namespace Sims4ModSieve.Packages.Tests;
 [TestClass]
 public sealed class LlamaLogicPackageIndexReaderTests
 {
+    [TestMethod]
+    public async Task ValidEmptyPackagePreservesZeroResourceInventory()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.WriteBytes("empty.package", new DbpfFixtureBuilder().Build());
+        var result = await LlamaLogicPackageIndexReader.CreateDefault().ReadIndexAsync(path);
+        Assert.IsTrue(result.IsSuccess, result.Issue?.Message);
+        Assert.AreEqual(0, result.Summary!.ResourceCount);
+    }
+
     private static LlamaLogicPackageIndexReader CreateReader(IFileSystemAccess fileSystem) =>
         new(new PackagePrechecker(fileSystem), fileSystem);
 

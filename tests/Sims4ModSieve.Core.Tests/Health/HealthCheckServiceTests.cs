@@ -244,6 +244,108 @@ public sealed class HealthCheckServiceTests
         ? Analyze(scriptIssues: [new(code, ScriptArchiveIssueStage.Entry, InMods("a.ts4script"), "untrusted", EntryName: "module.pyc")])
         : Analyze(packageIssues: [new(code, PackageConflictScanIssueStage.IndexRead, InMods("a.package"), "untrusted")]);
 
+    [TestMethod]
+    public void OneDriveMatchesRegisteredRootsAtDirectoryBoundariesAndOnlySelectedSources()
+    {
+        var cloud = Path.GetFullPath("health-tests/cloud");
+        var inside = Path.Combine(cloud, "Documents", "Mods");
+        var sibling = cloud + "-backup";
+        var packages = Packages(new([], [], []), []) with
+        {
+            Sources = [new("selected", inside, 0, "chosen", false, false), new("sibling", sibling, 1, "other", false, false)],
+        };
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), Mods, environment: new([cloud.ToUpperInvariant()]));
+        var issue = report.Issues.Single();
+        Assert.AreEqual(inside, issue.Path);
+        Assert.AreEqual(HealthIssueKind.OneDriveSource, issue.Kind);
+        Assert.AreEqual((HealthIssueSeverity.Risk, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
+        Assert.AreEqual(HealthTargetKind.Environment, issue.TargetKind);
+        var outside = new HealthCheckService().Analyze(Packages(new([], [], []), []), Scripts([]), inside, environment: new([cloud]));
+        Assert.IsTrue(outside.HasNoProblems, "当前 Mods 在云目录内，不代表玩家勾选的其他来源也在其中");
+    }
+
+    [TestMethod]
+    public void UnavailableOneDriveRegistrationIsIncompleteRatherThanHealthy()
+    {
+        var report = new HealthCheckService().Analyze(Packages(new([], [], []), []), Scripts([]), Mods, environment: new([], false));
+        var issue = report.Issues.Single();
+        Assert.AreEqual((HealthIssueSeverity.Incomplete, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
+        Assert.IsFalse(report.HasNoProblems);
+        Assert.IsFalse(report.IsComplete);
+    }
+
+    [TestMethod]
+    public void SourceDirectoriesWithModSuffixCannotBecomeFileActionTargets()
+    {
+        var packages = Packages(new([], [], []), [new("directory-enumeration-failed", PackageConflictScanIssueStage.Discovery,
+            InMods("folder.package"), "raw")]);
+        var issue = new HealthCheckService().Analyze(packages, Scripts([]), Mods).Issues.Single();
+        Assert.AreEqual(HealthTargetKind.Directory, issue.TargetKind);
+    }
+
+    [TestMethod]
+    [DataRow("root", true)]
+    [DataRow("child", false)]
+    [DataRow("parent", false)]
+    [DataRow("outside", false)]
+    public void ThumbnailCacheRequiresModsItselfAsSelectedSource(string location, bool expected)
+    {
+        var source = location switch { "root" => Mods, "child" => InMods("child"), "parent" => Path.GetDirectoryName(Mods)!, _ => Path.GetFullPath("external") };
+        var packages = Packages(new([], [], []), []) with { Sources = [new("selected", source, 0, "chosen", false, false)] };
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), Mods, environment: new([], ThumbnailCacheSize: 0));
+        Assert.AreEqual(expected, report.Issues.Count == 1);
+        if (!expected) return;
+        var issue = report.Issues.Single();
+        Assert.AreEqual(Path.Combine(Path.GetDirectoryName(Mods)!, "localthumbcache.package"), issue.Path);
+        Assert.AreEqual((HealthIssueSeverity.NoEffect, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
+        Assert.AreEqual(0L, issue.Size);
+        StringAssert.Contains(issue.Summary, "0 B");
+        Assert.AreEqual(HealthTargetKind.Environment, issue.TargetKind);
+    }
+
+    [TestMethod]
+    public void MissingCacheDoesNotReportButUnreadableCacheIsIncomplete()
+    {
+        var packages = Packages(new([], [], []), []);
+        Assert.IsTrue(new HealthCheckService().Analyze(packages, Scripts([]), Mods, environment: new([])).HasNoProblems);
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), Mods, environment: new([], ThumbnailCacheUnavailable: true));
+        Assert.AreEqual(HealthIssueKind.ThumbnailCache, report.Issues.Single().Kind);
+        Assert.AreEqual(HealthIssueSeverity.Incomplete, report.Issues.Single().Severity);
+        Assert.IsFalse(report.IsComplete);
+    }
+
+    [TestMethod]
+    public void EmptyPackagesRequireSuccessfulFullInventoryAndKeepScannedStamp()
+    {
+        var stamp = new FileStamp(96, DateTime.UnixEpoch);
+        var empty = InMods("empty.package");
+        var packages = Packages(new([], [], []), []) with
+        {
+            ResourceInventories = [new(empty, stamp, 0), new(InMods("one.package"), stamp, 1)],
+            IncompletePackagePaths = [InMods("failed.package")],
+        };
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), Mods);
+        var issue = report.Issues.Single(issue => issue.Kind == HealthIssueKind.EmptyPackage);
+        Assert.AreEqual(empty, issue.Path);
+        Assert.AreEqual(stamp, issue.Stamp);
+        Assert.AreEqual((HealthIssueSeverity.Risk, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
+        Assert.AreEqual(1, report.Issues.Count(issue => issue.Kind == HealthIssueKind.ReadIncomplete));
+    }
+
+    [TestMethod]
+    public void EmptyScriptsUseTotalEntriesRatherThanModuleNamesOrMissingInventory()
+    {
+        var stamp = new FileStamp(22, DateTime.UnixEpoch);
+        var scripts = Scripts([]) with { ArchiveInventories =
+        [new(InMods("empty.ts4script"), stamp, []) { EntryCount = 0 },
+         new(InMods("readme.ts4script"), stamp, []) { EntryCount = 1 },
+         new(InMods("old-report.ts4script"), stamp, [])] };
+        var issue = new HealthCheckService().Analyze(Packages(new([], [], []), []), scripts, Mods).Issues.Single();
+        Assert.AreEqual(InMods("empty.ts4script"), issue.Path);
+        Assert.AreEqual(stamp, issue.Stamp);
+        Assert.AreEqual((HealthIssueSeverity.Risk, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
+    }
+
     private static HealthCheckReport Analyze(IReadOnlyList<HealthFile>? files = null,
         IReadOnlyList<HealthDirectory>? directories = null, IReadOnlyList<string>? skipped = null,
         IReadOnlyList<PackageConflictScanIssue>? packageIssues = null, IReadOnlyList<ScriptArchiveIssue>? scriptIssues = null,

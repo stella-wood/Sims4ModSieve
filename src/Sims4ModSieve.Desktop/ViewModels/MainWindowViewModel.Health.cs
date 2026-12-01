@@ -5,6 +5,9 @@ using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.Infrastructure;
 using Sims4ModSieve.Desktop.Services;
+using Microsoft.Win32;
+using System.Security.Principal;
+using Sims4ModSieve.Core.Settings;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
@@ -12,11 +15,23 @@ public sealed partial class MainWindowViewModel
 {
     private HealthResultSession healthSession = new();
     private CancellationTokenSource? healthCancellation;
+    private readonly Func<IReadOnlyList<ScanSource>, string?, HealthEnvironmentSnapshot> readHealthEnvironment;
+    private HealthResultSession? lastDeleteHealthSession;
 
     public AsyncRelayCommand StartHealthScanCommand { get; private set; } = null!;
     public RelayCommand CancelHealthScanCommand { get; private set; } = null!;
     public RelayCommand CopyHealthPathCommand { get; private set; } = null!;
     public RelayCommand OpenHealthFolderCommand { get; private set; } = null!;
+    public RelayCommand DeleteHealthFileCommand { get; private set; } = null!;
+    public RelayCommand ToggleHealthFileEnabledCommand { get; private set; } = null!;
+    public RelayCommand IgnoreHealthCommand { get; private set; } = null!;
+    public RelayCommand ToggleShowIgnoredHealthCommand { get; private set; } = null!;
+    public Task HealthFileActionTask { get; private set; } = Task.CompletedTask;
+    public bool ShowIgnoredHealth => healthSession.ShowIgnored;
+    public bool CanUndoHealthDelete => lastDeleteOwner == "health" && ReferenceEquals(lastDeleteHealthSession, healthSession) && fileActionService.CanUndoLastDelete;
+    public string HealthFileActionStatusText => healthSession.ActionStatus;
+    private string healthActionErrorText = "";
+    public string HealthActionErrorText => healthActionErrorText;
     public bool IsConflictHealth => IsConflictVisible && conflictSection == "health";
     public bool IsConflictWorkPage => IsConflictBasic || IsConflictHealth;
     public bool IsHealthScanning => healthSession.State == HealthRunState.Scanning;
@@ -35,7 +50,7 @@ public sealed partial class MainWindowViewModel
         {
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
             if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
-            return HealthReport is { Issues.Count: > 0 } && ShowHealthPlaceholder ? "这个评级没有结果" : healthSession.Status;
+            return HealthReport is { Issues.Count: > 0 } && ShowHealthPlaceholder ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
         }
     }
     public string HealthStatus => healthSession.Status;
@@ -50,36 +65,59 @@ public sealed partial class MainWindowViewModel
 
     private void InitializeHealth()
     {
+        DeleteHealthFileCommand = new(value => HealthFileActionTask = DeleteHealthFileAsync(value));
+        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = ToggleHealthFileEnabledAsync(value));
+        IgnoreHealthCommand = new(ToggleHealthIgnored);
+        ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); RefreshHealthResults(); });
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
             _ => FailHealthSession(healthSession), () => !IsBusy && ConflictSources.Any(source => source.IsEnabled));
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>
         {
-            if (value is not HealthIssue issue) return;
-            try { conflictDetailsCopy(issue.Path); }
+            if (!TryHealthAction(value, out var issue)) return;
+            try { conflictDetailsCopy(healthSession.CurrentPath(issue)); }
             catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
-            { fileActionDialogs.ShowProblems("复制未完成", [new(issue.Path, "无法复制完整路径，请重试")]); }
-        }, CanUseHealthPath);
+            { ShowHealthActionError("无法复制路径，请重试"); }
+        });
         OpenHealthFolderCommand = new RelayCommand(value =>
         {
-            if (value is not HealthIssue issue) return;
+            if (!TryHealthAction(value, out var issue)) return;
             try
             {
                 var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
                 start.ArgumentList.Add("/select,");
-                start.ArgumentList.Add(issue.Path);
+                start.ArgumentList.Add(healthSession.CurrentPath(issue));
                 Process.Start(start);
             }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException)
-            { fileActionDialogs.ShowProblems("无法打开文件夹", [new(issue.Path, exception.Message)]); }
-        }, CanUseHealthPath);
+            { ShowHealthActionError("无法打开所在文件夹，请确认该位置仍然存在"); }
+        });
     }
 
-    private bool CanUseHealthPath(object? value) => !IsBusy && value is HealthIssue { Path.Length: > 0 };
+    private bool TryHealthAction(object? value, out HealthIssue issue)
+    {
+        issue = (value as HealthFindingRow)?.Issue ?? value as HealthIssue ?? null!;
+        if (IsBusy) { ShowHealthActionError("正在处理其他任务，请稍后再试"); return false; }
+        if (issue is null || issue.Path.Length == 0 || !healthSession.Contains(issue))
+        { ShowHealthActionError("这条结果已过期，请重新检查后再操作"); return false; }
+        return true;
+    }
+
+    private void ShowHealthActionError(string message)
+    {
+        healthActionErrorText = "";
+        OnPropertyChanged(nameof(HealthActionErrorText));
+        healthActionErrorText = message;
+        OnPropertyChanged(nameof(HealthActionErrorText));
+    }
 
     private void ResetHealthSession()
     {
         healthCancellation?.Cancel();
+        if (lastDeleteOwner == "health") ClearFileActionHistory();
+        lastDeleteHealthSession = null;
+        healthActionErrorText = "";
+        OnPropertyChanged(nameof(HealthActionErrorText));
         healthSession = new();
         RefreshHealthResults();
     }
@@ -88,6 +126,8 @@ public sealed partial class MainWindowViewModel
     {
         if (!ReferenceEquals(session, healthSession)) return;
         session.ReplaceReport(report, GetHealthSourceWarnings());
+        session.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
+        RefreshHealthDisabledFiles();
         session.State = HealthRunState.Complete;
         session.Status = report.HasNoProblems ? "没有发现问题"
             : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
@@ -156,7 +196,7 @@ public sealed partial class MainWindowViewModel
                 cancellation.Token.ThrowIfCancellationRequested();
                 var scripts = await scriptModuleScanner.ScanAsync(new(sources), cancellationToken: cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
-                return new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellation.Token);
+                return CreateHealthReport(packages, scripts, sources, modsRoot, cancellation.Token);
             }, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             PublishHealthReport(session, report);
@@ -190,6 +230,7 @@ public sealed partial class MainWindowViewModel
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
+            nameof(ShowIgnoredHealth), nameof(HealthFileActionStatusText), nameof(CanUndoHealthDelete),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),
             nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate) })
             OnPropertyChanged(name);
@@ -197,5 +238,162 @@ public sealed partial class MainWindowViewModel
         CancelHealthScanCommand?.RaiseCanExecuteChanged();
         CopyHealthPathCommand?.RaiseCanExecuteChanged();
         OpenHealthFolderCommand?.RaiseCanExecuteChanged();
+    }
+
+    private HealthCheckReport CreateHealthReport(PackageConflictScanReport packages, Sims4ModSieve.Core.Scripts.ScriptModuleScanReport scripts,
+        IReadOnlyList<ScanSource> sources, string? modsRoot, CancellationToken cancellationToken)
+    {
+        var report = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellationToken, readHealthEnvironment(sources, modsRoot));
+        var stamps = new Dictionary<string, FileStamp?>(StringComparer.OrdinalIgnoreCase);
+        var issues = report.Issues.Select(issue =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (issue.TargetKind != HealthTargetKind.File || issue.Stamp is not null) return issue;
+            if (!stamps.TryGetValue(issue.Path, out var stamp))
+            {
+                try
+                {
+                    if ((File.GetAttributes(issue.Path) & FileAttributes.Directory) != 0)
+                        return issue with { TargetKind = HealthTargetKind.Directory };
+                    stamp = new PhysicalFileSystemAccess().GetFileStamp(issue.Path);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+                stamps[issue.Path] = stamp;
+            }
+            return issue with { Stamp = stamp };
+        }).ToArray();
+        return report with { Issues = Array.AsReadOnly(issues) };
+    }
+
+    internal static HealthEnvironmentSnapshot ReadHealthEnvironment(IReadOnlyList<ScanSource> sources, string? modsRoot)
+    {
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var available = true;
+        try
+        {
+            var sid = WindowsIdentity.GetCurrent().User?.Value;
+            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var manager = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager");
+            if (sid is null) available = false;
+            else if (manager is not null)
+                foreach (var name in manager.GetSubKeyNames().Where(name => name.StartsWith("OneDrive!", StringComparison.OrdinalIgnoreCase)))
+                {
+                    using var userRoots = manager.OpenSubKey(name + @"\UserSyncRoots");
+                    if (userRoots?.GetValue(sid) is string path && NormalizePathOrNull(path) is { } normalized) roots.Add(normalized);
+                }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        { available = false; }
+        long? cacheSize = null;
+        var cacheUnavailable = false;
+        if (NormalizePathOrNull(modsRoot) is { } root && sources.Any(source => StringComparer.OrdinalIgnoreCase.Equals(NormalizePathOrNull(source.Path), root))
+            && Path.GetDirectoryName(root) is { } parent)
+        {
+            try
+            {
+                var cachePath = Path.Combine(parent, "localthumbcache.package");
+                if ((File.GetAttributes(cachePath) & FileAttributes.Directory) != 0) cacheUnavailable = true;
+                else cacheSize = new FileInfo(cachePath).Length;
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            { cacheUnavailable = true; }
+        }
+        return new(roots.ToArray(), available, cacheSize, cacheUnavailable);
+    }
+
+    private void ToggleHealthIgnored(object? value)
+    {
+        if (IsBusy) { ShowHealthActionError("正在处理其他任务，请稍后再试"); return; }
+        if (value is HealthGroupHeader header)
+        {
+            if (!HealthRows.Any(row => ReferenceEquals(row, header))) { ShowHealthActionError("这组结果已过期，请重新检查后再操作"); return; }
+            healthSession.ToggleIgnored(header);
+            RefreshHealthResults();
+            return;
+        }
+        if (!TryHealthAction(value, out var issue)) return;
+        if (issue.TargetKind != HealthTargetKind.File && issue.Kind != HealthIssueKind.ThumbnailCache) healthSession.ToggleIgnored(issue);
+        else
+        {
+            try
+            {
+                var path = Path.GetFullPath(issue.Path);
+                var ignored = ignoredRecords.Any(record => PathRulesEqual(record.Path, path));
+                if (!ChangeManagementData(data => data with { Ignored = ignored
+                    ? data.Ignored.Where(record => !PathRulesEqual(record.Path, path)).ToArray()
+                    : data.Ignored.Append(new IgnoredFileRecord(path, issue.Stamp?.Length ?? issue.Size ?? 0, DateTime.UtcNow)).ToArray() }))
+                    ShowHealthActionError("无法保存忽略名单，请检查工具数据目录是否可以写入");
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            { ShowHealthActionError("这个路径无法识别，不能加入忽略名单"); }
+        }
+        RefreshHealthResults();
+    }
+
+    private void RefreshHealthDisabledFiles()
+    {
+        healthSession.SetDisabledFiles(SieveDisabledRecords.Select(record => (record.OriginalPath, record.DisabledPath,
+            new FileStamp(record.Size, record.LastWriteTimeUtc, record.Identity))));
+        RefreshHealthResults();
+    }
+
+    private async Task ToggleHealthFileEnabledAsync(object? value)
+    {
+        if (!TryHealthAction(value, out var issue)) return;
+        if (issue.TargetKind != HealthTargetKind.File || Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script"))
+        { ShowHealthActionError("这种文件不能禁用，只有 package 和 ts4script 支持禁用"); return; }
+        if (issue.Stamp is not { Identity: not null } stamp)
+        { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全操作，请重新检查"); return; }
+        var session = healthSession;
+        FileManagementFeedback = "";
+        var record = SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, issue.Path)
+            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc && record.Identity == stamp.Identity);
+        if (record is null) await DisableFilesAsync([issue.Path], new Dictionary<string, FileStamp>(StringComparer.OrdinalIgnoreCase) { [issue.Path] = stamp }, showProblems: false);
+        else await RestoreDisabledFilesAsync([record.Id], showProblems: false);
+        if (!ReferenceEquals(session, healthSession)) return;
+        session.ActionStatus = FileManagementFeedback;
+        RefreshHealthDisabledFiles();
+    }
+
+    private async Task DeleteHealthFileAsync(object? value)
+    {
+        if (!TryHealthAction(value, out var issue)) return;
+        if (issue.TargetKind != HealthTargetKind.File)
+        { ShowHealthActionError("这个位置只提供提醒，不能在这里删除"); return; }
+        if (issue.Stamp is not { Identity: not null } stamp)
+        { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全删除，请重新检查"); return; }
+        var disabled = SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, issue.Path)
+            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc && record.Identity == stamp.Identity);
+        await DeleteResultFileAsync(new(disabled?.DisabledPath ?? issue.Path, stamp.Length, stamp.LastWriteTimeUtc,
+            "健康检查", disabled, stamp.Identity), conflictSession, "health", healthSession);
+    }
+
+    private void SynchronizeHealthDeletedPaths(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0 || HealthReport is null) return;
+        var deleted = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        healthSession.ApplyDeletedPaths(HealthReport.Issues.Where(issue => issue.TargetKind == HealthTargetKind.File
+            && deleted.Contains(healthSession.CurrentPath(issue))).Select(issue => issue.Path).ToArray());
+        lastDeleteHealthSession = healthSession;
+        RefreshHealthResults();
+    }
+
+    private void SynchronizeHealthRestoredRecords(IReadOnlyList<DeletedFileRecord> records)
+    {
+        var paths = new List<string>();
+        foreach (var record in records)
+        {
+            try
+            {
+                var stamp = new PhysicalFileSystemAccess().GetFileStamp(record.Item.OriginalPath);
+                var original = record.DisabledMod?.OriginalPath ?? record.Item.OriginalPath;
+                if (stamp.Length == record.Size && stamp.LastWriteTimeUtc == record.LastWriteTimeUtc
+                    && healthSession.MatchesOriginalFile(original, stamp)) paths.Add(original);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+        healthSession.ApplyRestoredPaths(paths);
+        RefreshHealthResults();
     }
 }

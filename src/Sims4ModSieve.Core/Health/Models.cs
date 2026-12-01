@@ -13,13 +13,21 @@ public sealed record HealthDiscoverySnapshot(
     IReadOnlyList<string> SkippedPaths,
     string? ApplicationDirectory = null);
 
-public enum HealthIssueGroup { ReadStatus, Structure, Unfinished }
+public enum HealthIssueGroup { ReadStatus, Structure, Unfinished, Environment }
 
 public enum HealthIssueSeverity { Abnormal, Risk, NoEffect, Incomplete }
+
+public enum HealthIssueCertainty { Confirmed, Possible }
+
+public enum HealthTargetKind { File, Directory, Environment }
+
+public sealed record HealthEnvironmentSnapshot(IReadOnlyList<string> OneDriveRoots,
+    bool OneDriveRootsAvailable = true, long? ThumbnailCacheSize = null, bool ThumbnailCacheUnavailable = false);
 
 public enum HealthIssueKind
 {
     DamagedFile, ExcessiveDepth, DownloadResidue, UnextractedArchive, EmptyDirectory, ReadIncomplete, ScanScope,
+    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript,
 }
 
 public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Path, string Summary,
@@ -27,6 +35,10 @@ public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Pat
 {
     public HealthIssueKind Kind { get; init; } = HealthIssueKind.ReadIncomplete;
     public HealthIssueSeverity Severity { get; init; } = HealthIssueSeverity.Incomplete;
+    public HealthIssueCertainty Certainty { get; init; } = HealthIssueCertainty.Confirmed;
+    public HealthTargetKind TargetKind { get; init; } = HealthTargetKind.File;
+    public FileStamp? Stamp { get; init; }
+    public long? Size { get; init; }
 }
 
 public sealed record HealthCheckReport(IReadOnlyList<HealthIssue> Issues, bool IsComplete)

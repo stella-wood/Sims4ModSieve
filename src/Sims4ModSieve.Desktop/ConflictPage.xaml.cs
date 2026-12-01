@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using System.Windows.Data;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.ViewModels;
 
@@ -17,6 +18,7 @@ public partial class ConflictPage : UserControl
 {
     private Window? filterPopupWindow;
     private ContextMenu? fileMenu;
+    private readonly DispatcherTimer healthToastTimer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(4) };
     private ScrollViewer? technicalResultsScroll;
     private ConflictTechnicalTableState? activeTechnicalTable;
     private bool technicalScrollActive;
@@ -33,14 +35,15 @@ public partial class ConflictPage : UserControl
     public ConflictPage()
     {
         InitializeComponent();
+        healthToastTimer.Tick += (_, _) => HideHealthActionToast();
         ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) => CloseFileMenu();
-        HealthRowsList.IsVisibleChanged += (_, _) => { if (!HealthRowsList.IsVisible) CloseFileMenu(); };
+        HealthRowsList.IsVisibleChanged += (_, _) => { if (!HealthRowsList.IsVisible) { CloseFileMenu(); HideHealthActionToast(); } };
         resultTransitions = new(TechnicalViewport, ConflictRowsList);
         ConflictPathSearch.SubmitQuery = query => { if (DataContext is MainWindowViewModel model) model.SubmitConflictSearch(query); };
         ConflictPathSearch.CancelResultTransition = resultTransitions.CancelSwitch;
         technicalEdge.Freeze();
         IsVisibleChanged += (_, _) => { if (!IsVisible) { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); FinishGroupAnimation(); } };
-        Unloaded += (_, _) => { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); FinishGroupAnimation(); };
+        Unloaded += (_, _) => { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); HideHealthActionToast(); FinishGroupAnimation(); };
         ((INotifyCollectionChanged)ConflictRowsList.Items).CollectionChanged += (_, _) =>
         {
             StopTechnicalScroll();
@@ -83,13 +86,41 @@ public partial class ConflictPage : UserControl
 
     private void HealthContextMenu_Opening(object sender, ContextMenuEventArgs e)
     {
-        if (sender is not Border { DataContext: HealthFindingRow { Issue: var issue }, ContextMenu: { } menu }
-            || DataContext is not MainWindowViewModel model || model.IsBusy) { e.Handled = true; return; }
+        if (sender is not Border { DataContext: HealthFindingRow row, ContextMenu: { } menu }
+            || DataContext is not MainWindowViewModel model) { e.Handled = true; return; }
         CloseFileMenu();
         fileMenu = menu;
         menu.Items.Clear();
-        foreach (var (text, command) in new[] { ("复制完整路径", model.CopyHealthPathCommand), ("打开所在文件夹", model.OpenHealthFolderCommand) })
-            menu.Items.Add(new MenuItem { Header = text, Command = command, CommandParameter = issue, Style = (Style)FindResource("FileMenuItemStyle") });
+        void Add(string text, ICommand command) => menu.Items.Add(new MenuItem
+            { Header = text, Command = command, CommandParameter = row.Issue, Style = (Style)FindResource("FileMenuItemStyle") });
+        Add("打开所在文件夹", model.OpenHealthFolderCommand);
+        Add("复制路径", model.CopyHealthPathCommand);
+        if (row.CanOfferFileActions)
+        {
+            menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
+            if (System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
+                Add(row.DisableMenuText, model.ToggleHealthFileEnabledCommand);
+            Add("删除", model.DeleteHealthFileCommand);
+        }
+        if (row.Issue.TargetKind != HealthTargetKind.Directory)
+        {
+            menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
+            Add(row.IgnoreMenuText, model.IgnoreHealthCommand);
+        }
+    }
+
+    private void HealthActionToast_TargetUpdated(object sender, DataTransferEventArgs e)
+    {
+        HideHealthActionToast();
+        if (!IsLoaded || !HealthRowsList.IsVisible || ((TextBlock)sender).Text.Length == 0) return;
+        HealthActionToast.Visibility = Visibility.Visible;
+        healthToastTimer.Start();
+    }
+
+    private void HideHealthActionToast()
+    {
+        healthToastTimer.Stop();
+        HealthActionToast.Visibility = Visibility.Collapsed;
     }
 
     private void HealthExpandToggle_Click(object sender, RoutedEventArgs e)

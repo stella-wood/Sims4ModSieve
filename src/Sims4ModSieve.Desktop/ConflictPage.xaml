@@ -384,7 +384,7 @@
         <DataTemplate DataType="{x:Type vm:HealthGroupHeader}">
             <StackPanel Background="{StaticResource SurfaceBrush}">
                 <Grid x:Name="HealthExpandableHeader" Margin="{StaticResource ConflictCardHeaderMargin}">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Button x:Name="HealthGroupChevron" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
                             Click="HealthExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView" />
                     <Button Grid.Column="1" Margin="{StaticResource ConflictCardTitleMargin}" Style="{StaticResource ConflictHeaderContentButtonStyle}"
@@ -397,10 +397,15 @@
                             <TextBlock Text="{Binding ItemCountText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="HealthIgnoreGroupButton" Grid.Column="2" Style="{StaticResource ConflictRowActionStyle}"
+                            ToolTip="{Binding IgnoreMenuText}" AutomationProperties.Name="{Binding IgnoreMenuText}"
+                            Command="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <Path Style="{StaticResource ConflictEyeStyle}" />
+                    </Button>
                 </Grid>
                 <Grid x:Name="HealthReadProblemHeader" Margin="{StaticResource ConflictProblemHeaderMargin}" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
                     <TextBlock Grid.Column="1" Text="{Binding GroupLabel}" Style="{StaticResource ConflictProblemGroupLabelStyle}" />
                     <TextBlock Grid.Column="2" Text="{Binding MainReason}" Style="{StaticResource ConflictProblemReasonStyle}" />
@@ -409,6 +414,11 @@
                             <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource ConflictProblemReasonStyle}" /></DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Button x:Name="HealthIgnoreFlatGroupButton" Grid.Column="3" Style="{StaticResource ConflictRowActionStyle}"
+                            ToolTip="{Binding IgnoreMenuText}" AutomationProperties.Name="{Binding IgnoreMenuText}"
+                            Command="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <Path Style="{StaticResource ConflictEyeStyle}" />
+                    </Button>
                 </Grid>
                 <Line x:Name="HealthCardDivider" Style="{StaticResource ConflictCardDividerStyle}" />
             </StackPanel>
@@ -424,15 +434,16 @@
         <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
             <StackPanel Background="{StaticResource SurfaceBrush}">
                 <Border x:Name="HealthFileSurface" Style="{StaticResource ConflictFileSurfaceStyle}"
-                        ToolTip="{Binding Issue.Path}" AutomationProperties.Name="{Binding Issue.Summary}" Focusable="True"
+                        ToolTip="{Binding CurrentPath}" AutomationProperties.Name="{Binding Issue.Summary}" Focusable="True"
                         ContextMenuOpening="HealthContextMenu_Opening">
                     <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                     <StackPanel>
                         <TextBlock x:Name="FindingName" Text="{Binding FileName}" Style="{StaticResource BodyTextStyle}"
                                    FontSize="{StaticResource FontSizeBodyLarge}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="FindingPath" Text="{Binding Issue.Path}" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="FindingPath" Text="{Binding CurrentPath}" TextTrimming="CharacterEllipsis"
                                    FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
                         <TextBlock x:Name="FindingSummary" Text="{Binding Issue.Summary}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="FindingState" Text="{Binding StateText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
                         <TextBlock x:Name="FindingEntry" Text="{Binding Issue.EntryName}" FontSize="{StaticResource FontSizeSmall}"
                                    Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Issue.EntryName}" />
                     </StackPanel>
@@ -441,6 +452,7 @@
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding FileName}" Value=""><Setter TargetName="FindingName" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding StateText}" Value=""><Setter TargetName="FindingState" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Issue.Path}" Value=""><Setter TargetName="FindingPath" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Issue.EntryName}" Value="{x:Null}"><Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
@@ -797,12 +809,17 @@
             </Grid>
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0" Visibility="{Binding IsConflictHealth, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Border Margin="{StaticResource HealthResultsHeaderMargin}" BorderBrush="{StaticResource BorderBrush}"
                             BorderThickness="{StaticResource HealthResultsHeaderBorderThickness}">
                         <StackPanel>
                             <Border Padding="{StaticResource HealthResultsHeaderPadding}">
-                                <TextBlock Text="健康性检查" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeSectionTitle}" />
+                                <DockPanel>
+                                    <ToggleButton x:Name="ShowIgnoredHealthToggle" DockPanel.Dock="Right" Content="显示已忽略" AutomationProperties.Name="显示已忽略"
+                                                  Style="{StaticResource ConflictMultiSelectToggleStyle}" IsChecked="{Binding ShowIgnoredHealth, Mode=OneWay}"
+                                                  Command="{Binding ToggleShowIgnoredHealthCommand}" />
+                                    <TextBlock Text="健康性检查" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeSectionTitle}" />
+                                </DockPanel>
                             </Border>
                             <Border Padding="{StaticResource HealthSeverityTabsPadding}" Height="{StaticResource HealthSeverityTabsHeight}">
                                 <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsHealthComplete}">
@@ -833,6 +850,18 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Visibility="{Binding ShowHealthPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="{StaticResource HealthResultsHeaderMargin}">
+                        <TextBlock Text="{Binding HealthFileActionStatusText}" Style="{StaticResource DataTextStyle}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                        <Button x:Name="UndoHealthDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}"
+                                Style="{StaticResource HeaderBackButtonStyle}" Visibility="{Binding CanUndoHealthDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                    <Border x:Name="HealthActionToast" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Top"
+                            MaxWidth="{StaticResource AboutUpdatePopupMaxWidth}" Visibility="Collapsed" IsHitTestVisible="False"
+                            Margin="{StaticResource UpdateFailureToastInset}" Padding="{StaticResource UpdateFailureToastPadding}"
+                            CornerRadius="{StaticResource RadiusM}" Background="{StaticResource UpdateFailureToastBrush}">
+                        <TextBlock Text="{Binding HealthActionErrorText, NotifyOnTargetUpdated=True}" TargetUpdated="HealthActionToast_TargetUpdated"
+                                   Foreground="{StaticResource UpdateFailureToastTextBrush}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    </Border>
                 </Grid>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">

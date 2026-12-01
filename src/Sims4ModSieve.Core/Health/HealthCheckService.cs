@@ -8,19 +8,33 @@ namespace Sims4ModSieve.Core.Health;
 public sealed class HealthCheckService
 {
     public HealthCheckReport Analyze(PackageConflictScanReport packages, ScriptModuleScanReport scripts,
-        string? modsRoot, CancellationToken cancellationToken = default)
+        string? modsRoot, CancellationToken cancellationToken = default, HealthEnvironmentSnapshot? environment = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var issues = new List<HealthIssue>();
         var seen = new HashSet<(string Path, string Code, string? Entry)>();
         var affectedPaths = new HashSet<string>(PathRules.Comparer);
+        var stamps = new Dictionary<string, FileStamp>(PathRules.Comparer);
+        foreach (var file in packages.ResourceInventories) stamps.TryAdd(file.Path, file.ScannedStamp);
+        foreach (var file in scripts.ArchiveInventories) stamps.TryAdd(file.Path, file.ScannedStamp);
+        if (packages.HealthDiscovery is { } metadata)
+            foreach (var file in metadata.Files)
+                if (file.Stamp is { } stamp) stamps.TryAdd(file.Path, stamp);
         void Add(HealthIssue issue)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (seen.Add((issue.Path.ToUpperInvariant(), issue.Code, issue.EntryName)))
             {
                 var (kind, severity) = Classify(issue);
-                issues.Add(issue with { Kind = kind, Severity = severity });
+                var stamp = issue.Stamp;
+                if (stamp is null && stamps.TryGetValue(issue.Path, out var scanned)) stamp = scanned;
+                var target = kind == HealthIssueKind.EmptyDirectory || kind == HealthIssueKind.ScanScope
+                    && (issue.Code is "source-not-found" or "invalid-source-path" or "invalid-source-id" or "source-is-reparse-point"
+                        or "directory-enumeration-failed" or "source-metadata-failed" or "health-mods-root-unavailable" or "health-discovery-unavailable"
+                        || Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script" or ".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
+                    ? HealthTargetKind.Directory : issue.TargetKind;
+                issues.Add(issue with { Kind = kind, Severity = severity, Stamp = stamp, TargetKind = target,
+                    Certainty = kind == HealthIssueKind.DownloadResidue ? HealthIssueCertainty.Possible : issue.Certainty });
                 affectedPaths.Add(issue.Path);
             }
         }
@@ -36,12 +50,47 @@ public sealed class HealthCheckService
             if (!affectedPaths.Contains(path))
                 Add(new(HealthIssueGroup.ReadStatus, "health-script-unchecked", path, "这个脚本文件未完成检查", true));
 
+        foreach (var file in packages.ResourceInventories.Where(file => file.ResourceCount == 0))
+            Add(new(HealthIssueGroup.Structure, "health-empty-package", file.Path,
+                "这个 package 能正常读取，但里面没有任何资源。如果原本应该是 Mod，请核对下载来源"));
+        foreach (var file in scripts.ArchiveInventories.Where(file => file.EntryCount == 0))
+            Add(new(HealthIssueGroup.Structure, "health-empty-script", file.Path,
+                "这个脚本压缩包能打开，但里面没有任何条目。如果原本应该是脚本 Mod，请核对下载来源"));
+
         string? root = null;
         try { if (!string.IsNullOrWhiteSpace(modsRoot)) root = PathRules.Normalize(modsRoot); }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
         if (root is null)
             Add(new(HealthIssueGroup.ReadStatus, "health-mods-root-unavailable", modsRoot ?? "",
                 "未设置有效的 Mods 文件夹，未检查文件层级与 Mods 内未解压的压缩包", true));
+
+        if (environment is not null)
+        {
+            foreach (var source in packages.Sources)
+            {
+                if (!environment.OneDriveRootsAvailable)
+                    Add(new(HealthIssueGroup.Environment, "health-onedrive-unchecked", source.Path,
+                        "无法确认此来源是否位于 OneDrive 同步范围，本项检查未完成", true) { TargetKind = HealthTargetKind.Environment });
+                else if (environment.OneDriveRoots.Any(syncRoot => PathRules.Comparer.Equals(source.Path, syncRoot)
+                    || source.Path.StartsWith(Path.EndsInDirectorySeparator(syncRoot) ? syncRoot : syncRoot + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase)))
+                    Add(new(HealthIssueGroup.Environment, "health-onedrive-source", source.Path,
+                        "Mods 放在 OneDrive 同步的文件夹里，同步和按需下载可能让游戏读不到文件，建议把 Mods 移到不同步的位置")
+                        { TargetKind = HealthTargetKind.Environment });
+            }
+            if (root is not null && packages.Sources.Any(source => PathRules.Comparer.Equals(source.Path, root))
+                && Path.GetDirectoryName(root) is { } parent)
+            {
+                var cachePath = Path.Combine(parent, "localthumbcache.package");
+                if (environment.ThumbnailCacheUnavailable)
+                    Add(new(HealthIssueGroup.Environment, "health-thumbnail-cache-unchecked", cachePath,
+                        "无法读取缩略图缓存大小，本项检查未完成", true) { TargetKind = HealthTargetKind.Environment });
+                else if (environment.ThumbnailCacheSize is { } size)
+                    Add(new(HealthIssueGroup.Environment, "health-thumbnail-cache", cachePath,
+                        $"缩略图缓存当前 {FormatSize(size)}。游戏卡顿或缩略图错乱时，可以关闭游戏后手动删除，游戏会自动重新生成。")
+                        { TargetKind = HealthTargetKind.Environment, Size = size });
+            }
+        }
 
         if (packages.HealthDiscovery is not { } discovery)
         {
@@ -110,6 +159,12 @@ public sealed class HealthCheckService
 
     private static (HealthIssueKind, HealthIssueSeverity) Classify(HealthIssue issue) => issue.Code switch
     {
+        "health-empty-package" => (HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
+        "health-empty-script" => (HealthIssueKind.EmptyScript, HealthIssueSeverity.Risk),
+        "health-onedrive-source" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Risk),
+        "health-onedrive-unchecked" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Incomplete),
+        "health-thumbnail-cache" => (HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect),
+        "health-thumbnail-cache-unchecked" => (HealthIssueKind.ThumbnailCache, HealthIssueSeverity.Incomplete),
         "health-script-too-deep" => (HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Abnormal),
         "health-package-too-deep" => (HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Risk),
         "health-download-residue" => (HealthIssueKind.DownloadResidue, HealthIssueSeverity.Risk),
@@ -121,6 +176,14 @@ public sealed class HealthCheckService
             => (HealthIssueKind.ScanScope, HealthIssueSeverity.Incomplete),
         _ when !issue.IsUnchecked => (HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal),
         _ => (HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete),
+    };
+
+    private static string FormatSize(long size) => size switch
+    {
+        >= 1024L * 1024 * 1024 => $"{size / (1024d * 1024 * 1024):0.##} GB",
+        >= 1024 * 1024 => $"{size / (1024d * 1024):0.##} MB",
+        >= 1024 => $"{size / 1024d:0.##} KB",
+        _ => $"{size} B",
     };
 
     private static string ReadSummary(string code) => code switch

@@ -101,6 +101,8 @@ public sealed partial class MainWindowViewModel
             CanDelete = true, DeleteCommand = ModChangeCommand(() => DeleteIgnoredFileAsync(record.Path)),
         }));
         conflictSession.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
+        healthSession.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
+        RefreshHealthResults();
         if (IsConflictComplete) QueueConflictRowsRefresh(animateRemoval: animateRemoval);
     }
 
@@ -275,10 +277,11 @@ public sealed partial class MainWindowViewModel
             }));
         if (result.Failures.Count > 0) FileManagementFeedback = string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct());
         if (IsConflictComplete) QueueConflictRowsRefresh();
+        RefreshHealthDisabledFiles();
     }
 
     public async Task DisableFilesAsync(IReadOnlyList<string> paths,
-        IReadOnlyDictionary<string, FileStamp>? expectedStamps = null, bool confirmed = false)
+        IReadOnlyDictionary<string, FileStamp>? expectedStamps = null, bool confirmed = false, bool showProblems = true)
     {
         if (IsBusy || paths.Count == 0 || (!confirmed && !ConfirmModChange("禁用", paths.Count))) return;
         var generation = resultGeneration;
@@ -295,10 +298,14 @@ public sealed partial class MainWindowViewModel
                     resultSession.SynchronizeDeletedPaths(result.CompletedPaths);
                 }
             }
-            await FinishModChangeAsync(result, "禁用", restore: false);
+            await FinishModChangeAsync(result, "禁用", restore: false, showProblems);
             if (IsConflictComplete) await RefreshConflictRowsAsync();
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "禁用未完成：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception))
+        {
+            FileManagementFeedback = "禁用未完成：" + exception.Message;
+            if (!showProblems) ShowHealthActionError("禁用未完成，请确认文件没有变化、未被占用且工具数据目录可以写入");
+        }
         finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
@@ -343,7 +350,7 @@ public sealed partial class MainWindowViewModel
         finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
-    public async Task RestoreDisabledFilesAsync(IReadOnlyList<string> ids)
+    public async Task RestoreDisabledFilesAsync(IReadOnlyList<string> ids, bool showProblems = true)
     {
         if (IsBusy || ids.Count == 0 || !ConfirmModChange("启用", ids.Count)) return;
         var records = disabledRecords.Where(record => ids.Contains(record.Id)).ToArray();
@@ -362,14 +369,18 @@ public sealed partial class MainWindowViewModel
             if (ReferenceEquals(session, conflictSession) && IsConflictComplete && restored.Length > 0)
                 await UpdateConflictFilePathsAsync(session, restored.Where(record => session.MatchesOriginalFile(
                     record.OriginalPath, record.Size, record.LastWriteTimeUtc)).Select(record => record.OriginalPath).ToArray(), restore: true);
-            await FinishModChangeAsync(result, "启用", restore: true);
+            await FinishModChangeAsync(result, "启用", restore: true, showProblems);
             if (IsConflictComplete) await RefreshConflictRowsAsync();
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "启用未完成：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception))
+        {
+            FileManagementFeedback = "启用未完成：" + exception.Message;
+            if (!showProblems) ShowHealthActionError("启用未完成，请确认原位置没有同名文件，且禁用文件没有变化");
+        }
         finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
-    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore)
+    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore, bool showProblems = true)
     {
         var failures = result.Failures.ToList();
         if (restore)
@@ -387,7 +398,8 @@ public sealed partial class MainWindowViewModel
             ? $"已{action} {result.CompletedPaths.Count} 个文件，可删除 localthumbcache.package" : "";
         FileManagementFeedback = string.Join("\n", new[] { completed }.Concat(failures.Select(failure => failure.Message))
             .Where(message => message.Length > 0).Distinct());
-        if (failures.Count > 0) fileActionDialogs.ShowProblems($"{action}中有项目需要处理", failures);
+        if (failures.Count > 0 && showProblems) fileActionDialogs.ShowProblems($"{action}中有项目需要处理", failures);
+        if (failures.Count > 0 && !showProblems) ShowHealthActionError(string.Join("\n", failures.Select(failure => failure.Message).Distinct()));
     }
 
     public async Task RefreshFileManagementAsync()
@@ -436,6 +448,7 @@ public sealed partial class MainWindowViewModel
         if (result.CompletedPaths.Count > 0)
         {
             var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null).ToArray();
+            SynchronizeHealthRestoredRecords(result.RestoredRecords ?? []);
             var duplicatePaths = records.Where(record => duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
                 StringComparer.OrdinalIgnoreCase.Equals(file.Path, record.Item.OriginalPath) && file.Size == record.Size
                     && file.LastWriteTimeUtc == record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();

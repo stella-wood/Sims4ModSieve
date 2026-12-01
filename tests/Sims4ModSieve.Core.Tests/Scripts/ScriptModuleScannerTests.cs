@@ -9,6 +9,40 @@ namespace Sims4ModSieve.Core.Tests.Scripts;
 public sealed class ScriptModuleScannerTests
 {
     [TestMethod]
+    [DataRow("empty", 0)]
+    [DataRow("readme", 1)]
+    [DataRow("directory", 1)]
+    public async Task ArchiveInventoryCountsAllZipEntriesWithoutAnotherRead(string contents, int expected)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var entries = contents switch
+        {
+            "readme" => new[] { ("README.txt", "instructions"u8.ToArray()) },
+            "directory" => new[] { ("empty/", Array.Empty<byte>()) },
+            _ => Array.Empty<(string, byte[])>(),
+        };
+        var path = WriteScript(temp, "Mods/archive.ts4script", entries);
+        var fileSystem = new CountedArchiveReads();
+        var report = await new ScriptModuleScanner(fileSystem).ScanAsync(Request(mods));
+        Assert.AreEqual(expected, report.ArchiveInventories.Single().EntryCount);
+        Assert.AreEqual(0, report.ArchiveInventories.Single().ModuleNames.Count);
+        Assert.AreEqual(path, report.ArchiveInventories.Single().Path);
+        Assert.AreEqual(1, fileSystem.Reads);
+    }
+
+    private sealed class CountedArchiveReads : IFileSystemAccess
+    {
+        private readonly PhysicalFileSystemAccess physical = new();
+        public int Reads { get; private set; }
+        public bool DirectoryExists(string path) => physical.DirectoryExists(path);
+        public IReadOnlyList<string> EnumerateFileSystemEntries(string directory) => physical.EnumerateFileSystemEntries(directory);
+        public FileAttributes GetAttributes(string path) => physical.GetAttributes(path);
+        public FileStamp GetFileStamp(string path) => physical.GetFileStamp(path);
+        public Stream OpenRead(string path) { Reads++; return physical.OpenRead(path); }
+    }
+
+    [TestMethod]
     public async Task ArchiveChangedDuringReadDoesNotPublishModuleInventory()
     {
         using var temp = new TempDirectory();
