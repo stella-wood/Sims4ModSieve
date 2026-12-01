@@ -635,6 +635,99 @@ public sealed class FileManagementTests
         using var stream = File.Create(Path.Combine(directory, name)); encoder.Save(stream);
     }
 
+    [TestMethod]
+    public void LegacyDeletionRecordsDefaultToFileAndInvalidDirectoryRecordsAreRejected()
+    {
+        using var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var original = Path.Combine(temp.Path, "old.package");
+        var saved = Path.Combine(temp.Path, "file-management.json");
+        var old = new { Ignored = Array.Empty<object>(), Deleted = new[] { new { Id = "old", Size = 4L,
+            DeletedAtUtc = DateTime.UnixEpoch, Item = new { OriginalPath = original, AbsolutePidl = new byte[] { 0, 0 } } } } };
+        File.WriteAllText(saved, System.Text.Json.JsonSerializer.Serialize(old));
+        Assert.AreEqual(FileActionTargetKind.File, new FileManagementStore(temp.Path).Load().Deleted.Single().Item.TargetKind);
+        var identity = new FileIdentity(1, 2, 3);
+        var item = new RecycleBinItem(Path.Combine(temp.Path, "empty"), [0, 0],
+            TargetKind: FileActionTargetKind.EmptyDirectory, DirectoryIdentity: identity);
+        var record = new DeletedFileRecord("directory", item, 0, DateTime.UnixEpoch);
+        new FileManagementStore(temp.Path).Update(data => data with { Deleted = [record] });
+        Assert.AreEqual(identity, new FileManagementStore(temp.Path).Load().Deleted.Single().Item.DirectoryIdentity);
+        foreach (var invalid in new[] { record with { Item = item with { TargetKind = (FileActionTargetKind)99 } },
+            record with { Item = item with { DirectoryIdentity = null } }, record with { Size = 1 },
+            record with { DisabledMod = new DisabledModRecord("disabled", Path.Combine(temp.Path, "mod.package"), 0, default, DateTime.UnixEpoch) } })
+        {
+            File.WriteAllText(saved, System.Text.Json.JsonSerializer.Serialize(new FileManagementData([], [invalid])));
+            Assert.Throws<InvalidDataException>(() => new FileManagementStore(temp.Path).Load());
+        }
+    }
+
+    [TestMethod]
+    public async Task DirectoryHistorySaveFailureKeepsProcessRecordForRefreshAndUndo()
+    {
+        using var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var path = temp.CreateDirectory("empty");
+        var store = new FileManagementStore(temp.Path);
+        store.Update(data => data);
+        FileStream? held = null;
+        var bin = new TemporaryRecycleBin(temp.CreateDirectory("Recycle")) { BeforeDirectoryRecycle = _ =>
+            held = new FileStream(Path.Combine(temp.Path, "file-management.json"), FileMode.Open, FileAccess.Read, FileShare.Read) };
+        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), store);
+        FileActionBatchResult result;
+        try { result = await service.DeleteAsync(service.Preflight([FileDeletionCandidate.ForEmptyDirectory(path, PhysicalFileIdentity.ReadDirectory(path))], [])); }
+        finally { held?.Dispose(); }
+        Assert.AreEqual(1, result.CompletedPaths.Count);
+        Assert.IsTrue(result.Failures.Any(failure => failure.Message.Contains("删除记录未保存", StringComparison.Ordinal)));
+        var recent = await service.GetRecentlyDeletedAsync();
+        Assert.AreEqual(result.DeletedRecords!.Single().Id, recent.Files.Single().Id);
+        Assert.AreEqual(1, new FileManagementStore(temp.Path).Load().Deleted.Count);
+        CollectionAssert.AreEqual(new[] { recent.Files.Single().Id }, new FileManagementStore(temp.Path).Load().LastDeleteIds!.ToArray());
+        Assert.AreEqual(1, (await service.UndoLastDeleteAsync()).CompletedPaths.Count);
+        Assert.IsTrue(Directory.Exists(path));
+    }
+
+    [TestMethod]
+    public async Task DirectoryHistoryQueryFailuresKeepRecordsAndConfirmedMissingRemovesThem()
+    {
+        using var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var path = temp.CreateDirectory("empty");
+        var bin = new TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var store = new FileManagementStore(temp.Path);
+        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), store);
+        await service.DeleteAsync(service.Preflight([FileDeletionCandidate.ForEmptyDirectory(path, PhysicalFileIdentity.ReadDirectory(path))], []));
+        bin.QueryFails = true;
+        var queried = await service.GetRecentlyDeletedAsync();
+        Assert.AreEqual(1, queried.Files.Count);
+        Assert.AreEqual(1, queried.Failures.Count);
+        Assert.IsTrue(service.CanUndoLastDelete);
+        bin.QueryFails = false;
+        Assert.AreEqual(1, (await service.GetRecentlyDeletedAsync()).Files.Count);
+        Directory.Delete(store.Load().Deleted.Single().Item.RecycledPath!);
+        Assert.AreEqual(0, (await service.GetRecentlyDeletedAsync()).Files.Count);
+        Assert.IsFalse(service.CanUndoLastDelete);
+    }
+
+    [TestMethod]
+    public async Task SamePathDirectoryHistoryRestoresExactEntryWithoutConsumingNewUndo()
+    {
+        using var temp = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var path = temp.CreateDirectory("empty");
+        var bin = new TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var store = new FileManagementStore(temp.Path);
+        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), store);
+        var firstIdentity = PhysicalFileIdentity.ReadDirectory(path);
+        var first = await service.DeleteAsync(service.Preflight([FileDeletionCandidate.ForEmptyDirectory(path, firstIdentity)], []));
+        Directory.CreateDirectory(path);
+        var secondIdentity = PhysicalFileIdentity.ReadDirectory(path);
+        await service.DeleteAsync(service.Preflight([FileDeletionCandidate.ForEmptyDirectory(path, secondIdentity)], []));
+        Assert.AreEqual(1, (await service.RestoreDeletedAsync([first.DeletedRecords!.Single().Id])).CompletedPaths.Count);
+        Assert.AreEqual(firstIdentity, PhysicalFileIdentity.ReadDirectory(path));
+        Assert.IsTrue(service.CanUndoLastDelete);
+        Assert.AreEqual(0, (await service.UndoLastDeleteAsync()).CompletedPaths.Count);
+        Directory.Move(path, path + ".restored-old");
+        Assert.AreEqual(1, (await service.UndoLastDeleteAsync()).CompletedPaths.Count);
+        Assert.AreEqual(secondIdentity, PhysicalFileIdentity.ReadDirectory(path));
+        Assert.IsFalse(service.CanUndoLastDelete);
+    }
+
     internal sealed class TemporaryRecycleBin(string directory) : IRecycleBinAdapter
     {
         private int sequence;
@@ -644,6 +737,7 @@ public sealed class FileManagementTests
         public Task? DeleteRelease { get; set; }
         public TaskCompletionSource DeleteStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public List<string[]> DeleteBatches { get; } = [];
+        public Action<FileDeletionCandidate>? BeforeDirectoryRecycle { get; set; }
         public bool CanRecycle(string path) => CanRecycleFiles;
         public async Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
         {
@@ -662,16 +756,43 @@ public sealed class FileManagementTests
             }
             return new RecycleBinDeleteResult(items, failures);
         }
+        public async Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<FileDeletionCandidate> candidates,
+            Action<FileDeletionCandidate> verifyBeforeRecycle, CancellationToken cancellationToken = default)
+        {
+            DeleteStarted.TrySetResult();
+            if (DeleteRelease is not null) await DeleteRelease;
+            var completed = new List<RecycleBinItem>();
+            var failures = new List<FileActionFailure>();
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    BeforeDirectoryRecycle?.Invoke(candidate);
+                    verifyBeforeRecycle(candidate);
+                    var target = Path.Combine(directory, (++sequence).ToString());
+                    if (candidate.TargetKind == FileActionTargetKind.EmptyDirectory) Directory.Move(candidate.Path, target);
+                    else File.Move(candidate.Path, target);
+                    completed.Add(new(candidate.Path, [4, 0, (byte)sequence, 0, 0, 0], target, candidate.TargetKind, candidate.ExpectedIdentity));
+                }
+                catch (IOException exception) { failures.Add(new(candidate.Path, exception.Message)); }
+            }
+            return new(completed, failures);
+        }
         public Task<RecycleBinPresence> QueryAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default) =>
             Task.FromResult(QueryFails ? new RecycleBinPresence([], [], [new("", "无法访问回收站")]) :
-                new(items.Where(item => File.Exists(item.RecycledPath)).ToArray(), items.Where(item => !File.Exists(item.RecycledPath)).ToArray(), []));
+                new(items.Where(item => File.Exists(item.RecycledPath) || Directory.Exists(item.RecycledPath)).ToArray(),
+                    items.Where(item => !File.Exists(item.RecycledPath) && !Directory.Exists(item.RecycledPath)).ToArray(), []));
         public Task<FileActionBatchResult> RestoreAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default)
         {
             var completed = new List<string>(); var failed = new List<FileActionFailure>();
             foreach (var item in items)
             {
-                if (File.Exists(item.OriginalPath)) { failed.Add(new(item.OriginalPath, "原位置已有同名文件，未覆盖")); continue; }
-                File.Move(item.RecycledPath!, item.OriginalPath);
+                if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
+                { failed.Add(new(item.OriginalPath, "原位置已有同名文件或文件夹，未覆盖")); continue; }
+                if (!Directory.Exists(Path.GetDirectoryName(item.OriginalPath)))
+                { failed.Add(new(item.OriginalPath, "原父文件夹已不存在")); continue; }
+                if (item.TargetKind == FileActionTargetKind.EmptyDirectory) Directory.Move(item.RecycledPath!, item.OriginalPath);
+                else File.Move(item.RecycledPath!, item.OriginalPath);
                 completed.Add(item.OriginalPath);
             }
             return Task.FromResult(new FileActionBatchResult(completed, failed, false));

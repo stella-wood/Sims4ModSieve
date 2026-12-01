@@ -361,12 +361,83 @@ public sealed class CliFileCommandsTests
         finally { Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false); }
     }
 
+    [TestMethod, DoNotParallelize, TestCategory("WindowsIntegration")]
+    public async Task EmptyDirectoryPreservesOriginalWhenVolumeRecycleIsDisabled()
+    {
+        if (Environment.GetEnvironmentVariable("SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST") != "1")
+            Assert.Inconclusive("Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.");
+        using var temp = new TempDirectory();
+        var path = temp.CreateDirectory("empty", "child");
+        path = Path.GetDirectoryName(path)!;
+        var identity = PhysicalFileIdentity.ReadDirectory(path);
+        var volume = new StringBuilder(64);
+        Assert.IsTrue(GetVolumeNameForVolumeMountPoint(Path.GetPathRoot(path)!, volume, volume.Capacity));
+        var key = $@"Software\Sims4ModSieve-RecycleTest-{Guid.NewGuid():N}";
+        var currentUser = new IntPtr(unchecked((int)0x80000001));
+        try
+        {
+            using var isolated = Registry.CurrentUser.CreateSubKey(key);
+            using var settings = isolated.CreateSubKey(
+                $@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volume.ToString()[10..^1]}");
+            settings.SetValue("NukeOnDelete", 1);
+            Assert.AreEqual(0, RegOverridePredefKey(currentUser, isolated.Handle.DangerousGetHandle()));
+            try
+            {
+                var service = new FileActionService(new WindowsRecycleBinAdapter(), new PhysicalFileMetadataAccess(), new FileManagementStore(temp.Path));
+                var result = await service.DeleteAsync(service.Preflight([FileDeletionCandidate.ForEmptyDirectory(path, identity)], []));
+                Assert.AreEqual(0, result.CompletedPaths.Count);
+                StringAssert.Contains(result.Failures.Single().Message, "已禁用");
+                Assert.AreEqual(identity, PhysicalFileIdentity.ReadDirectory(path));
+                Assert.IsTrue(Directory.Exists(Path.Combine(path, "child")));
+                Assert.IsFalse(service.CanUndoLastDelete);
+            }
+            finally { Assert.AreEqual(0, RegOverridePredefKey(currentUser, IntPtr.Zero)); }
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false); }
+    }
+
     [DllImport("advapi32.dll")]
     private static extern int RegOverridePredefKey(IntPtr original, IntPtr replacement);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetVolumeNameForVolumeMountPoint(string root, StringBuilder volume, int length);
+
+    [TestMethod]
+    public async Task UndoPreviewsAndRestoresDirectoryHistoryWithoutOpeningDirectoryDeleteCommands()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var older = temp.WriteFile("older.package", "older");
+        await DeleteWithDesktop(settings, bin, older);
+        var first = temp.CreateDirectory("Mods", "first", "inside");
+        first = Path.GetDirectoryName(first)!;
+        var second = temp.CreateDirectory("Mods", "second");
+        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), new FileManagementStore(temp.Path));
+        var deleted = await service.DeleteAsync(service.Preflight([
+            FileDeletionCandidate.ForEmptyDirectory(first, PhysicalFileIdentity.ReadDirectory(first)),
+            FileDeletionCandidate.ForEmptyDirectory(second, PhysicalFileIdentity.ReadDirectory(second))], []));
+        Assert.AreEqual(2, deleted.CompletedPaths.Count);
+        var preview = await Run(settings, bin, ["undo"]);
+        Assert.AreEqual(0, preview.ExitCode);
+        Assert.AreEqual(2, preview.Files.Count);
+        Assert.IsNull(preview.File(0)["size"]);
+        Assert.IsFalse(Directory.Exists(first));
+        Directory.CreateDirectory(second);
+        var partial = await Run(settings, bin, ["undo", "--apply"]);
+        Assert.AreEqual(3, partial.ExitCode);
+        Assert.IsTrue(Directory.Exists(Path.Combine(first, "inside")));
+        Assert.IsFalse(File.Exists(older));
+        Assert.AreEqual(2, new FileManagementStore(temp.Path).Load().Deleted.Count);
+        Directory.Delete(second);
+        var retried = await Run(settings, bin, ["undo", "--apply"]);
+        Assert.AreEqual(0, retried.ExitCode);
+        Assert.IsTrue(Directory.Exists(second));
+        Assert.AreEqual(older, new FileManagementStore(temp.Path).Load().Deleted.Single().Item.OriginalPath);
+        Assert.AreEqual(3, (await Run(settings, bin, ["recycle", "--path", first])).ExitCode);
+        Assert.AreEqual(3, (await Run(settings, bin, ["disable", "--path", second])).ExitCode);
+    }
 
     private static async Task<FileActionService> DeleteWithDesktop(DuplicateSettingsStore settings, IRecycleBinAdapter bin, string path)
     {

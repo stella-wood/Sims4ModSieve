@@ -14,6 +14,7 @@ internal sealed class HealthResultSession
     private readonly HashSet<string> ignoredFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> removedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> disabledPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, RecycleBinItem> deletedDirectories = new(StringComparer.Ordinal);
 
     public HealthRunState State { get; set; }
     public string Status { get; set; } = "尚未检查";
@@ -27,6 +28,7 @@ internal sealed class HealthResultSession
     public void ReplaceReport(HealthCheckReport report, IReadOnlySet<string> unavailableSources)
     {
         Report = report;
+        deletedDirectories.Clear();
         sourceWarnings = unavailableSources;
         groups.Clear();
         foreach (var group in report.Issues.GroupBy(issue => (issue.Severity, issue.Kind))
@@ -92,6 +94,27 @@ internal sealed class HealthResultSession
     public void ApplyDeletedPaths(IEnumerable<string> paths) { removedPaths.UnionWith(paths); RebuildRows(); }
 
     public void ApplyRestoredPaths(IEnumerable<string> paths) { removedPaths.ExceptWith(paths); RebuildRows(); }
+
+    public void ApplyDeletedDirectoryRecords(IEnumerable<DeletedFileRecord> records)
+    {
+        foreach (var record in records)
+        {
+            if (record.Item.TargetKind != FileActionTargetKind.EmptyDirectory || record.Item.DirectoryIdentity is null
+                || Report?.Issues.Any(issue => issue.Kind == HealthIssueKind.EmptyDirectory
+                    && issue.TargetKind == HealthTargetKind.Directory && issue.DirectoryIdentity == record.Item.DirectoryIdentity
+                    && StringComparer.OrdinalIgnoreCase.Equals(issue.Path, record.Item.OriginalPath)) != true) continue;
+            deletedDirectories[record.Id] = record.Item;
+            removedPaths.Add(record.Item.OriginalPath);
+        }
+        RebuildRows();
+    }
+
+    public bool MatchesDeletedDirectory(DeletedFileRecord record, FileIdentity? identity) => identity is not null
+        && deletedDirectories.TryGetValue(record.Id, out var deleted) && identity == deleted.DirectoryIdentity
+        && record.Item.DirectoryIdentity == identity && record.Item.TargetKind == FileActionTargetKind.EmptyDirectory
+        && StringComparer.OrdinalIgnoreCase.Equals(record.Item.OriginalPath, deleted.OriginalPath)
+        && record.Item.AbsolutePidl.AsSpan().SequenceEqual(deleted.AbsolutePidl)
+        && removedPaths.Contains(deleted.OriginalPath);
 
     public bool MatchesOriginalFile(string path, FileStamp stamp) => Report?.Issues.Any(issue =>
         StringComparer.OrdinalIgnoreCase.Equals(issue.Path, path) && issue.Stamp == stamp) == true;
@@ -211,6 +234,8 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
     public string IgnoreMenuText => IsFileIgnored ? "取消忽略" : "忽略";
     public string DisableMenuText => IsDisabled ? "启用" : "禁用";
     public bool CanOfferFileActions => Issue.TargetKind == HealthTargetKind.File;
+    public bool CanOfferDelete => CanOfferFileActions
+        || Issue.TargetKind == HealthTargetKind.Directory && Issue.Kind == HealthIssueKind.EmptyDirectory;
     public string StateText => IsDisabled ? "已禁用" : IsIgnored ? "已忽略" : "";
     public bool IsFlatCard => Issue.Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
     public string FileName { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Issue.Path));

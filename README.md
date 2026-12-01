@@ -38,7 +38,7 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 **健康性检查**
 
 - 从冲突检测总览进入，查看读取问题、文件层级、空文件夹、下载残留和 Mods 内未解压的压缩包
-- 扫描不改动文件；右键可打开文件夹、复制路径、忽略，以及手动禁用 Mod 或将文件移入回收站；空文件夹不提供删除
+- 扫描不改动文件；右键可打开文件夹、复制路径、忽略，以及手动禁用 Mod 或将文件移入回收站；空文件夹可逐行移入回收站并撤回，[核对与限制](docs/release/file-operation-safety.md#空文件夹)
 - 提醒勾选来源是否位于 OneDrive 同步范围，列出零资源 package、空脚本包；勾选 Mods 本身时显示缩略图缓存大小
 - 基础排查完成时同步生成健康结果，也可以单独检查；[范围与限制](docs/product/产品需求文档.md#41-健康性检查)
 
@@ -116,13 +116,13 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 
 单实例跨进程测试直接运行 .NET 锁探针，调用与 app 相同的锁实现，不依赖 PowerShell 启动。测试保留 10 秒就绪和退出上限，验证双向互斥、退出后释放及异常退出诊断。
 
-真实 Windows 回收站往返测试默认跳过，因为它会对自动生成的临时文件执行一次回收站删除和恢复（不会访问真实 Mods 文件夹）。需要验证时运行：
+真实 Windows 回收站往返测试默认跳过，因为它会对自动生成的临时文件和空目录树执行回收站删除和恢复（不会访问真实 Mods 文件夹）。目录测试还覆盖原位置撞名和父目录缺失。需要验证时运行：
 
 ```powershell
 $env:SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST='1'
 .\eng\dotnet.cmd test .\tests\Sims4ModSieve.Desktop.Tests\Sims4ModSieve.Desktop.Tests.csproj `
   -c Release --no-build --no-restore --nologo `
-  --filter 'FullyQualifiedName~UnicodeFileCanRoundTripThroughWindowsRecycleBin'
+  --filter 'FullyQualifiedName~WindowsRecycleBinIntegrationTests|FullyQualifiedName~EmptyDirectoryPreservesOriginalWhenVolumeRecycleIsDisabled'
 ```
 
 运行桌面版：

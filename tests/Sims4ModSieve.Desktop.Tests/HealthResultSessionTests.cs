@@ -88,6 +88,29 @@ public sealed class HealthResultSessionTests
         Assert.AreEqual(issue.Path, session.Rows.OfType<HealthFindingRow>().Single().CurrentPath);
     }
 
+    [TestMethod]
+    public void DirectoryRestoreRequiresSameDeletionRecordIdentityAndSession()
+    {
+        var identity = new FileIdentity(1, 2, 3);
+        var issue = Finding("empty", HealthIssueKind.EmptyDirectory, HealthIssueSeverity.NoEffect)
+            with { TargetKind = HealthTargetKind.Directory, DirectoryIdentity = identity };
+        var record = new DeletedFileRecord("deletion-1", new(issue.Path, [0, 0],
+            TargetKind: FileActionTargetKind.EmptyDirectory, DirectoryIdentity: identity), 0, DateTime.UnixEpoch);
+        var session = Session(issue);
+        var header = session.Rows.OfType<HealthGroupHeader>().Single();
+        session.ToggleExpanded(header);
+        session.ApplyDeletedDirectoryRecords([record]);
+        Assert.AreEqual(0, session.Rows.Count);
+        Assert.IsTrue(session.MatchesDeletedDirectory(record, identity));
+        Assert.IsFalse(session.MatchesDeletedDirectory(record with { Id = "older-deletion" }, identity));
+        Assert.IsFalse(session.MatchesDeletedDirectory(record, new FileIdentity(1, 20, 3)));
+        Assert.IsFalse(Session(issue).MatchesDeletedDirectory(record, identity));
+        session.ApplyRestoredPaths([issue.Path]);
+        Assert.AreEqual(header.GroupIndex, session.Rows.OfType<HealthGroupHeader>().Single().GroupIndex);
+        Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().Single().IsExpanded);
+        Assert.IsFalse(session.MatchesDeletedDirectory(record, identity));
+    }
+
     private static HealthResultSession Session(params HealthIssue[] issues)
     {
         var session = new HealthResultSession();

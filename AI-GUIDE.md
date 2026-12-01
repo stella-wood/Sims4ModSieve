@@ -203,5 +203,5 @@ JSON 顶层始终带 `complete`、`omittedGroupCount`、`omittedIssueCount` 和 
 - 禁用时在原文件名末尾加 `.off`。
 - 扫描 Mods 会把发现的外部禁用文件写入共享账本。用 `list-disabled --json -` 查看，`files[].source` 为 `sieve` 或 `external`。`restore --all` 包含两种来源。
 - `files` 逐个列出路径、字节大小、状态和失败原因：`preview` 待处理，`completed` 已完成，`failed` 未完成，`listed` 已禁用。
-- `undo` 从共享的回收站记录里选最近一批中仍待恢复的文件，恢复到原路径。原位置有同名文件、文件夹，或回收站已清空时，看每个文件的结果。要处理更早的删除记录，或桌面版移入回收站的 `.off` 文件，用桌面版设置里的删除历史。
+- `undo` 从共享回收站记录里选最近一批中仍待恢复的条目，包含健康页移入回收站的空文件夹，恢复到原路径。空文件夹的 `size` 为 `null`；原位置有同名文件或文件夹、父目录缺失，或回收站已清空时，看每项结果。目录恢复规则见[文件操作安全](docs/release/file-operation-safety.md#空文件夹)。`recycle`、`disable` 不接受目录。要处理更早的删除记录，或桌面版移入回收站的 `.off` 文件，用桌面版设置里的删除历史。
 - 每次 `--apply` 的结果都会自动追加到 `%LOCALAPPDATA%\Sims4ModSieve\cli-file-operations.jsonl`，玩家想查做过什么可以看这里。

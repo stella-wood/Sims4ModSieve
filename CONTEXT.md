@@ -29,6 +29,7 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 词 | 意思 | 代码里 |
 |---|---|---|
 | 文件戳 | 扫描时记下的大小、修改时间、卷序列号和文件 ID。动文件前重新读一遍比对 | `FileStamp` |
+| 目录身份 | 扫描时记下的卷序列号和文件 ID，用来确认待回收的最外层目录没有被替换，不用目录大小或修改时间代替 | `HealthIssue.DirectoryIdentity`、`FileIdentity` |
 | 整文件哈希 | 整个文件内容的 SHA-256，内容一样哈希就一样 | `sha256` |
 
 ## 结果
@@ -60,5 +61,6 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 禁用 | 文件改名加 `.off`，游戏不再读它；可以恢复 | `ModDisableService` |
 | 外部禁用 | 在 Sieve 之外改名禁用、由 Mods 扫描登记的文件 | `DisabledModRecord.IsExternal` |
 | 删除 | 移进 Windows 回收站，不直接删；可以撤回 | `FileActionService` |
+| 空文件夹 | 整棵目录树没有任何文件的目录，只展示最外层；判定见[产品规则](docs/product/产品需求文档.md#41-健康性检查)，回收限制见[文件操作安全](docs/release/file-operation-safety.md#空文件夹) | `HealthIssueKind.EmptyDirectory`、`FileActionTargetKind.EmptyDirectory` |
 | 忽略 | 不改文件，只记下来，以后结果里标成已忽略 | `IgnoredFileRecord` |
 | 整组复核 | 冲突页所有卡片与重复页在删除或禁用前，检查所选文件所在完整卡片或组的成员是否存在；缺失时提示刷新结果和选择，不读成员内容。见[性能与缓存架构](docs/architecture/性能优化与缓存架构.md#7-删除禁用前的结果成员存在检查) | — |

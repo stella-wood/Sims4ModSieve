@@ -13,6 +13,36 @@ public sealed class FileActionResultDialogTests
 {
     [TestMethod]
     [DataRow(1)]
+    [DataRow(4)]
+    public Task EmptyDirectoryConfirmationNamesRecycleBinAndActualTargetCount(int count) => WpfTestHost.RunAsync(() =>
+    {
+        var owner = new Window();
+        WpfTestHost.ShowOffScreen(owner);
+        Application.Current.MainWindow = owner;
+        Exception? inspectionFailure = null;
+        owner.Dispatcher.BeginInvoke(() =>
+        {
+            var dialog = Application.Current.Windows.OfType<Sims4ModSieve.Desktop.MultiFileConfirmationWindow>().Single();
+            try
+            {
+                Assert.AreEqual("删除空文件夹", dialog.Title);
+                var message = ((TextBlock)dialog.FindName("MessageText")).Text;
+                StringAssert.Contains(message, "请先关闭游戏");
+                StringAssert.Contains(message, "移入回收站");
+                StringAssert.Contains(message, count == 1 ? "这个空文件夹" : $"这 {count} 个空文件夹");
+            }
+            catch (Exception exception) { inspectionFailure = exception; }
+            finally { dialog.DialogResult = false; }
+        }, DispatcherPriority.ApplicationIdle);
+        var candidates = Enumerable.Range(0, count).Select(index => FileDeletionCandidate.ForEmptyDirectory(
+            Path.Combine(Path.GetTempPath(), "empty-" + index), new(1, (ulong)index, 3))).ToArray();
+        Assert.IsFalse(new FileActionDialogService().ConfirmDeletion(new(candidates, [], [])));
+        if (inspectionFailure is not null) throw inspectionFailure;
+        owner.Close();
+    });
+
+    [TestMethod]
+    [DataRow(1)]
     [DataRow(12)]
     public Task ResultDialogShowsFailureDetailsAndADismissButton(int failureCount) => WpfTestHost.RunAsync(() =>
     {

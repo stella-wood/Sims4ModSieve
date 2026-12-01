@@ -147,6 +147,12 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                 var directory = pending.Pop();
                 if (applicationGuard.Contains(directory)) { health?.Skip(directory); continue; }
                 IReadOnlyList<string> entries;
+                FileIdentity? directoryIdentity = null;
+                if (health is not null)
+                {
+                    try { directoryIdentity = fileSystem.GetDirectoryIdentity(directory); }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                }
 
                 try
                 {
@@ -164,7 +170,16 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                 }
 
                 coverage?.Observe(directory, entries);
-                health?.ObserveDirectory(directory, entries);
+                if (health is not null)
+                {
+                    try
+                    {
+                        if (directoryIdentity != fileSystem.GetDirectoryIdentity(directory)) directoryIdentity = null;
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                    { directoryIdentity = null; }
+                    health.ObserveDirectory(directory, entries, directoryIdentity);
+                }
                 foreach (var entry in entries.OrderBy(path => path, PathRules.Comparer).ThenBy(path => path, StringComparer.Ordinal))
                 {
                     cancellationToken.ThrowIfCancellationRequested();

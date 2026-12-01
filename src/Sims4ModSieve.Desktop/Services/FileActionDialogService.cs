@@ -49,6 +49,8 @@ public sealed class FileActionDialogService : IFileActionDialogService
 
     public bool ConfirmDeletion(FileDeletionPreflight preflight)
     {
+        if (preflight.Candidates.All(candidate => candidate.TargetKind == FileActionTargetKind.EmptyDirectory))
+            return ConfirmFiles("删除空文件夹", MultiFileConfirmationWindow.EmptyDirectoryConfirmationMessage(preflight.Candidates.Count));
         return ConfirmFiles("删除文件", MultiFileConfirmationWindow.ConfirmationMessage(
             "删除", preflight.Candidates.Count, closeGame: true));
     }

@@ -126,6 +126,8 @@ public sealed class HealthCheckService
 
             // 按子目录到父目录汇总；未成功枚举的条目不会进入 empty，因此不能证明父目录为空。
             var empty = new HashSet<string>(PathRules.Comparer);
+            var directoryIdentities = discovery.Directories.ToDictionary(directory => directory.Path,
+                directory => directory.Identity, PathRules.Comparer);
             var skipped = discovery.SkippedPaths.ToHashSet(PathRules.Comparer);
             foreach (var directory in discovery.Directories.OrderByDescending(directory => PathRules.Depth(directory.Path)))
             {
@@ -141,7 +143,8 @@ public sealed class HealthCheckService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Path.GetDirectoryName(path) is not { } parent || !candidates.Contains(parent))
-                    Add(new(HealthIssueGroup.Structure, "health-empty-directory", path, "空文件夹（包括其中的空子文件夹）"));
+                    Add(new(HealthIssueGroup.Structure, "health-empty-directory", path, "空文件夹（包括其中的空子文件夹）")
+                        { DirectoryIdentity = directoryIdentities[path] });
             }
         }
 
