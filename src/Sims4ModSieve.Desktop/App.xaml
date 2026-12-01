@@ -4,6 +4,7 @@
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:local="clr-namespace:Sims4ModSieve.Desktop.Infrastructure">
     <Application.Resources>
+        <CornerRadius x:Key="RadiusM">4</CornerRadius>
         <SolidColorBrush x:Key="UpdateFailureToastBrush" Color="#F8EFED" />
         <SolidColorBrush x:Key="UpdateFailureToastTextBrush" Color="#9F4944" />
         <Thickness x:Key="UpdateFailureToastInset">16,32,16,0</Thickness>

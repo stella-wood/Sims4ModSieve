@@ -19,7 +19,6 @@
         <sys:Double x:Key="ExternalDisabledLabelSize">11</sys:Double>
         <sys:String x:Key="ExternalDisabledHelp">此文件在 Sieve 之外禁用。这里的时间是首次发现时间。如果是其他 Mod 管理器禁用的，在这里启用后，那个工具的记录可能对不上。</sys:String>
         <SolidColorBrush x:Key="SettingsButtonHoverBrush" Color="#ECEAE7" />
-        <CornerRadius x:Key="RadiusM">4</CornerRadius>
         <sys:Double x:Key="CacheClearIconSize">12</sys:Double>
         <Thickness x:Key="CacheClearIconGap">0,0,4,0</Thickness>
         <SolidColorBrush x:Key="CacheClearCheckBrush" Color="#39734F" />
