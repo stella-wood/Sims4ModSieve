@@ -43,7 +43,9 @@ public sealed class EmptyDirectoryDeletionTests
     [DataRow("root-link", "链接")]
     [DataRow("parent-link", "链接")]
     [DataRow("missing", "不存在")]
-    [DataRow("not-directory", "不是文件夹")]
+    [DataRow("not-directory", "多了文件")]
+    [DataRow("root-not-directory", "不是文件夹")]
+    [DataRow("queued-not-directory", "不是文件夹")]
     [DataRow("denied", "打不开")]
     [DataRow("io", "打不开")]
     [DataRow("metadata", "打不开")]
@@ -71,6 +73,10 @@ public sealed class EmptyDirectoryDeletionTests
             case "parent-link": fs.Attributes[temp.Path] = FileAttributes.Directory | FileAttributes.ReparsePoint; break;
             case "missing": fs.Missing = child; break;
             case "not-directory": fs.Attributes[child] = FileAttributes.Normal; break;
+            case "root-not-directory": fs.Attributes[root] = FileAttributes.Normal; break;
+            case "queued-not-directory":
+                fs.AfterGetAttributes = path => { if (path == child) fs.Attributes[child] = FileAttributes.Normal; };
+                break;
             case "denied": fs.Denied = child; break;
             case "io": fs.IoFailure = child; break;
             case "metadata": fs.DeniedMetadata = child; break;
@@ -220,11 +226,14 @@ public sealed class EmptyDirectoryDeletionTests
         public string? Denied { get; set; }
         public string? IoFailure { get; set; }
         public string? DeniedMetadata { get; set; }
+        public Action<string>? AfterGetAttributes { get; set; }
         public FileAttributes GetAttributes(string path)
         {
             if (path == Missing) throw new DirectoryNotFoundException();
             if (path == DeniedMetadata) throw new UnauthorizedAccessException();
-            return Attributes.GetValueOrDefault(path, FileAttributes.Directory);
+            var attributes = Attributes.GetValueOrDefault(path, FileAttributes.Directory);
+            AfterGetAttributes?.Invoke(path);
+            return attributes;
         }
         public FileIdentity? GetDirectoryIdentity(string path)
         { IdentityPaths.Add(path); return Identities.TryGetValue(path, out var identity) ? identity : Identity; }

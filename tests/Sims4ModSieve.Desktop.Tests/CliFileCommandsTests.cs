@@ -414,7 +414,7 @@ public sealed class CliFileCommandsTests
         var first = temp.CreateDirectory("Mods", "first", "inside");
         first = Path.GetDirectoryName(first)!;
         var second = temp.CreateDirectory("Mods", "second");
-        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), new FileManagementStore(temp.Path));
+        var service = new FileActionService(bin, new PhysicalFileMetadataAccess(), new FileManagementStore(settings.DataDirectory));
         var deleted = await service.DeleteAsync(service.Preflight([
             FileDeletionCandidate.ForEmptyDirectory(first, PhysicalFileIdentity.ReadDirectory(first)),
             FileDeletionCandidate.ForEmptyDirectory(second, PhysicalFileIdentity.ReadDirectory(second))], []));
@@ -422,6 +422,7 @@ public sealed class CliFileCommandsTests
         var preview = await Run(settings, bin, ["undo"]);
         Assert.AreEqual(0, preview.ExitCode);
         Assert.AreEqual(2, preview.Files.Count);
+        CollectionAssert.AreEquivalent(new[] { first, second }, preview.Files.Select(file => file!["path"]!.GetValue<string>()).ToArray());
         Assert.IsNull(preview.File(0)["size"]);
         Assert.IsFalse(Directory.Exists(first));
         Directory.CreateDirectory(second);
@@ -429,12 +430,12 @@ public sealed class CliFileCommandsTests
         Assert.AreEqual(3, partial.ExitCode);
         Assert.IsTrue(Directory.Exists(Path.Combine(first, "inside")));
         Assert.IsFalse(File.Exists(older));
-        Assert.AreEqual(2, new FileManagementStore(temp.Path).Load().Deleted.Count);
+        Assert.AreEqual(2, new FileManagementStore(settings.DataDirectory).Load().Deleted.Count);
         Directory.Delete(second);
         var retried = await Run(settings, bin, ["undo", "--apply"]);
         Assert.AreEqual(0, retried.ExitCode);
         Assert.IsTrue(Directory.Exists(second));
-        Assert.AreEqual(older, new FileManagementStore(temp.Path).Load().Deleted.Single().Item.OriginalPath);
+        Assert.AreEqual(older, new FileManagementStore(settings.DataDirectory).Load().Deleted.Single().Item.OriginalPath);
         Assert.AreEqual(3, (await Run(settings, bin, ["recycle", "--path", first])).ExitCode);
         Assert.AreEqual(3, (await Run(settings, bin, ["disable", "--path", second])).ExitCode);
     }
