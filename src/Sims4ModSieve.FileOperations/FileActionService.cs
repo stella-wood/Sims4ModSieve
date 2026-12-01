@@ -175,7 +175,12 @@ public sealed class FileActionService(
         IReadOnlyList<string> fullySelectedGroups)
     {
         var uniqueCandidates = candidates
-            .GroupBy(candidate => Path.GetFullPath(candidate.Path), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(candidate =>
+            {
+                var fullPath = Path.GetFullPath(candidate.Path);
+                return candidate.TargetKind == FileActionTargetKind.EmptyDirectory
+                    ? Path.TrimEndingDirectorySeparator(fullPath) : fullPath;
+            }, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First() with { Path = group.Key })
             .ToArray();
         var problems = new List<FileActionFailure>();
@@ -259,7 +264,8 @@ public sealed class FileActionService(
         FileDeletionPreflight preflight,
         CancellationToken cancellationToken = default)
     {
-        using var operation = historyStore.WriteLock.Enter();
+        using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            ?.ActivateInCurrentContext();
         var savedHistory = historyStore.Load();
         var history = LoadHistory(savedHistory);
         var ready = new List<FileDeletionCandidate>();
@@ -289,7 +295,7 @@ public sealed class FileActionService(
                         refreshed = Preflight([candidate], []);
                         if (!refreshed.CanExecute) { preparationFailures.AddRange(refreshed.Problems); continue; }
                     }
-                    ready.Add(candidate);
+                    ready.Add(refreshed.Candidates[0]);
                 }
                 catch (Exception exception) when (IsHistoryException(exception) || exception is InvalidOperationException)
                 { preparationFailures.Add(new(candidate.Path, "文件校验或禁用删除记录失败：" + exception.Message)); }
@@ -317,43 +323,56 @@ public sealed class FileActionService(
             }
             }, cancellationToken).ConfigureAwait(false);
         if (ready.Count == 0) return new([], preparationFailures, CanUndoLastDelete);
-        var result = ready.Any(candidate => candidate.TargetKind == FileActionTargetKind.EmptyDirectory)
-            ? await recycleBin.MoveToRecycleBinAsync(ready, candidate =>
+        var readyByPath = new Dictionary<string, FileDeletionCandidate>(ready.Count, StringComparer.OrdinalIgnoreCase);
+        var submitted = new List<FileDeletionCandidate>(ready.Count);
+        foreach (var candidate in ready)
+            if (readyByPath.TryAdd(candidate.Path, candidate)) submitted.Add(candidate);
+        var result = submitted.Any(candidate => candidate.TargetKind == FileActionTargetKind.EmptyDirectory)
+            ? await recycleBin.MoveToRecycleBinAsync(submitted, candidate =>
                 {
                     if (candidate.TargetKind == FileActionTargetKind.EmptyDirectory) VerifyEmptyDirectory(candidate, cancellationToken);
                 }, cancellationToken).ConfigureAwait(false)
-            : await recycleBin.MoveToRecycleBinAsync(ready.Select(candidate => candidate.Path).ToArray(), cancellationToken).ConfigureAwait(false);
+            : await recycleBin.MoveToRecycleBinAsync(submitted.Select(candidate => candidate.Path).ToArray(), cancellationToken).ConfigureAwait(false);
 
         var deletedIds = new List<string>();
         var deletedRecords = new List<DeletedFileRecord>();
-        if (result.CompletedItems.Count > 0)
+        var now = DateTime.UtcNow;
+        foreach (var item in result.CompletedItems)
         {
-            lastDeletedItems = result.CompletedItems.Select(item =>
+            var returnedPath = item.OriginalPath;
+            string? originalPath = null;
+            // A returned relative path has no reliable base directory.
+            try
             {
-                var candidate = ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath));
-                return item with { TargetKind = candidate.TargetKind,
-                    DirectoryIdentity = candidate.TargetKind == FileActionTargetKind.EmptyDirectory ? candidate.ExpectedIdentity : null };
-            }).ToArray();
-            var now = DateTime.UtcNow;
-            foreach (var item in lastDeletedItems)
+                if (returnedPath is not null && Path.IsPathFullyQualified(returnedPath))
+                    originalPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(returnedPath));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
+            if (originalPath is null || !readyByPath.Remove(originalPath, out var candidate))
             {
-                var deleted = new DeletedFileRecord(Guid.NewGuid().ToString("N"), item, ready.Single(candidate =>
-                    StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).ExpectedSize, now,
-                    ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).ExpectedLastWriteTimeUtc,
-                    ready.Single(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Path, item.OriginalPath)).DisabledMod);
-                history.Add(deleted);
-                deletedRecords.Add(deleted);
-                deletedIds.Add(deleted.Id);
-                if (deleted.DisabledMod is not null)
-                {
-                    try { modDisableService!.RememberRecycled(deleted); }
-                    catch (Exception exception) when (IsHistoryException(exception))
-                    { preparationFailures.Add(new(item.OriginalPath, "禁用回收记录未保存：" + exception.Message)); }
-                }
+                preparationFailures.Add(new(returnedPath ?? "", "已移入回收站，但未能写入删除记录，请到回收站手动核对"));
+                continue;
+            }
+
+            var matched = item with { OriginalPath = candidate.Path, TargetKind = candidate.TargetKind,
+                DirectoryIdentity = candidate.TargetKind == FileActionTargetKind.EmptyDirectory ? candidate.ExpectedIdentity : null };
+            var disabled = candidate.DisabledMod is { DisablePending: true } pending
+                ? pending with { DisablePending = false } : candidate.DisabledMod;
+            var deleted = new DeletedFileRecord(Guid.NewGuid().ToString("N"), matched, candidate.ExpectedSize, now,
+                candidate.ExpectedLastWriteTimeUtc, disabled);
+            history.Add(deleted);
+            deletedRecords.Add(deleted);
+            deletedIds.Add(deleted.Id);
+            if (deleted.DisabledMod is not null)
+            {
+                try { modDisableService!.RememberRecycled(deleted); }
+                catch (Exception exception) when (IsHistoryException(exception))
+                { preparationFailures.Add(new(candidate.Path, "禁用回收记录未保存：" + exception.Message)); }
             }
         }
+        if (deletedRecords.Count > 0) lastDeletedItems = deletedRecords.Select(record => record.Item).ToArray();
         return new FileActionBatchResult(
-            result.CompletedItems.Select(item => item.OriginalPath).ToArray(),
+            deletedRecords.Select(record => record.Item.OriginalPath).ToArray(),
             result.Failures.Concat(preparationFailures).Concat(SaveHistory(history, deletedIds.Count > 0
                 ? (deletedIds, savedHistory.GetLastDeleteIds()) : null)).ToArray(),
             CanUndoLastDelete, DeletedRecords: deletedRecords);
@@ -434,7 +453,8 @@ public sealed class FileActionService(
             return new FileActionBatchResult([], [], false);
         }
 
-        using var operation = historyStore.WriteLock.Enter();
+        using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            ?.ActivateInCurrentContext();
         var history = LoadHistory();
         var restoring = lastDeletedItems;
         var paths = new List<string>();
@@ -555,7 +575,8 @@ public sealed class FileActionService(
 
     public async Task<DeletedFilesResult> GetRecentlyDeletedAsync(CancellationToken cancellationToken = default)
     {
-        using var operation = historyStore.WriteLock.Enter();
+        using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            ?.ActivateInCurrentContext();
         var history = LoadHistory();
         if (history.Count == 0) return new([], []);
         var result = await recycleBin.QueryAsync(history.Select(record => record.Item).ToArray(), cancellationToken).ConfigureAwait(false);
@@ -578,7 +599,8 @@ public sealed class FileActionService(
     public async Task<FileActionBatchResult> RestoreDeletedAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var operation = historyStore.WriteLock.Enter();
+        using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
+            ?.ActivateInCurrentContext();
         var history = LoadHistory();
         var selected = history.Where(record => ids.Contains(record.Id, StringComparer.Ordinal)).ToArray();
         var presence = await recycleBin.QueryAsync(selected.Select(record => record.Item).ToArray(), cancellationToken).ConfigureAwait(false);

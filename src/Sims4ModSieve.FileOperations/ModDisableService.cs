@@ -21,6 +21,9 @@ public sealed record DisabledModRecord(string Id, string OriginalPath, long Size
     public const string SieveSource = "sieve";
     public const string ExternalSource = "external";
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DisablePending { get; init; }
+
     [JsonIgnore]
     public string DisabledPath => OriginalPath + (DisabledSuffix ?? ".off");
 
@@ -238,7 +241,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                 if (!StringComparer.OrdinalIgnoreCase.Equals(requested.DisabledPath, records[index].DisabledPath))
                     throw new InvalidDataException("禁用路径与账本不符，请刷新");
                 RequireStamp(requested.DisabledPath, records[index]);
-                records[index] = records[index] with { RecyclePending = true };
+                records[index] = records[index] with { DisablePending = false, RecyclePending = true };
             }
             Save(records);
         }
@@ -260,7 +263,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             var entry = records.FirstOrDefault(item => item.Id == record.Id)?.RecycleEntry;
             records.RemoveAll(item => item.Id == record.Id);
             // 仍保持回收状态；Shell 恢复成功后才发布到已禁用列表。
-            records.Add(record with { Recycled = true, RecyclePending = false, RestorePending = true, RecycleEntry = entry });
+            records.Add(record with { DisablePending = false, Recycled = true, RecyclePending = false, RestorePending = true, RecycleEntry = entry });
             Save(records);
         }
     }
@@ -272,7 +275,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             RequireStamp(record.DisabledPath, record);
             var records = ReadAndReconcile().Records.ToList();
             records.RemoveAll(item => item.Id == record.Id);
-            records.Add(record with { Recycled = false, RecyclePending = false, RestorePending = false, RecycleEntry = null });
+            records.Add(record with { DisablePending = false, Recycled = false, RecyclePending = false, RestorePending = false, RecycleEntry = null });
             Save(records);
         }
     }
@@ -323,22 +326,22 @@ public sealed class ModDisableService(string? directory = null, string? applicat
     {
         using (writeLock.Enter())
         {
-            var state = ReadAndReconcile();
-            var records = state.Records.ToList();
-            var completed = new List<string>();
+            var previous = ReadRecords();
+            var state = Reconcile(previous, save: false);
             var failures = state.Failures.ToList();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var activePaths = state.Records.Where(record => !record.Recycled)
+                .Select(record => record.OriginalPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var pending = new List<(string InputPath, DisabledModRecord Record)>();
             foreach (var path in paths)
             {
-                DisabledModRecord? record = null;
-                var recorded = false;
                 try
                 {
                     var original = Path.GetFullPath(path);
                     applicationGuard.EnsureAllowed(original);
                     if (!seen.Add(original)) continue;
                     if (!IsModPath(original)) throw new InvalidDataException("只能禁用 .package 或 .ts4script 文件");
-                    if (records.Any(item => !item.Recycled && StringComparer.OrdinalIgnoreCase.Equals(item.OriginalPath, original)))
+                    if (activePaths.Contains(original))
                         throw new IOException("该文件已有禁用记录，请先处理原记录");
                     var stamp = ReadStamp(original);
                     if (stamp.Identity is null) throw new IOException("无法取得可靠文件身份，未禁用");
@@ -350,31 +353,53 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                             throw new IOException("文件在扫描后发生变化，请重新扫描");
                     }
                     if (TryReadStamp(original + ".off") is not null) throw new IOException("禁用目标已存在，未覆盖");
-                    record = new(Guid.NewGuid().ToString("N"), original, stamp.Size, stamp.Modified, DateTime.UtcNow,
-                        Identity: stamp.Identity);
-                    // 先保存恢复所需的信息，进程中断后仍能识别已经改名的文件。
-                    Save(records.Append(record).ToArray());
-                    records.Add(record);
-                    recorded = true;
-                    RequireStamp(original, record);
-                    File.Move(original, record.DisabledPath);
-                    completed.Add(original);
+                    var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), original, stamp.Size, stamp.Modified,
+                        DateTime.UtcNow, Identity: stamp.Identity) { DisablePending = true };
+                    pending.Add((path, record));
                 }
                 catch (Exception exception) when (IsFileException(exception))
                 {
                     failures.Add(new(path, exception.Message));
-                    if (recorded)
-                    {
-                        records.Remove(record!);
-                        try { Save(records); }
-                        catch (Exception saveException) when (IsFileException(saveException))
-                        {
-                            records.Add(record!);
-                            failures.Add(new(path, "无法更新禁用清单：" + saveException.Message));
-                        }
-                    }
                 }
             }
+
+            if (pending.Count == 0)
+            {
+                if (!state.Records.SequenceEqual(previous))
+                {
+                    try { Save(state.Records); }
+                    catch (Exception exception) when (IsFileException(exception))
+                    { failures.Add(new("", "禁用记录未保存：" + exception.Message)); }
+                }
+                return new([], failures);
+            }
+
+            // 先保存整批恢复信息，再逐个改名；进程中断后可按实际文件核对。
+            try { Save([.. state.Records, .. pending.Select(item => item.Record)]); }
+            catch (Exception exception) when (IsFileException(exception))
+            {
+                failures.AddRange(pending.Select(item => new FileActionFailure(item.InputPath, "禁用记录未保存：" + exception.Message)));
+                return new([], failures);
+            }
+
+            var records = state.Records.ToList();
+            var completed = new List<string>();
+            foreach (var (path, record) in pending)
+            {
+                try
+                {
+                    RequireStamp(record.OriginalPath, record);
+                    File.Move(record.OriginalPath, record.DisabledPath);
+                    completed.Add(record.OriginalPath);
+                    records.Add(record with { DisablePending = false });
+                }
+                catch (Exception exception) when (IsFileException(exception))
+                { failures.Add(new(path, exception.Message)); }
+            }
+
+            try { Save(records); }
+            catch (Exception exception) when (IsFileException(exception))
+            { failures.Add(new("", "无法更新禁用清单：" + exception.Message)); }
             return new(completed, failures);
         }
     }
@@ -431,7 +456,15 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             try
             {
                 if (record.IsExternal) ResolveExternalPaths(record.OriginalPath, record.DisabledPath, directories);
+                // 原名仍对应同一个文件时，预记账从未完成，不能认领已占用的目标。
+                if (record.DisablePending && TryReadStamp(record.OriginalPath) is { } originalStamp && Matches(originalStamp, record))
+                    continue;
                 var disabled = TryReadStamp(record.DisabledPath);
+                if (record.DisablePending && disabled is { } renamedStamp && Matches(renamedStamp, record))
+                {
+                    current.Add(record with { DisablePending = false });
+                    continue;
+                }
                 if (record.RestorePending)
                 {
                     current.Add(disabled is { } restoredStamp && Matches(restoredStamp, record)
@@ -450,9 +483,8 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                 if (disabled is null)
                 {
                     if (record.IsExternal) continue;
-                    var original = TryReadStamp(record.OriginalPath);
-                    // 改名前或恢复后中断，磁盘上原文件匹配时可以清除预记账。
-                    if (original is { } stamp && Matches(stamp, record)) continue;
+                    // 兼容旧格式在改名前中断，以及恢复后未能保存账本的记录。
+                    if (!record.DisablePending && TryReadStamp(record.OriginalPath) is { } stamp && Matches(stamp, record)) continue;
                     failures.Add(new(record.OriginalPath, "找不到匹配的已禁用文件，已保留恢复记录"));
                 }
                 else if (!Matches(disabled.Value, record))
@@ -498,6 +530,8 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             || record.IsExternal && record.DisabledSuffix is not null
                 && ExternalSuffixes.Contains(record.DisabledSuffix, StringComparer.OrdinalIgnoreCase)
                 && IsExternalFilePath(record.OriginalPath))
+        && (!record.DisablePending || !record.IsExternal && record.Identity is not null
+            && !record.Recycled && !record.RecyclePending && !record.RestorePending && record.RecycleEntry is null)
         && (record.RecycleEntry is null || !string.IsNullOrWhiteSpace(record.RecycleEntry.Id)
             && record.RecycleEntry.Item is { AbsolutePidl.Length: >= 2 } item
             && StringComparer.OrdinalIgnoreCase.Equals(item.OriginalPath, record.DisabledPath));

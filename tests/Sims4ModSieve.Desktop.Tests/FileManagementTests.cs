@@ -151,6 +151,76 @@ public sealed class FileManagementTests
     }
 
     [TestMethod]
+    public async Task DeleteWaitsAsynchronouslyAndSavesBothRecordsAfterLockRelease()
+    {
+        using var files = new Scenario();
+        var data = files.Folder("Data");
+        var store = new FileManagementStore(data);
+        var disabled = new ModDisableService(data);
+        var path = NewFile(files.Root, "mod.package");
+        Assert.AreEqual(1, disabled.Disable([path]).CompletedPaths.Count);
+        var record = disabled.Load().Records.Single();
+        var adapter = new TemporaryRecycleBin(files.Folder("Recycle"));
+        var service = new FileActionService(adapter, new PhysicalFileMetadataAccess(), store, disabled);
+        var candidate = new FileDeletionCandidate(record.DisabledPath, record.Size, record.LastWriteTimeUtc,
+            "第1组", record, record.Identity);
+        var preflight = service.Preflight([candidate], []);
+        Assert.IsTrue(preflight.CanExecute);
+
+        Task<FileActionBatchResult> deleting;
+        using (File.Open(Path.Combine(data, ".file-management.lock"), FileMode.Open, FileAccess.Write, FileShare.None))
+        {
+            deleting = service.DeleteAsync(preflight);
+            Assert.IsFalse(deleting.IsCompleted);
+            Assert.IsFalse(adapter.DeleteStarted.Task.IsCompleted);
+        }
+
+        var result = await deleting;
+        Assert.AreEqual(0, result.Failures.Count);
+        Assert.AreEqual(record.DisabledPath, result.CompletedPaths.Single());
+        var deletedId = result.DeletedRecords!.Single().Id;
+        Assert.AreEqual(deletedId, new FileManagementStore(data).Load().Deleted.Single().Id);
+        Assert.AreEqual(deletedId, disabled.GetRecycledRecords().Single().Id);
+    }
+
+    [TestMethod]
+    public async Task CancelledHistoryLockWaitLeavesNextOperationFreeToAcquire()
+    {
+        using var files = new Scenario();
+        var data = files.Folder("Data");
+        var store = new FileManagementStore(data);
+        var adapter = new TemporaryRecycleBin(files.Folder("Recycle"));
+        var service = new FileActionService(adapter, new PhysicalFileMetadataAccess(), store);
+        using var cancellation = new CancellationTokenSource();
+        using (File.Open(Path.Combine(data, ".file-management.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+        {
+            var waiting = service.GetRecentlyDeletedAsync(cancellation.Token);
+            Assert.IsFalse(waiting.IsCompleted);
+            cancellation.Cancel();
+            await Assert.ThrowsAsync<OperationCanceledException>(() => waiting);
+        }
+
+        var result = await Delete(service, NewFile(files.Root, "mod.package"));
+        Assert.AreEqual(0, result.Failures.Count);
+        Assert.AreEqual(result.DeletedRecords!.Single().Id, store.Load().Deleted.Single().Id);
+    }
+
+    [TestMethod]
+    public async Task HistoryLockTimeoutReportsBusyErrorWhileLockRemainsHeld()
+    {
+        using var files = new Scenario();
+        var data = files.Folder("Data");
+        var adapter = new TemporaryRecycleBin(files.Folder("Recycle"));
+        var service = new FileActionService(adapter, new PhysicalFileMetadataAccess(), new FileManagementStore(data));
+        using var held = File.Open(Path.Combine(data, ".file-management.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
+        var waiting = service.GetRecentlyDeletedAsync();
+        Assert.IsFalse(waiting.IsCompleted);
+        var timeout = await Assert.ThrowsExactlyAsync<IOException>(() => waiting);
+        StringAssert.Contains(timeout.Message, "另一个 Sieve 操作正在使用文件管理记录");
+    }
+
+    [TestMethod]
     public async Task RefreshRemovesOnlyConfirmedMissingAndQueryFailureKeepsRecords()
     {
         using var files = new Scenario();
