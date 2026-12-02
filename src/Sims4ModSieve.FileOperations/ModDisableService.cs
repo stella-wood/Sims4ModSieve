@@ -456,13 +456,27 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             try
             {
                 if (record.IsExternal) ResolveExternalPaths(record.OriginalPath, record.DisabledPath, directories);
-                // 原名仍对应同一个文件时，预记账从未完成，不能认领已占用的目标。
-                if (record.DisablePending && TryReadStamp(record.OriginalPath) is { } originalStamp && Matches(originalStamp, record))
-                    continue;
+                Exception? originalReadFailure = null;
+                if (record.DisablePending)
+                {
+                    try
+                    {
+                        // 原名仍对应同一个文件时，预记账从未完成，不能认领已占用的目标。
+                        if (TryReadStamp(record.OriginalPath) is { } originalStamp && Matches(originalStamp, record))
+                            continue;
+                    }
+                    catch (Exception exception) when (IsFileException(exception)) { originalReadFailure = exception; }
+                }
                 var disabled = TryReadStamp(record.DisabledPath);
                 if (record.DisablePending && disabled is { } renamedStamp && Matches(renamedStamp, record))
                 {
                     current.Add(record with { DisablePending = false });
+                    continue;
+                }
+                if (originalReadFailure is not null)
+                {
+                    failures.Add(new(record.OriginalPath, originalReadFailure.Message));
+                    current.Add(record);
                     continue;
                 }
                 if (record.RestorePending)

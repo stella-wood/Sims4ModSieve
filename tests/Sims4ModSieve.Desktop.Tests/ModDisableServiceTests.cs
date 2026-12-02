@@ -368,12 +368,42 @@ public sealed class ModDisableServiceTests
     }
 
     [TestMethod]
-    public void InterruptedDisableKeepsUncertainRecordWithoutAdoptingUnrelatedOffFile()
+    public void InterruptedDisableRecoversMatchingOffFileWhenDirectoryOccupiesOriginalPath()
+    {
+        using var files = new Scenario();
+        var record = files.Record(files.Mod("pending.package", "original")) with { DisablePending = true };
+        files.WriteLedger(record);
+        File.Move(record.OriginalPath, record.DisabledPath);
+        Directory.CreateDirectory(record.OriginalPath);
+
+        var restarted = new ModDisableService(files.Data);
+        var state = restarted.Load();
+        var recovered = record with { DisablePending = false };
+        Assert.AreEqual(recovered, state.Records.Single());
+        Assert.IsEmpty(state.Failures);
+        Assert.AreEqual(recovered, JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!.Single());
+
+        var blocked = restarted.Restore([record.Id]);
+        Assert.IsEmpty(blocked.CompletedPaths);
+        Assert.AreEqual(record.OriginalPath, blocked.Failures.Single().Path);
+        Assert.IsTrue(Directory.Exists(record.OriginalPath));
+        Assert.AreEqual("original", File.ReadAllText(record.DisabledPath));
+
+        Directory.Delete(record.OriginalPath);
+        CollectionAssert.AreEqual(new[] { record.OriginalPath }, restarted.Restore([record.Id]).CompletedPaths.ToArray());
+        Assert.AreEqual("original", File.ReadAllText(record.OriginalPath));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void InterruptedDisableKeepsUncertainRecordWithoutAdoptingUnrelatedOffFile(bool originalPathIsDirectory)
     {
         using var files = new Scenario();
         var record = files.Record(files.Mod("pending.package", "AAAA")) with { DisablePending = true };
         files.WriteLedger(record);
         File.Move(record.OriginalPath, record.OriginalPath + ".backup");
+        if (originalPathIsDirectory) Directory.CreateDirectory(record.OriginalPath);
         File.WriteAllText(record.DisabledPath, "BBBB");
         File.SetLastWriteTimeUtc(record.DisabledPath, record.LastWriteTimeUtc);
 
@@ -384,6 +414,7 @@ public sealed class ModDisableServiceTests
         Assert.IsEmpty(restarted.Restore([record.Id]).CompletedPaths);
         Assert.AreEqual("BBBB", File.ReadAllText(record.DisabledPath));
         Assert.IsFalse(File.Exists(record.OriginalPath));
+        Assert.AreEqual(originalPathIsDirectory, Directory.Exists(record.OriginalPath));
     }
 
     [TestMethod]
