@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Sims4ModSieve.Core.Packages;
 
@@ -21,7 +22,7 @@ public sealed record GameIndexStatus(string? GameRoot, string? LocationSource, b
 
 public sealed class GameResourceIndex(string dataDirectory)
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
     private const int QueryBatchSize = 256;
     private readonly string databasePath = Path.GetFullPath(Path.Combine(dataDirectory, "cache", "game-index.sqlite3"));
 
@@ -69,7 +70,7 @@ public sealed class GameResourceIndex(string dataDirectory)
         var snapshot = new GameIndexSnapshot(root, version, fingerprint, inventory.Issues.Count == 0);
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (snapshot.IsComplete && TryReuse(snapshot, elapsed) is { } cached)
+        if (await TryReuseAsync(snapshot, inventory, reader, elapsed, cancellationToken).ConfigureAwait(false) is { } cached)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return cached;
@@ -79,11 +80,11 @@ public sealed class GameResourceIndex(string dataDirectory)
         DeleteStagingFiles(stagingPath);
         try
         {
-            var issues = inventory.Issues.ToList();
+            var packageIssues = new List<PackageReadIssue>();
             long resourceCount;
             using (var connection = Open(stagingPath, SqliteOpenMode.ReadWriteCreate))
             {
-                snapshot = await PopulateAsync(connection, snapshot, inventory, reader, issues, cancellationToken).ConfigureAwait(false);
+                snapshot = await PopulateAsync(connection, snapshot, inventory, reader, packageIssues, cancellationToken).ConfigureAwait(false);
                 using var command = connection.CreateCommand();
                 // Compact the private database before measuring or publishing it.
                 command.CommandText = "VACUUM;";
@@ -116,7 +117,8 @@ public sealed class GameResourceIndex(string dataDirectory)
                     await Task.Delay(25, cancellationToken).ConfigureAwait(false);
                 }
             }
-            return new(snapshot, resourceCount, databaseBytes, readAtUtc, elapsed.Elapsed, false, issues);
+            return new(snapshot, resourceCount, databaseBytes, readAtUtc, elapsed.Elapsed, false,
+                DescribeIssues(inventory.Issues, packageIssues));
         }
         finally
         {
@@ -133,7 +135,7 @@ public sealed class GameResourceIndex(string dataDirectory)
         try
         {
             using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
-            return ReadSnapshot(connection) is { } snapshot
+            return ReadSnapshot(connection, out _) is { } snapshot
                 ? new(snapshot, FindMatchingKeys(connection, keys, cancellationToken)) : null;
         }
         catch (SqliteException exception) when (IsInvalidSnapshot(exception))
@@ -172,21 +174,57 @@ public sealed class GameResourceIndex(string dataDirectory)
         return present;
     }
 
-    private GameIndexBuildResult? TryReuse(GameIndexSnapshot expected, Stopwatch elapsed)
+    private async Task<GameIndexBuildResult?> TryReuseAsync(GameIndexSnapshot expected, GamePackageInventory inventory,
+        IPackageIndexReader reader, Stopwatch elapsed, CancellationToken cancellationToken)
     {
         if (!File.Exists(databasePath)) return null;
         try
         {
             using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
-            if (ReadSnapshot(connection) is not { IsComplete: true } snapshot
+            if (ReadSnapshot(connection, out var schemaVersion) is not { } snapshot
                 || !StringComparer.OrdinalIgnoreCase.Equals(expected.GameRoot, snapshot.GameRoot)
                 || expected.GameVersion is { } version && version != snapshot.GameVersion
                 || expected.PackageFingerprint != snapshot.PackageFingerprint)
                 return null;
+
+            IReadOnlyList<string> issues = [];
+            if (snapshot.IsComplete)
+            {
+                if (inventory.Issues.Count != 0) return null;
+            }
+            else
+            {
+                // Older incomplete snapshots have no record of which problems occurred.
+                if (schemaVersion != SchemaVersion) return null;
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT inventory_issues, package_issues FROM snapshot WHERE id = 1;";
+                using var row = command.ExecuteReader();
+                if (!row.Read() || JsonSerializer.Deserialize<string[]>(row.GetString(0)) is not { } savedInventoryIssues
+                    || !savedInventoryIssues.SequenceEqual(inventory.Issues, StringComparer.Ordinal)
+                    || JsonSerializer.Deserialize<PackageReadIssue[]>(row.GetString(1)) is not { } packageIssues
+                    || packageIssues.Any(issue => issue is null))
+                    return null;
+
+                // Access and index I/O can recover without a change in file size or timestamp.
+                var retryIssues = packageIssues.Where(issue => issue.Stage is PackageReadStage.Access or PackageReadStage.Stability
+                    || issue.Code == PackageReadIssueCode.IndexReadFailed).ToArray();
+                if (retryIssues.Length != 0)
+                {
+                    var packagePaths = inventory.Packages.Select(package => package.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (var issue in retryIssues)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!packagePaths.TryGetValue(issue.Path, out var path)
+                            || (await reader.ReadIndexAsync(path, cancellationToken).ConfigureAwait(false)).Issue != issue)
+                            return null;
+                    }
+                }
+                issues = DescribeIssues(savedInventoryIssues, packageIssues);
+            }
             var file = new FileInfo(databasePath);
-            return new(snapshot, CountResources(connection), file.Length, file.LastWriteTimeUtc, elapsed.Elapsed, true, []);
+            return new(snapshot, CountResources(connection), file.Length, file.LastWriteTimeUtc, elapsed.Elapsed, true, issues);
         }
-        catch (SqliteException exception) when (IsInvalidSnapshot(exception))
+        catch (Exception exception) when (exception is JsonException || exception is SqliteException sqlite && IsInvalidSnapshot(sqlite))
         {
             return null;
         }
@@ -198,7 +236,7 @@ public sealed class GameResourceIndex(string dataDirectory)
         try
         {
             using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
-            return ReadSnapshot(connection) is { } snapshot ? (snapshot, File.GetLastWriteTimeUtc(databasePath)) : (null, null);
+            return ReadSnapshot(connection, out _) is { } snapshot ? (snapshot, File.GetLastWriteTimeUtc(databasePath)) : (null, null);
         }
         catch (SqliteException exception) when (IsInvalidSnapshot(exception))
         {
@@ -208,8 +246,11 @@ public sealed class GameResourceIndex(string dataDirectory)
 
     private static bool IsInvalidSnapshot(SqliteException exception) => exception.SqliteErrorCode is 1 or 11 or 26;
 
+    private static IReadOnlyList<string> DescribeIssues(IEnumerable<string> inventoryIssues, IEnumerable<PackageReadIssue> packageIssues) =>
+        [.. inventoryIssues, .. packageIssues.Select(issue => $"{issue.Path} · {issue.Code} · {issue.Message}")];
+
     private static async Task<GameIndexSnapshot> PopulateAsync(SqliteConnection connection, GameIndexSnapshot snapshot,
-        GamePackageInventory inventory, IPackageIndexReader reader, List<string> issues, CancellationToken cancellationToken)
+        GamePackageInventory inventory, IPackageIndexReader reader, List<PackageReadIssue> packageIssues, CancellationToken cancellationToken)
     {
         using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand();
@@ -221,7 +262,8 @@ public sealed class GameResourceIndex(string dataDirectory)
             ) WITHOUT ROWID, STRICT;
             CREATE TABLE snapshot (
                 id INTEGER PRIMARY KEY CHECK (id = 1), game_root TEXT NOT NULL, game_version TEXT,
-                package_fingerprint TEXT NOT NULL, is_complete INTEGER NOT NULL CHECK (is_complete IN (0, 1))
+                package_fingerprint TEXT NOT NULL, is_complete INTEGER NOT NULL CHECK (is_complete IN (0, 1)),
+                inventory_issues TEXT NOT NULL, package_issues TEXT NOT NULL
             ) STRICT;
             """;
         command.ExecuteNonQuery();
@@ -239,7 +281,7 @@ public sealed class GameResourceIndex(string dataDirectory)
             var result = await reader.ReadIndexAsync(package.Path, cancellationToken).ConfigureAwait(false);
             if (result.Issue is { } issue)
             {
-                issues.Add($"{issue.Path} · {issue.Code} · {issue.Message}");
+                packageIssues.Add(issue);
                 continue;
             }
             foreach (var entry in result.Summary!.Resources)
@@ -254,23 +296,26 @@ public sealed class GameResourceIndex(string dataDirectory)
             }
         }
 
-        snapshot = snapshot with { IsComplete = issues.Count == 0 };
-        command.CommandText = "INSERT INTO snapshot VALUES (1, $root, $version, $fingerprint, $complete);";
+        snapshot = snapshot with { IsComplete = inventory.Issues.Count == 0 && packageIssues.Count == 0 };
+        command.CommandText = "INSERT INTO snapshot VALUES (1, $root, $version, $fingerprint, $complete, $inventory_issues, $package_issues);";
         command.Parameters.AddWithValue("$root", snapshot.GameRoot);
         command.Parameters.AddWithValue("$version", (object?)snapshot.GameVersion ?? DBNull.Value);
         command.Parameters.AddWithValue("$fingerprint", snapshot.PackageFingerprint);
         command.Parameters.AddWithValue("$complete", snapshot.IsComplete);
+        command.Parameters.AddWithValue("$inventory_issues", JsonSerializer.Serialize(inventory.Issues));
+        command.Parameters.AddWithValue("$package_issues", JsonSerializer.Serialize(packageIssues));
         command.ExecuteNonQuery();
         cancellationToken.ThrowIfCancellationRequested();
         transaction.Commit();
         return snapshot;
     }
 
-    private static GameIndexSnapshot? ReadSnapshot(SqliteConnection connection)
+    private static GameIndexSnapshot? ReadSnapshot(SqliteConnection connection, out long schemaVersion)
     {
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version;";
-        if (!Equals(command.ExecuteScalar(), (long)SchemaVersion)) return null;
+        schemaVersion = (long)command.ExecuteScalar()!;
+        if (schemaVersion is not (2 or SchemaVersion)) return null;
         command.CommandText = "SELECT game_root, game_version, package_fingerprint, is_complete FROM snapshot WHERE id = 1;";
         using var row = command.ExecuteReader();
         return row.Read() ? new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), row.GetBoolean(3)) : null;

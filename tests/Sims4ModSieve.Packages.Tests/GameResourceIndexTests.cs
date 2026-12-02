@@ -139,7 +139,7 @@ public sealed class GameResourceIndexTests
     }
 
     [TestMethod]
-    public async Task UnreadablePackageMakesMissesUncertainAndNextBuildRetriesThatSnapshot()
+    public async Task RefreshReusesAnUnchangedBrokenPackageSnapshotAndRebuildsAfterReplacement()
     {
         using var temp = new TempDirectory();
         var root = temp.CreateDirectory("game");
@@ -147,23 +147,97 @@ public sealed class GameResourceIndexTests
         var unconfirmed = new ResourceKey(2, 0, 2);
         WritePackage(temp, "game/Data/base.package", known);
         var unreadable = temp.WriteFile("game/EP01/broken.package", "invalid");
-        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var data = temp.CreateDirectory("app-data");
+        var index = new GameResourceIndex(data);
         var reader = new ObservedReader();
 
         var partial = await index.RefreshAsync(root, reader);
         Assert.IsFalse(partial.Snapshot.IsComplete);
+        Assert.AreEqual(2, reader.ReadCount);
         StringAssert.Contains(partial.Issues.Single(), unreadable);
         var matches = index.FindPresent([known, unconfirmed]);
         Assert.IsNotNull(matches);
         Assert.IsFalse(matches.Snapshot.IsComplete);
         Assert.IsTrue(matches.PresentKeys.SetEquals([known]));
 
-        var retry = await index.RefreshAsync(root, reader);
-        Assert.IsFalse(retry.Reused);
-        Assert.AreEqual(partial.Snapshot.PackageFingerprint, retry.Snapshot.PackageFingerprint);
-        Assert.AreEqual(4, reader.ReadCount);
+        var reopened = new GameResourceIndex(data);
+        var cached = await reopened.RefreshAsync(root, reader);
+        Assert.IsTrue(cached.Reused);
+        Assert.AreEqual(partial.Snapshot, cached.Snapshot);
+        Assert.AreEqual(partial.ReadAtUtc, cached.ReadAtUtc);
+        CollectionAssert.AreEqual(partial.Issues.ToArray(), cached.Issues.ToArray());
+        Assert.AreEqual(2, reader.ReadCount);
+
         WritePackage(temp, "game/EP01/broken.package", unconfirmed);
-        Assert.IsTrue((await index.RefreshAsync(root, reader)).Snapshot.IsComplete);
+        var rebuilt = await reopened.RefreshAsync(root, reader);
+        Assert.IsFalse(rebuilt.Reused);
+        Assert.IsTrue(rebuilt.Snapshot.IsComplete);
+        Assert.AreNotEqual(partial.Snapshot.PackageFingerprint, rebuilt.Snapshot.PackageFingerprint);
+        Assert.AreEqual(4, reader.ReadCount);
+        Assert.IsTrue(reopened.FindPresent([known, unconfirmed])!.PresentKeys.SetEquals([known, unconfirmed]));
+    }
+
+    [TestMethod]
+    public async Task RefreshRechecksOnlyTheLockedPackageAndRebuildsAfterItsLockIsReleased()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var known = new ResourceKey(1, 0, 1);
+        var unavailable = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", known);
+        var locked = WritePackage(temp, "game/EP01/locked.package", unavailable);
+        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var reader = new ObservedReader();
+        GameIndexBuildResult partial;
+        using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            partial = await index.RefreshAsync(root, reader);
+            Assert.IsFalse(partial.Snapshot.IsComplete);
+            StringAssert.Contains(partial.Issues.Single(), PackageReadIssueCode.AccessFailed);
+            Assert.AreEqual(2, reader.ReadCount);
+
+            var cached = await index.RefreshAsync(root, reader);
+            Assert.IsTrue(cached.Reused);
+            Assert.AreEqual(partial.Snapshot, cached.Snapshot);
+            Assert.AreEqual(3, reader.ReadCount);
+        }
+
+        var rebuilt = await index.RefreshAsync(root, reader);
+        Assert.IsFalse(rebuilt.Reused);
+        Assert.IsTrue(rebuilt.Snapshot.IsComplete);
+        Assert.AreEqual(partial.Snapshot.PackageFingerprint, rebuilt.Snapshot.PackageFingerprint);
+        Assert.IsTrue(index.FindPresent([known, unavailable])!.PresentKeys.SetEquals([known, unavailable]));
+    }
+
+    [TestMethod]
+    public async Task RefreshRebuildsWhenAnInventoryIssueChangesWithoutChangingPackageFiles()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        WritePackage(temp, "game/Data/base.package", new ResourceKey(1, 0, 1));
+        var link = Path.Combine(root, "Data", "linked");
+        var target = temp.CreateDirectory("linked-target");
+        using (var process = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!)
+        {
+            await process.WaitForExitAsync();
+            Assert.AreEqual(0, process.ExitCode, await process.StandardError.ReadToEndAsync());
+        }
+        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var reader = new ObservedReader();
+
+        var partial = await index.RefreshAsync(root, reader);
+        Assert.IsFalse(partial.Snapshot.IsComplete);
+        StringAssert.Contains(partial.Issues.Single(), link);
+        Assert.IsTrue((await index.RefreshAsync(root, reader)).Reused);
+        Assert.AreEqual(1, reader.ReadCount);
+
+        Directory.Delete(link);
+        var rebuilt = await index.RefreshAsync(root, reader);
+        Assert.IsFalse(rebuilt.Reused);
+        Assert.IsTrue(rebuilt.Snapshot.IsComplete);
+        Assert.AreEqual(partial.Snapshot.PackageFingerprint, rebuilt.Snapshot.PackageFingerprint);
+        Assert.AreEqual(2, reader.ReadCount);
     }
 
     [TestMethod]
