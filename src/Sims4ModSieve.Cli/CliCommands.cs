@@ -130,8 +130,8 @@ internal static class CliCommands
             incomplete |= entry.Status != TrayReadStatus.Complete;
             var type = entry.Type switch
             {
-                TrayEntryType.Household => "人家",
-                TrayEntryType.Lot => "房子",
+                TrayEntryType.Household => "家庭",
+                TrayEntryType.Lot => "地块",
                 TrayEntryType.Room => "房间",
                 _ => "不明"
             };

@@ -158,7 +158,7 @@ public static class TrayReader
             switch (field)
             {
                 case (2, 0):
-                    // 真实样本：人家 1、房子 2、房间 3（与文件名 ! 前的编号一致）。
+                    // 真实样本：家庭 1、地块 2、房间 3（与文件名 ! 前的编号一致）。
                     type = message.Varint() switch
                     {
                         1 => TrayEntryType.Household,

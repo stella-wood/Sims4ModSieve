@@ -35,9 +35,9 @@ internal sealed class TrayReferences
         if (type == TrayEntryType.Lot)
         {
             if (signature != 0xFEA1BAAD)
-                throw new InvalidDataException("房子对象段的文件标识无效。");
+                throw new InvalidDataException("地块对象段的文件标识无效。");
             if (build.UInt32() != 2)
-                throw new NotSupportedException("暂不支持此房子对象段版本。");
+                throw new NotSupportedException("暂不支持此地块对象段版本。");
         }
         else
         {
@@ -105,7 +105,7 @@ internal sealed class TrayReferences
             }
         }
         if (message == Message.Family && !foundFamily)
-            throw new InvalidDataException("人家文件缺少家庭记录。");
+            throw new InvalidDataException("家庭文件缺少家庭数据。");
         switch (message)
         {
             case Message.Part: Add(TrayReferenceKind.GeneticPart, instance); break;

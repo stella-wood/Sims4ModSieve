@@ -24,8 +24,8 @@ public sealed class CliTrayTests
         var exitCode = await CliCommands.RunAsync(["tray", "list"], settings, output, error);
 
         Assert.AreEqual(1, exitCode);
-        StringAssert.Contains(output.ToString(), "0x0000000000000001\t0x0000000000000001\t房子\t读取失败");
-        StringAssert.Contains(output.ToString(), "0x0000000000000002\t0x0000000000000002\t人家\t已读完");
+        StringAssert.Contains(output.ToString(), "0x0000000000000001\t0x0000000000000001\t地块\t读取失败");
+        StringAssert.Contains(output.ToString(), "0x0000000000000002\t0x0000000000000002\t家庭\t已读完");
         StringAssert.Contains(output.ToString(), "肤色\t0x000000000000002A\t1 次");
         Assert.AreEqual("", error.ToString());
         Assert.AreEqual(tray, settings.Load()!.TrayRoot);
@@ -69,7 +69,7 @@ public sealed class CliTrayTests
         foreach (var line in output.ToString().Split(Environment.NewLine))
         {
             var fields = line.Split('\t');
-            if (fields is [_, _, "房子" or "房间", "已读完"] && line.StartsWith("0x", StringComparison.Ordinal))
+            if (fields is [_, _, "地块" or "房间", "已读完"] && line.StartsWith("0x", StringComparison.Ordinal))
                 entries.Add((fields[2], []));
             else if (line.StartsWith("0x", StringComparison.Ordinal))
                 entries.Add(("", []));
@@ -80,8 +80,8 @@ public sealed class CliTrayTests
             Assert.IsTrue(entries.Any(entry => entry.Type == "房间" && HasSofas(entry.Sofas, 5, 0x3B, 0x3C, 0x3E, 0x40, 0x45)),
                 "未找到具有 6 种配色、10 个沙发的房间。");
         else
-            Assert.IsTrue(entries.Any(entry => entry.Type == "房子" && HasSofas(entry.Sofas, 7, 0x3C, 0x3D, 0x3E, 0x40, 0x41, 0x43)),
-                "未找到具有 7 种配色、13 个沙发的房子。");
+            Assert.IsTrue(entries.Any(entry => entry.Type == "地块" && HasSofas(entry.Sofas, 7, 0x3C, 0x3D, 0x3E, 0x40, 0x41, 0x43)),
+                "未找到具有 7 种配色、13 个沙发的地块。");
     }
 
     private static bool HasSofas(Dictionary<ulong, int> counts, int primaryCount, params ulong[] singleColors) =>
