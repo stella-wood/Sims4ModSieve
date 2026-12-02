@@ -1,5 +1,6 @@
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Settings;
+using Sims4ModSieve.Core.Tray;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.FileOperations;
@@ -28,10 +29,11 @@ internal static class CliCommands
         try
         {
             if (operands is ["-h" or "--help"]
-                && (command is "guide" or "find-mods" or "config" or "game-index" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
+                && (command is "guide" or "find-mods" or "config" or "game-index" or "tray" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
                     || CliFileCommands.IsFileCommand(command))
                 || command == "config" && operands is ["show" or "set-mods", "-h" or "--help"]
-                || command == "game-index" && operands is ["probe" or "build", "-h" or "--help"])
+                || command == "game-index" && operands is ["probe" or "build", "-h" or "--help"]
+                || command == "tray" && operands is ["list", "-h" or "--help"])
             {
                 PrintHelp(output, command, operands.Length == 2 ? operands[0] : null);
                 return 0;
@@ -73,6 +75,8 @@ internal static class CliCommands
                     settings.Update(current => current with { ModsRoot = path });
                     await output.WriteLineAsync($"已保存默认 Mods：{path}");
                     return 0;
+                case "tray" when operands is ["list"]:
+                    return await ListTrayAsync(settings, output, error);
                 case "game-index" when operands is ["probe" or "build", ..]:
                     var gameRoot = operands switch
                     {
@@ -106,6 +110,59 @@ internal static class CliCommands
             await error.WriteLineAsync(exception.Message);
             return 1;
         }
+    }
+
+    private static async Task<int> ListTrayAsync(DuplicateSettingsStore settings, TextWriter output, TextWriter error)
+    {
+        var trayRoot = settings.Load()?.TrayRoot;
+        if (trayRoot is null || !Directory.Exists(trayRoot))
+        {
+            await error.WriteLineAsync("未找到已保存的 Tray 文件夹。请在「设置 → 常规」检查 Tray 位置。");
+            return 2;
+        }
+
+        await output.WriteLineAsync($"Tray：{trayRoot}");
+        var hasEntries = false;
+        var incomplete = false;
+        foreach (var entry in TrayReader.Read(trayRoot))
+        {
+            hasEntries = true;
+            incomplete |= entry.Status != TrayReadStatus.Complete;
+            var type = entry.Type switch
+            {
+                TrayEntryType.Household => "人家",
+                TrayEntryType.Lot => "房子",
+                TrayEntryType.Room => "房间",
+                _ => "不明"
+            };
+            var status = entry.Status switch
+            {
+                TrayReadStatus.Complete => "已读完",
+                TrayReadStatus.Unsupported => "暂不支持",
+                _ => "读取失败"
+            };
+            var name = string.Concat(entry.Name.Select(character => char.IsControl(character) ? ' ' : character));
+            await output.WriteLineAsync($"{entry.IdText}\t{name}\t{type}\t{status}");
+            if (entry.Reason is { } reason)
+                await output.WriteLineAsync($"  {reason}");
+            foreach (var reference in entry.References)
+            {
+                var kind = reference.Kind switch
+                {
+                    TrayReferenceKind.Clothing => "衣服",
+                    TrayReferenceKind.GeneticPart => "遗传部件",
+                    TrayReferenceKind.FaceModifier => "捏脸",
+                    TrayReferenceKind.SkinTone => "肤色",
+                    TrayReferenceKind.Object => "物品",
+                    _ => throw new InvalidOperationException($"未知引用种类：{reference.Kind}")
+                };
+                var confidence = reference.UnconfirmedField ? "\t未确认字段" : "";
+                await output.WriteLineAsync($"  {kind}\t0x{reference.Instance:X16}\t{reference.Count} 次{confidence}");
+            }
+        }
+        if (!hasEntries)
+            await output.WriteLineAsync("未找到图库条目。");
+        return incomplete ? 1 : 0;
     }
 
     // 用 --source 时只是借已保存的 Mods 来判断保留哪份；设置读不出来就当没有，不让扫描失败。
@@ -388,6 +445,8 @@ internal static class CliCommands
         }
         if (command is null or "find-mods")
             output.WriteLine("find-mods  查找 Mods 文件夹。例：Sims4ModSieve.Cli find-mods");
+        if (command is null or "tray")
+            output.WriteLine("tray list  从设置中的 Tray 文件夹只读列出图库条目和引用的资源编号。");
         if (command is null or "game-index")
         {
             if (subcommand is null or "probe")
