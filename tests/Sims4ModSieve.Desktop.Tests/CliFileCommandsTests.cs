@@ -404,6 +404,44 @@ public sealed class CliFileCommandsTests
     private static extern bool GetVolumeNameForVolumeMountPoint(string root, StringBuilder volume, int length);
 
     [TestMethod]
+    public async Task UndoUsesLatestFileBatchAfterTwoFailedHistoryWrites()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var directory = temp.CreateDirectory("empty");
+        var file = temp.WriteFile("latest.package", "latest");
+        var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var store = new FileManagementStore(settings.DataDirectory);
+        store.Update(data => data);
+        var metadata = new PhysicalFileMetadataAccess();
+        var service = new FileActionService(bin, metadata, store);
+        var stamp = metadata.GetFileStamp(file);
+
+        using (File.Open(Path.Combine(settings.DataDirectory, "file-management.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var first = await service.DeleteAsync(service.Preflight(
+                [FileDeletionCandidate.ForEmptyDirectory(directory, PhysicalFileIdentity.ReadDirectory(directory))], []));
+            CollectionAssert.AreEqual(new[] { directory }, first.CompletedPaths.ToArray());
+            StringAssert.Contains(first.Failures.Single().Message, "删除记录未保存");
+
+            var second = await service.DeleteAsync(service.Preflight(
+                [new(file, stamp.Length, stamp.LastWriteTimeUtc, "", ExpectedIdentity: stamp.Identity)], []));
+            CollectionAssert.AreEqual(new[] { file }, second.CompletedPaths.ToArray());
+            StringAssert.Contains(second.Failures.Single().Message, "删除记录未保存");
+        }
+
+        var recent = await service.GetRecentlyDeletedAsync();
+        Assert.IsEmpty(recent.Failures);
+
+        var undo = await Run(settings, bin, ["undo", "--apply"]);
+        Assert.AreEqual(0, undo.ExitCode);
+        Assert.AreEqual(file, undo.Files.Single()!["path"]!.GetValue<string>());
+        Assert.AreEqual("latest", File.ReadAllText(file));
+        Assert.IsFalse(Directory.Exists(directory));
+        Assert.AreEqual(directory, store.Load().Deleted.Single().Item.OriginalPath);
+    }
+
+    [TestMethod]
     public async Task UndoPreviewsAndRestoresDirectoryHistoryWithoutOpeningDirectoryDeleteCommands()
     {
         using var temp = new TempDirectory();

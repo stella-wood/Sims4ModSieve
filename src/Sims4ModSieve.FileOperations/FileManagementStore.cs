@@ -9,6 +9,8 @@ public sealed record DeletedFileRecord(string Id, RecycleBinItem Item, long Size
 public sealed record FileManagementData(IReadOnlyList<IgnoredFileRecord> Ignored,
     IReadOnlyList<DeletedFileRecord> Deleted, IReadOnlyList<string>? LastDeleteIds = null)
 {
+    public string? LastDeleteBatchId { get; init; }
+
     internal IReadOnlyList<string> GetLastDeleteIds()
     {
         if (LastDeleteIds is not null) return LastDeleteIds;

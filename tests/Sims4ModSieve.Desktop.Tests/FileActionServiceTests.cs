@@ -104,7 +104,9 @@ public sealed class FileActionServiceTests
     }
 
     [TestMethod]
-    public async Task DeleteKeepsPreviousUndoWhenNoRecycleResultMatches()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task DeleteReplacesPreviousUndoOnlyWhenSomethingWasRecycled(bool recycled)
     {
         using var temp = new TempDirectory();
         var previous = Path.Combine(temp.Path, "previous.package");
@@ -112,7 +114,11 @@ public sealed class FileActionServiceTests
         var metadata = new FakeMetadataAccess();
         metadata.Set(previous, new(4, DateTime.UnixEpoch, Identity));
         metadata.Set(unmatched, new(4, DateTime.UnixEpoch, Identity));
-        var adapter = new FakeRecycleBinAdapter { ResultPath = path => path == unmatched ? "unexpected.package" : path };
+        var adapter = new FakeRecycleBinAdapter
+        {
+            ResultPath = path => path == unmatched ? "unexpected.package" : path,
+            DeleteFailurePath = recycled ? null : unmatched,
+        };
         var store = new FileManagementStore(temp.Path);
         var service = new FileActionService(adapter, metadata, store);
         await service.DeleteAsync(service.Preflight([new(previous, 4, DateTime.UnixEpoch, "", ExpectedIdentity: Identity)], []));
@@ -121,10 +127,118 @@ public sealed class FileActionServiceTests
         var result = await service.DeleteAsync(service.Preflight([new(unmatched, 4, DateTime.UnixEpoch, "", ExpectedIdentity: Identity)], []));
 
         Assert.IsEmpty(result.CompletedPaths);
-        Assert.IsTrue(result.CanUndo);
-        StringAssert.Contains(result.Failures.Single().Message, "请到回收站手动核对");
-        Assert.AreEqual(previousId, store.Load().LastDeleteIds!.Single());
-        CollectionAssert.AreEqual(new[] { previous }, (await service.UndoLastDeleteAsync()).CompletedPaths.ToArray());
+        Assert.AreEqual(!recycled, result.CanUndo);
+        Assert.AreEqual(!recycled, service.CanUndoLastDelete);
+        var saved = store.Load();
+        Assert.AreEqual(previousId, saved.Deleted.Single().Id);
+
+        if (recycled)
+        {
+            StringAssert.Contains(result.Failures.Single().Message, "请到回收站手动核对");
+            Assert.IsEmpty(saved.LastDeleteIds!);
+            Assert.IsEmpty((await service.UndoLastDeleteAsync()).CompletedPaths);
+            Assert.AreEqual(0, adapter.RestoreCalls);
+            CollectionAssert.AreEqual(new[] { previous }, (await service.RestoreDeletedAsync([previousId])).CompletedPaths.ToArray());
+        }
+        else
+        {
+            Assert.AreEqual(unmatched, result.Failures.Single().Path);
+            Assert.AreEqual(previousId, saved.LastDeleteIds!.Single());
+            CollectionAssert.AreEqual(new[] { previous }, (await service.UndoLastDeleteAsync()).CompletedPaths.ToArray());
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task DeleteRetriesClearingUnmatchedUndoWithoutReplacingNewerBatch(bool saveNewerBatch)
+    {
+        using var temp = new TempDirectory();
+        var empty = temp.CreateDirectory("empty");
+        var previous = Path.Combine(temp.Path, "previous.package");
+        var unmatched = Path.Combine(temp.Path, "unmatched.package");
+        var newer = Path.Combine(temp.Path, "newer.package");
+        var metadata = new FakeMetadataAccess();
+        foreach (var path in new[] { previous, unmatched, newer }) metadata.Set(path, new(4, DateTime.UnixEpoch, Identity));
+        var adapter = new FakeRecycleBinAdapter { ResultPath = path => path == unmatched ? "unexpected.package" : path };
+        var store = new FileManagementStore(temp.Path);
+        var service = new FileActionService(adapter, metadata, store);
+        var first = await DeleteFile(service, previous);
+        var previousId = first.DeletedRecords!.Single().Id;
+        string directoryId;
+
+        using (File.Open(Path.Combine(temp.Path, "file-management.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var directory = await service.DeleteAsync(service.Preflight(
+                [FileDeletionCandidate.ForEmptyDirectory(empty, PhysicalFileIdentity.ReadDirectory(empty))], []));
+            directoryId = directory.DeletedRecords!.Single().Id;
+            StringAssert.Contains(directory.Failures.Single().Message, "删除记录未保存");
+
+            var result = await DeleteFile(service, unmatched);
+            Assert.IsFalse(result.CanUndo);
+            Assert.IsTrue(result.Failures.Any(failure => failure.Message.Contains("删除记录未保存", StringComparison.Ordinal)));
+        }
+
+        var otherStore = new FileManagementStore(temp.Path);
+        var expectedHistoryIds = new List<string> { previousId, directoryId };
+        string[] expectedLastDeleteIds = [];
+        if (saveNewerBatch)
+        {
+            var otherService = new FileActionService(adapter, metadata, otherStore);
+            var savedNewer = await DeleteFile(otherService, newer);
+            var newerId = savedNewer.DeletedRecords!.Single().Id;
+            expectedHistoryIds.Add(newerId);
+            expectedLastDeleteIds = [newerId];
+        }
+
+        await service.GetRecentlyDeletedAsync();
+
+        var saved = otherStore.Load();
+        CollectionAssert.AreEquivalent(expectedHistoryIds, saved.Deleted.Select(record => record.Id).ToArray());
+        CollectionAssert.AreEqual(expectedLastDeleteIds, saved.LastDeleteIds!.ToArray());
+        Assert.IsFalse(service.CanUndoLastDelete);
+
+        static Task<FileActionBatchResult> DeleteFile(FileActionService service, string path) =>
+            service.DeleteAsync(service.Preflight([new(path, 4, DateTime.UnixEpoch, "", ExpectedIdentity: Identity)], []));
+    }
+
+    [TestMethod]
+    public async Task DirectoryHistoryRetryDoesNotReplaceNewerUnmatchedDeletionWithSameUndoIds()
+    {
+        using var temp = new TempDirectory();
+        var empty = temp.CreateDirectory("empty");
+        var unmatched = Path.Combine(temp.Path, "unmatched.package");
+        var metadata = new FakeMetadataAccess();
+        metadata.Set(unmatched, new(4, DateTime.UnixEpoch, Identity));
+        var adapter = new FakeRecycleBinAdapter { ResultPath = path => path == unmatched ? "unexpected.package" : path };
+        var store = new FileManagementStore(temp.Path);
+        store.Update(data => data with { LastDeleteIds = [] });
+        var service = new FileActionService(adapter, metadata, store);
+        FileActionBatchResult directory;
+        using (File.Open(Path.Combine(temp.Path, "file-management.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            directory = await service.DeleteAsync(service.Preflight(
+                [FileDeletionCandidate.ForEmptyDirectory(empty, PhysicalFileIdentity.ReadDirectory(empty))], []));
+        }
+        StringAssert.Contains(directory.Failures.Single().Message, "删除记录未保存");
+        Assert.IsTrue(directory.CanUndo);
+
+        var otherStore = new FileManagementStore(temp.Path);
+        Assert.IsEmpty(otherStore.Load().LastDeleteIds!);
+        var otherService = new FileActionService(adapter, metadata, otherStore);
+        var deletion = await otherService.DeleteAsync(otherService.Preflight(
+            [new(unmatched, 4, DateTime.UnixEpoch, "", ExpectedIdentity: Identity)], []));
+        StringAssert.Contains(deletion.Failures.Single().Message, "请到回收站手动核对");
+        var newerBatch = otherStore.Load();
+        Assert.IsEmpty(newerBatch.LastDeleteIds!);
+        Assert.IsNotNull(newerBatch.LastDeleteBatchId);
+
+        await service.GetRecentlyDeletedAsync();
+
+        var saved = otherStore.Load();
+        Assert.AreEqual(directory.DeletedRecords!.Single().Id, saved.Deleted.Single().Id);
+        Assert.IsEmpty(saved.LastDeleteIds!);
+        Assert.AreEqual(newerBatch.LastDeleteBatchId, saved.LastDeleteBatchId);
     }
 
     [TestMethod]
@@ -445,6 +559,8 @@ public sealed class FileActionServiceTests
 
         public Func<string, string> ResultPath { get; init; } = path => path;
 
+        public string? DeleteFailurePath { get; init; }
+
         public bool CanRecycle(string path) => true;
 
         public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(
@@ -453,8 +569,10 @@ public sealed class FileActionServiceTests
         {
             DeleteCalls++;
             return Task.FromResult(new RecycleBinDeleteResult(
-                paths.Select(path => new RecycleBinItem(ResultPath(path), [1, 2, (byte)++nextPidl, 0])).ToArray(),
-                []));
+                paths.Where(path => path != DeleteFailurePath)
+                    .Select(path => new RecycleBinItem(ResultPath(path), [1, 2, (byte)++nextPidl, 0])).ToArray(),
+                paths.Where(path => path == DeleteFailurePath)
+                    .Select(path => new FileActionFailure(path, "未移入回收站")).ToArray()));
         }
 
         public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(
