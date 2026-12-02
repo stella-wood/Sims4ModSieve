@@ -222,6 +222,28 @@ public sealed class ModDisableServiceTests
     }
 
     [TestMethod]
+    public void FailedMoveIsRemovedFromPreparedBatchWithoutLosingSuccessfulMove()
+    {
+        using var files = new Scenario();
+        var allowed = files.Mod("allowed.package", "allowed");
+        var blocked = files.Mod("blocked.ts4script", "blocked");
+
+        using (File.Open(blocked, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var result = files.Service.Disable([allowed, blocked]);
+            CollectionAssert.AreEqual(new[] { allowed }, result.CompletedPaths.ToArray());
+            Assert.AreEqual(blocked, result.Failures.Single().Path);
+        }
+
+        var saved = JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!.Single();
+        Assert.AreEqual(allowed, saved.OriginalPath);
+        Assert.IsFalse(saved.DisablePending);
+        Assert.AreEqual("allowed", File.ReadAllText(saved.DisabledPath));
+        Assert.AreEqual("blocked", File.ReadAllText(blocked));
+        Assert.IsFalse(File.Exists(blocked + ".off"));
+    }
+
+    [TestMethod]
     public void RestoreCollisionReportsPartialSuccessAndRetainsBlockedRecord()
     {
         using var files = new Scenario();
@@ -258,16 +280,19 @@ public sealed class ModDisableServiceTests
         using var files = new Scenario();
         var first = files.Mod("first.package", "first");
         var second = files.Mod("second.package", "second");
+        var third = files.Mod("third.package", "third");
         files.Service.Disable([first]);
         var before = File.ReadAllText(files.Ledger);
         using (File.Open(files.Ledger, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            var result = files.Service.Disable([second]);
-            Assert.AreEqual(0, result.CompletedPaths.Count);
-            Assert.AreEqual(1, result.Failures.Count);
+            var result = files.Service.Disable([second, third]);
+            Assert.IsEmpty(result.CompletedPaths);
+            CollectionAssert.AreEqual(new[] { second, third }, result.Failures.Select(failure => failure.Path).ToArray());
         }
         Assert.IsTrue(File.Exists(second));
         Assert.IsFalse(File.Exists(second + ".off"));
+        Assert.IsTrue(File.Exists(third));
+        Assert.IsFalse(File.Exists(third + ".off"));
         Assert.AreEqual(before, File.ReadAllText(files.Ledger));
         Assert.AreEqual(first, files.Service.Load().Records.Single().OriginalPath);
     }
@@ -315,6 +340,81 @@ public sealed class ModDisableServiceTests
         Assert.AreEqual(record, service.Load().Records.Single());
         Assert.AreEqual(1, service.Restore([record.Id]).CompletedPaths.Count);
         Assert.AreEqual("original", File.ReadAllText(original));
+    }
+
+    [TestMethod]
+    public void InterruptedDisableBatchRecoversMovedFilesAndClearsUnstartedRecords()
+    {
+        using var files = new Scenario();
+        var moved = files.Record(files.Mod("moved.package", "moved")) with { DisablePending = true };
+        var unstarted = files.Record(files.Mod("unstarted.ts4script", "unstarted")) with { DisablePending = true };
+        var occupied = files.Record(files.Mod("occupied.package", "original")) with { DisablePending = true };
+        files.WriteLedger(moved, unstarted, occupied);
+        File.Move(moved.OriginalPath, moved.DisabledPath);
+        File.WriteAllText(occupied.DisabledPath, "unrelated");
+        // Model a restart after the first rename, before any further moves or the final save.
+        var restarted = new ModDisableService(files.Data);
+        var state = restarted.Load();
+
+        Assert.AreEqual(moved with { DisablePending = false }, state.Records.Single());
+        Assert.IsEmpty(state.Failures);
+        Assert.AreEqual(state.Records.Single(), JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!.Single());
+        Assert.AreEqual("unstarted", File.ReadAllText(unstarted.OriginalPath));
+        Assert.IsFalse(File.Exists(unstarted.DisabledPath));
+        Assert.AreEqual("original", File.ReadAllText(occupied.OriginalPath));
+        Assert.AreEqual("unrelated", File.ReadAllText(occupied.DisabledPath));
+        CollectionAssert.AreEqual(new[] { moved.OriginalPath }, restarted.Restore([moved.Id]).CompletedPaths.ToArray());
+        Assert.AreEqual("moved", File.ReadAllText(moved.OriginalPath));
+    }
+
+    [TestMethod]
+    public void InterruptedDisableRecoversMatchingOffFileWhenDirectoryOccupiesOriginalPath()
+    {
+        using var files = new Scenario();
+        var record = files.Record(files.Mod("pending.package", "original")) with { DisablePending = true };
+        files.WriteLedger(record);
+        File.Move(record.OriginalPath, record.DisabledPath);
+        Directory.CreateDirectory(record.OriginalPath);
+
+        var restarted = new ModDisableService(files.Data);
+        var state = restarted.Load();
+        var recovered = record with { DisablePending = false };
+        Assert.AreEqual(recovered, state.Records.Single());
+        Assert.IsEmpty(state.Failures);
+        Assert.AreEqual(recovered, JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!.Single());
+
+        var blocked = restarted.Restore([record.Id]);
+        Assert.IsEmpty(blocked.CompletedPaths);
+        Assert.AreEqual(record.OriginalPath, blocked.Failures.Single().Path);
+        Assert.IsTrue(Directory.Exists(record.OriginalPath));
+        Assert.AreEqual("original", File.ReadAllText(record.DisabledPath));
+
+        Directory.Delete(record.OriginalPath);
+        CollectionAssert.AreEqual(new[] { record.OriginalPath }, restarted.Restore([record.Id]).CompletedPaths.ToArray());
+        Assert.AreEqual("original", File.ReadAllText(record.OriginalPath));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void InterruptedDisableKeepsUncertainRecordWithoutAdoptingUnrelatedOffFile(bool originalPathIsDirectory)
+    {
+        using var files = new Scenario();
+        var record = files.Record(files.Mod("pending.package", "AAAA")) with { DisablePending = true };
+        files.WriteLedger(record);
+        File.Move(record.OriginalPath, record.OriginalPath + ".backup");
+        if (originalPathIsDirectory) Directory.CreateDirectory(record.OriginalPath);
+        File.WriteAllText(record.DisabledPath, "BBBB");
+        File.SetLastWriteTimeUtc(record.DisabledPath, record.LastWriteTimeUtc);
+
+        var restarted = new ModDisableService(files.Data);
+        var state = restarted.Load();
+        Assert.AreEqual(record, state.Records.Single());
+        Assert.AreEqual(record.OriginalPath, state.Failures.Single().Path);
+        Assert.IsEmpty(restarted.Restore([record.Id]).CompletedPaths);
+        Assert.AreEqual("BBBB", File.ReadAllText(record.DisabledPath));
+        Assert.IsFalse(File.Exists(record.OriginalPath));
+        Assert.AreEqual(originalPathIsDirectory, Directory.Exists(record.OriginalPath));
     }
 
     [TestMethod]
