@@ -14,9 +14,7 @@ internal sealed class TrayReferences
         var references = new TrayReferences();
         if (type == TrayEntryType.Household)
         {
-            file.Take(5);
-            if (file.HasData)
-                throw new InvalidDataException("人家文件长度与声明不符。");
+            // protobuf 之后的尾部不解析：已知样本都是 5 字节 01 00 00 00 00，含义未确认，长度不作要求。
             references.ReadFields(new TrayBinary(body), Message.Family);
         }
         else
@@ -46,8 +44,9 @@ internal sealed class TrayReferences
             if (signature != 15)
                 throw new NotSupportedException("暂不支持此房间内容版本。");
             ReadFields(new TrayBinary(build.Block(build.UInt32())), Message.RoomDirectory);
+            // 目录段之后：uint32（已知样本为 1）+ 4 字节（样本为 float 3.0，含义未确认）+ 对象段长度。
             if (build.UInt32() != 1)
-                throw new InvalidDataException("房间对象段的文件标识无效。");
+                throw new NotSupportedException("暂不支持此房间对象段版本。");
             build.Take(4);
         }
         ReadFields(new TrayBinary(build.Block(build.UInt32())), Message.Objects);

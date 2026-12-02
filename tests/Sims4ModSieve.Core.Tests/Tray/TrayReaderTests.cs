@@ -86,6 +86,91 @@ public sealed class TrayReaderTests
     }
 
     [TestMethod]
+    [DataRow(1UL, TrayEntryType.Household)]
+    [DataRow(2UL, TrayEntryType.Lot)]
+    [DataRow(3UL, TrayEntryType.Room)]
+    public void UsesTrayitemTypeNumberWhenNoContentOrSpecificType(ulong typeNumber, TrayEntryType expected)
+    {
+        using var temp = new TempDirectory();
+        temp.WriteBytes("0x1!0x12.trayitem", Header(0, Number(2, typeNumber)));
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(expected, entry.Type);
+        Assert.AreEqual(TrayReadStatus.Unsupported, entry.Status);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FailsWhenTrayitemTypeContradictsContent(bool specific)
+    {
+        using var temp = new TempDirectory();
+        // 声明为人家，内容却是房子。
+        byte[] metadata = specific ? Field(10, Field(2, [])) : Number(2, 1);
+        temp.WriteBytes("0x1!0x12.trayitem", Header(0, metadata));
+        var objects = Field(2, Number(15, 7));
+        byte[] build = [.. UInt32(0xFEA1BAAD), .. UInt32(2), .. UInt32((uint)objects.Length), .. objects];
+        temp.WriteBytes("0x0!0x12.blueprint", Header(1, SnappyLiteral(build)));
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(TrayReadStatus.Failed, entry.Status);
+        Assert.IsEmpty(entry.References);
+    }
+
+    [TestMethod]
+    public void TreatsConflictingTrayitemTypesAsUnreadableMetadata()
+    {
+        using var temp = new TempDirectory();
+        temp.WriteBytes("0x1!0x12.trayitem", Header(0, [.. Number(2, 1), .. Field(10, Field(1, []))]));
+        temp.WriteBytes("0x0!0x12.householdbinary", Household(Number(10, 42)));
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(TrayReadStatus.Complete, entry.Status, entry.Reason);
+        Assert.AreEqual("元数据未能读取。", entry.Reason);
+        Assert.AreEqual(42UL, entry.References.Single().Instance);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(5)]
+    [DataRow(9)]
+    public void AcceptsAnyHouseholdTailLength(int tailLength)
+    {
+        using var temp = new TempDirectory();
+        var body = Field(1, Field(6, Number(10, 42)));
+        temp.WriteBytes("0x0!0x12.householdbinary", [.. Header(1, body), .. new byte[tailLength]]);
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(TrayReadStatus.Complete, entry.Status, entry.Reason);
+        Assert.AreEqual(42UL, entry.References.Single().Instance);
+    }
+
+    [TestMethod]
+    public void ReportsUnknownRoomObjectSectionAsUnsupported()
+    {
+        using var temp = new TempDirectory();
+        var directory = Field(1, Number(3, 999));
+        byte[] build = [.. UInt32(15), .. UInt32((uint)directory.Length), .. directory, .. UInt32(2), .. UInt32(0), .. UInt32(0)];
+        temp.WriteBytes("0x0!0x12.room", Header(1, SnappyLiteral(build)));
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(TrayReadStatus.Unsupported, entry.Status);
+    }
+
+    [TestMethod]
+    public void IgnoresSizeOfThumbnailsItDoesNotRead()
+    {
+        using var temp = new TempDirectory();
+        temp.WriteBytes("0x0!0x12.householdbinary", Household(Number(10, 42)));
+        var path = temp.WriteBytes("0x2!0x12.hhi", []);
+        using (var stream = File.OpenWrite(path))
+            stream.SetLength(32L * 1024 * 1024 + 1);
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual(TrayReadStatus.Complete, entry.Status, entry.Reason);
+    }
+
+    [TestMethod]
     public void ReadsSnappyOverlappingCopiesWithAllOffsetWidths()
     {
         using var temp = new TempDirectory();
@@ -116,7 +201,8 @@ public sealed class TrayReaderTests
         switch (damage)
         {
             case "truncated":
-                temp.WriteBytes("0x0!0x1.householdbinary", house[..^1]);
+                // 截掉 5 字节尾部和 protobuf 的最后 1 字节；尾部本身不校验。
+                temp.WriteBytes("0x0!0x1.householdbinary", house[..^6]);
                 break;
             case "length":
                 house[4] = 255;

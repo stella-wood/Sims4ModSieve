@@ -73,7 +73,7 @@ public static class TrayReader
                     (string? Name, TrayEntryType Type) parsed = default;
                     try
                     {
-                        parsed = ReadMetadata(ReadFile(metadata[0].Path), type);
+                        parsed = ReadMetadata(ReadFile(metadata[0].Path));
                     }
                     catch (Exception exception) when (exception is NotSupportedException or InvalidDataException or DecoderFallbackException)
                     {
@@ -113,13 +113,11 @@ public static class TrayReader
         return result;
     }
 
+    // 只取文件戳；大小上限由真正读取内容的 ReadFile 检查，未读取的缩略图不受限制。
     private static (long Length, DateTime ModifiedUtc) Stamp(string path)
     {
         var file = new FileInfo(path);
-        var length = file.Length;
-        if (length > MaxFileBytes)
-            throw new InvalidDataException($"文件大小超出上限（{MaxFileBytes / (1024 * 1024)} MiB）。");
-        return (length, file.LastWriteTimeUtc);
+        return (file.Length, file.LastWriteTimeUtc);
     }
 
     private static byte[] ReadFile(string path)
@@ -127,7 +125,7 @@ public static class TrayReader
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var length = stream.Length;
         if (length > MaxFileBytes)
-            throw new InvalidDataException("文件大小超出上限。");
+            throw new InvalidDataException($"文件大小超出上限（{MaxFileBytes / (1024 * 1024)} MiB）。");
         var bytes = new byte[(int)length];
         stream.ReadExactly(bytes);
         if (stream.ReadByte() != -1)
@@ -143,7 +141,7 @@ public static class TrayReader
         _ => TrayEntryType.Unknown
     };
 
-    private static (string? Name, TrayEntryType Type) ReadMetadata(ReadOnlySpan<byte> bytes, TrayEntryType payloadType)
+    private static (string? Name, TrayEntryType Type) ReadMetadata(ReadOnlySpan<byte> bytes)
     {
         var file = new TrayBinary(bytes);
         if (file.UInt32() != 0)
@@ -160,22 +158,28 @@ public static class TrayReader
             switch (field)
             {
                 case (2, 0):
+                    // 真实样本：人家 1、房子 2、房间 3（与文件名 ! 前的编号一致）。
                     type = message.Varint() switch
                     {
-                        1 => TrayEntryType.Lot,
-                        2 => TrayEntryType.Household,
+                        1 => TrayEntryType.Household,
+                        2 => TrayEntryType.Lot,
                         3 => TrayEntryType.Room,
                         _ => TrayEntryType.Unknown
                     };
                     break;
                 case (4, 2): name = StrictUtf8.GetString(message.Bytes()); break;
-                case (10, 2): specificType = ReadSpecificType(message.Message()); break;
+                case (10, 2): specificType = Merge(specificType, ReadSpecificType(message.Message())); break;
                 default: message.Skip(field); break;
             }
         }
-        if (specificType != TrayEntryType.Unknown)
-            return (name, specificType);
-        return (name, payloadType == TrayEntryType.Unknown ? type : payloadType);
+        return (name, Merge(type, specificType));
+    }
+
+    private static TrayEntryType Merge(TrayEntryType first, TrayEntryType second)
+    {
+        if (first != TrayEntryType.Unknown && second != TrayEntryType.Unknown && first != second)
+            throw new InvalidDataException("条目元数据包含多个类型。");
+        return first != TrayEntryType.Unknown ? first : second;
     }
 
     private static TrayEntryType ReadSpecificType(TrayBinary message)
