@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.Cli;
@@ -41,6 +42,59 @@ public sealed class GameResourceIndexTests
         Assert.IsNotNull(matches);
         Assert.IsTrue(matches.Snapshot.IsComplete);
         Assert.IsTrue(matches.PresentKeys.SetEquals([shared, other]));
+    }
+
+    [TestMethod]
+    public async Task BuildExcludesDeletedMarkersAndRebuildsThePreviousSnapshotFormat()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var deleted = new ResourceKey(1, 0, 1);
+        var shared = new ResourceKey(1, 0, 2);
+        WritePackage(temp, "game/Data/base.package", shared);
+        temp.WriteBytes("game/Delta/patch.package", new DbpfFixtureBuilder()
+            .AddContent([], DbpfFixtureBuilder.CompressionDeleted, type: deleted.Type, instanceLo: (uint)deleted.Instance)
+            .AddContent([], DbpfFixtureBuilder.CompressionDeleted, type: shared.Type, instanceLo: (uint)shared.Instance)
+            .Build());
+        var index = new GameResourceIndex(data);
+        var reader = new ObservedReader();
+
+        var first = await index.RefreshAsync(root, reader);
+        Assert.IsTrue(first.Snapshot.IsComplete);
+        Assert.AreEqual(1L, first.ResourceCount);
+        Assert.IsTrue(index.FindPresent([deleted, shared])!.PresentKeys.SetEquals([shared]));
+
+        using (var oldFormat = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(data, "cache", "game-index.sqlite3"), Pooling = false,
+        }.ToString()))
+        {
+            oldFormat.Open();
+            using var command = oldFormat.CreateCommand();
+            command.CommandText = "INSERT INTO resource_keys VALUES (1, 0, 1); PRAGMA user_version = 1;";
+            command.ExecuteNonQuery();
+        }
+        Assert.IsNull(index.FindPresent([deleted, shared]));
+        Assert.IsFalse((await index.RefreshAsync(root, reader)).Reused);
+        Assert.AreEqual(4, reader.ReadCount);
+        Assert.IsTrue(index.FindPresent([deleted, shared])!.PresentKeys.SetEquals([shared]));
+    }
+
+    [TestMethod]
+    public async Task FindPresentReturnsNullForAnInvalidSnapshotAndBuildCanReplaceIt()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var key = new ResourceKey(1, 0, 1);
+        WritePackage(temp, "game/Data/base.package", key);
+        temp.WriteFile("app-data/cache/game-index.sqlite3", "This is not a SQLite database.");
+        var index = new GameResourceIndex(data);
+
+        Assert.IsNull(index.FindPresent([key]));
+        Assert.IsFalse((await index.RefreshAsync(root, new ObservedReader())).Reused);
+        Assert.IsTrue(index.FindPresent([key])!.PresentKeys.SetEquals([key]));
     }
 
     [TestMethod]
@@ -179,6 +233,37 @@ public sealed class GameResourceIndexTests
             release.TrySetResult();
             await build;
         }
+        Assert.IsTrue(index.FindPresent([oldKey, newKey])!.PresentKeys.SetEquals([oldKey, newKey]));
+    }
+
+    [TestMethod]
+    public async Task BuildPublishesAfterAShortReadLockWithoutRereadingPackages()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var oldKey = new ResourceKey(1, 0, 1);
+        var newKey = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", oldKey);
+        var index = new GameResourceIndex(data);
+        await index.RefreshAsync(root, new ObservedReader());
+        WritePackage(temp, "game/EP01/dlc.package", newKey);
+        var reader = new ObservedReader();
+
+        Task<GameIndexBuildResult> build;
+        using (var oldSnapshot = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(data, "cache", "game-index.sqlite3"), Mode = SqliteOpenMode.ReadOnly, Pooling = false,
+        }.ToString()))
+        {
+            oldSnapshot.Open();
+            build = index.RefreshAsync(root, reader);
+            var overlap = Task.Delay(TimeSpan.FromMilliseconds(250));
+            Assert.AreSame(overlap, await Task.WhenAny(build, overlap), "The old snapshot is still open for reading.");
+        }
+
+        Assert.IsFalse((await build).Reused);
+        Assert.AreEqual(2, reader.ReadCount);
         Assert.IsTrue(index.FindPresent([oldKey, newKey])!.PresentKeys.SetEquals([oldKey, newKey]));
     }
 

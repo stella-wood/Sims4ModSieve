@@ -391,10 +391,16 @@ internal static class CliCommands
         if (command is null or "game-index")
         {
             if (subcommand is null or "probe")
+            {
                 output.WriteLine("game-index probe [--game-root <安装目录>]  只读统计游戏本体和资料包的 package 目录表");
+                output.WriteLine("  省略 --game-root 时检查 Steam 和 EA App 的常见安装位置。");
+            }
             if (subcommand is null or "build")
+            {
                 output.WriteLine("game-index build [--game-root <安装目录>]  建立或复用本机的游戏本体索引快照");
-            output.WriteLine("  省略 --game-root 时检查 Steam 和 EA App 的常见安装位置。");
+                output.WriteLine("  省略 --game-root 时先用已保存的安装位置，其次用上次读取的位置，最后查找 Steam 和 EA App 的常见安装位置。");
+                output.WriteLine("  所选位置离线时，有该位置的快照即可复用。");
+            }
         }
         if ((command is null or "config") && (subcommand is null or "show"))
             output.WriteLine("config show  查看目录设置和可用性。例：Sims4ModSieve.Cli config show");

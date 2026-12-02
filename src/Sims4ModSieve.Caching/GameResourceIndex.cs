@@ -21,7 +21,7 @@ public sealed record GameIndexStatus(string? GameRoot, string? LocationSource, b
 
 public sealed class GameResourceIndex(string dataDirectory)
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
     private const int QueryBatchSize = 256;
     private readonly string databasePath = Path.GetFullPath(Path.Combine(dataDirectory, "cache", "game-index.sqlite3"));
 
@@ -94,13 +94,28 @@ public sealed class GameResourceIndex(string dataDirectory)
             var newDatabase = new FileInfo(stagingPath);
             var databaseBytes = newDatabase.Length;
             var readAtUtc = newDatabase.LastWriteTimeUtc;
-            var current = GamePackageInventory.Read(root, cancellationToken);
-            if (GamePackageInventory.ReadVersion(root).Version != version || current.Fingerprint(root) != fingerprint
-                || !current.Issues.SequenceEqual(inventory.Issues, StringComparer.Ordinal))
-                throw new IOException("建库期间游戏版本或 package 清单发生变化，请重试。");
+            Stopwatch? publishRetry = null;
+            while (true)
+            {
+                var current = GamePackageInventory.Read(root, cancellationToken);
+                if (GamePackageInventory.ReadVersion(root).Version != version || current.Fingerprint(root) != fingerprint
+                    || !current.Issues.SequenceEqual(inventory.Issues, StringComparer.Ordinal))
+                    throw new IOException("建库期间游戏版本或 package 清单发生变化，请重试。");
 
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(stagingPath, databasePath, overwrite: true);
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    File.Move(stagingPath, databasePath, overwrite: true);
+                    break;
+                }
+                catch (Exception exception) when (CanRetryPublish(exception)
+                    && (publishRetry is null || publishRetry.Elapsed < TimeSpan.FromSeconds(2)))
+                {
+                    // Windows keeps the destination in use while a reader holds its SQLite connection.
+                    publishRetry ??= Stopwatch.StartNew();
+                    await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                }
+            }
             return new(snapshot, resourceCount, databaseBytes, readAtUtc, elapsed.Elapsed, false, issues);
         }
         finally
@@ -110,14 +125,26 @@ public sealed class GameResourceIndex(string dataDirectory)
         }
     }
 
-    /// <summary>没有快照或格式不兼容时返回 null。只有完整快照才允许将未命中的键判为不存在。</summary>
+    /// <summary>没有可用快照时返回 null。只有完整快照才允许将未命中的键判为不存在。</summary>
     public GameIndexMatches? FindPresent(IEnumerable<ResourceKey> keys, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(databasePath)) return null;
-        using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
-        if (ReadSnapshot(connection) is not { } snapshot) return null;
+        try
+        {
+            using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
+            return ReadSnapshot(connection) is { } snapshot
+                ? new(snapshot, FindMatchingKeys(connection, keys, cancellationToken)) : null;
+        }
+        catch (SqliteException exception) when (IsInvalidSnapshot(exception))
+        {
+            return null;
+        }
+    }
 
+    private static HashSet<ResourceKey> FindMatchingKeys(SqliteConnection connection, IEnumerable<ResourceKey> keys,
+        CancellationToken cancellationToken)
+    {
         var present = new HashSet<ResourceKey>();
         foreach (var batch in keys.Chunk(QueryBatchSize))
         {
@@ -142,7 +169,7 @@ public sealed class GameResourceIndex(string dataDirectory)
                 present.Add(new(unchecked((uint)matches.GetInt32(0)), unchecked((uint)matches.GetInt32(1)),
                     unchecked((ulong)matches.GetInt64(2))));
         }
-        return new(snapshot, present);
+        return present;
     }
 
     private GameIndexBuildResult? TryReuse(GameIndexSnapshot expected, Stopwatch elapsed)
@@ -218,6 +245,7 @@ public sealed class GameResourceIndex(string dataDirectory)
             foreach (var entry in result.Summary!.Resources)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (entry.Compression == PackageCompression.Deleted) continue;
                 // Signed SQLite integers preserve every bit and use fewer bytes for small values.
                 type.Value = unchecked((int)entry.Key.Type);
                 group.Value = unchecked((int)entry.Key.Group);
@@ -262,11 +290,18 @@ public sealed class GameResourceIndex(string dataDirectory)
             return new FileStream(databasePath + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None,
                 bufferSize: 1, FileOptions.DeleteOnClose);
         }
-        catch (IOException exception) when ((exception.HResult & 0xffff) is 32 or 33)
+        catch (IOException exception) when (IsSharingViolation(exception))
         {
             throw new IOException("另一个 Sieve 正在建立游戏本体索引，请稍后重试。", exception);
         }
     }
+
+    private static bool IsSharingViolation(IOException exception) => (exception.HResult & 0xffff) is 32 or 33;
+
+    private bool CanRetryPublish(Exception exception) => exception is IOException io && IsSharingViolation(io)
+        // Windows MoveFileEx can report access denied when an open destination disallows deletion.
+        || OperatingSystem.IsWindows() && exception is UnauthorizedAccessException { HResult: unchecked((int)0x80070005) }
+            && File.Exists(databasePath);
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)
     {
