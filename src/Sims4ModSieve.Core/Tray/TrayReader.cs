@@ -57,10 +57,11 @@ public static class TrayReader
         var name = $"0x{id:X16}";
         var payloads = files.Where(file => PayloadType(file.Extension) != TrayEntryType.Unknown).ToArray();
         var type = payloads.Length == 1 ? PayloadType(payloads[0].Extension) : TrayEntryType.Unknown;
+        var metadataUnreadable = false;
+        TrayEntry result;
         try
         {
             var before = files.Select(file => Stamp(file.Path)).ToArray();
-            TrayEntry result;
             try
             {
                 var metadata = files.Where(file => file.Extension == ".trayitem").ToArray();
@@ -69,7 +70,17 @@ public static class TrayReader
 
                 if (metadata.Length == 1)
                 {
-                    var (title, declaredType) = ReadMetadata(ReadFile(metadata[0].Path), type);
+                    (string? Name, TrayEntryType Type) parsed = default;
+                    try
+                    {
+                        parsed = ReadMetadata(ReadFile(metadata[0].Path), type);
+                    }
+                    catch (Exception exception) when (exception is NotSupportedException or InvalidDataException or DecoderFallbackException)
+                    {
+                        metadataUnreadable = true;
+                    }
+
+                    var (title, declaredType) = parsed;
                     if (!string.IsNullOrWhiteSpace(title))
                         name = title;
                     if (type == TrayEntryType.Unknown)
@@ -91,13 +102,15 @@ public static class TrayReader
             for (var index = 0; index < files.Count; index++)
                 if (before[index] != Stamp(files[index].Path))
                     throw new InvalidDataException("条目文件在读取期间发生变化。");
-            return result;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
             or DecoderFallbackException or System.Security.SecurityException)
         {
-            return new TrayEntry(id, name, type, [], TrayReadStatus.Failed, exception.Message);
+            result = new TrayEntry(id, name, type, [], TrayReadStatus.Failed, exception.Message);
         }
+        if (metadataUnreadable)
+            result = result with { Reason = result.Reason is null ? "元数据未能读取。" : $"{result.Reason} 元数据未能读取。" };
+        return result;
     }
 
     private static (long Length, DateTime ModifiedUtc) Stamp(string path)

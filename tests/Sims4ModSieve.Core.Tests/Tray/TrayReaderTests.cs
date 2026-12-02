@@ -66,6 +66,26 @@ public sealed class TrayReaderTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ReadsLotWhenTrayitemIsUnreadable(bool unknownVersion)
+    {
+        using var temp = new TempDirectory();
+        byte[] metadata = unknownVersion ? Header(99, []) : Header(0, [34, 5, 1]);
+        temp.WriteBytes("0x1!0x12.trayitem", metadata);
+        var objects = Field(2, Number(15, 7));
+        byte[] build = [.. UInt32(0xFEA1BAAD), .. UInt32(2), .. UInt32((uint)objects.Length), .. objects];
+        temp.WriteBytes("0x0!0x12.blueprint", Header(1, SnappyLiteral(build)));
+
+        var entry = TrayReader.Read(temp.Path).Single();
+        Assert.AreEqual("0x0000000000000012", entry.Name);
+        Assert.AreEqual(TrayEntryType.Lot, entry.Type);
+        Assert.AreEqual(TrayReadStatus.Complete, entry.Status, entry.Reason);
+        Assert.AreEqual("元数据未能读取。", entry.Reason);
+        Assert.AreEqual(new TrayReference(TrayReferenceKind.Object, 7, 1, false), entry.References.Single());
+    }
+
+    [TestMethod]
     public void ReadsSnappyOverlappingCopiesWithAllOffsetWidths()
     {
         using var temp = new TempDirectory();
