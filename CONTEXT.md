@@ -10,7 +10,8 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 |---|---|---|
 | 来源 | 玩家让 Sieve 扫的一个文件夹。一次扫描可以有多个来源 | `ScanSource`、`--source` |
 | 默认 Mods | 设置里保存的 Mods 文件夹，没指定来源时就扫它 | `ModsRoot` |
-| Tray | 游戏存放家庭、房屋的文件夹，跟 Mods 分开保存 | `TrayRoot` |
+| Tray | 游戏保存家庭、地块和房间的文件夹，跟 Mods 分开保存 | `TrayRoot` |
+| 图库条目 | Tray 中文件名的 `!` 后编号相同的一组文件，代表一个家庭、地块或房间 | `TrayEntry`、`tray list` |
 | 游戏本体 | 安装目录中的基础游戏；游戏本体探测同时统计安装的资料包和更新数据 | `game-index probe` |
 | 游戏本体索引 | 本机的资源键快照，覆盖游戏本体、已安装的资料包和更新数据。快照不完整时，查到的资源可确认存在，未命中为未知 | `GameResourceIndex`、`game-index build` |
 | 包清单指纹 | 对游戏安装目录内各 package 的相对路径、文件大小和 UTC 修改时间计算的摘要 | `GameIndexSnapshot.PackageFingerprint` |
