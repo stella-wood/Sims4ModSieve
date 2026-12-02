@@ -1,0 +1,306 @@
+using System.Diagnostics;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Caching;
+using Sims4ModSieve.Cli;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Settings;
+using Sims4ModSieve.Core.Tests;
+using Sims4ModSieve.Core.Tests.Packages;
+using Sims4ModSieve.Packages;
+
+namespace Sims4ModSieve.Packages.Tests;
+
+[TestClass]
+public sealed class GameResourceIndexTests
+{
+    [TestMethod]
+    public async Task BuildDeduplicatesAndQueriesUnsignedKeysAcrossBatches()
+    {
+        using var temp = new TempDirectory();
+        var shared = new ResourceKey(uint.MaxValue, 0x87654321, 0xFEDCBA9876543210);
+        var other = new ResourceKey(7, uint.MaxValue, ulong.MaxValue);
+        WritePackage(temp, "Data/base.package", shared, other);
+        WritePackage(temp, "Delta/EP01/patch.package", shared);
+        var settings = new DuplicateSettingsStore(temp.CreateDirectory("app-data"));
+        var index = new GameResourceIndex(settings.DataDirectory);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var args = new[] { "game-index", "build", "--game-root", temp.Path };
+
+        Assert.IsNull(index.FindPresent([shared]));
+        Assert.AreEqual(0, await CliCommands.RunAsync(args, settings, output, error), error.ToString());
+        StringAssert.Contains(output.ToString(), "已建立快照");
+        StringAssert.Contains(output.ToString(), "去重后的资源键：2 条");
+        Assert.IsFalse(File.Exists(SqliteSha256Cache.DatabasePath(settings.DataDirectory)));
+        output.GetStringBuilder().Clear();
+        Assert.AreEqual(0, await CliCommands.RunAsync(args, settings, output, error), error.ToString());
+        StringAssert.Contains(output.ToString(), "已使用现有快照");
+
+        var missing = Enumerable.Range(0, 600).Select(i => new ResourceKey(0x12, 0, (ulong)i));
+        var matches = index.FindPresent([shared, .. missing, shared, other]);
+        Assert.IsNotNull(matches);
+        Assert.IsTrue(matches.Snapshot.IsComplete);
+        Assert.IsTrue(matches.PresentKeys.SetEquals([shared, other]));
+    }
+
+    [TestMethod]
+    public async Task RefreshRereadsEveryPackageWhenPathSizeTimestampOrGameVersionChanges()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var first = WritePackage(temp, "game/Data/base.package", new ResourceKey(1, 0, 1));
+        var second = WritePackage(temp, "game/EP01/dlc.package", new ResourceKey(2, 0, 2));
+        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var reader = new ObservedReader();
+
+        var initial = await index.RefreshAsync(root, reader);
+        Assert.AreEqual(2, reader.ReadCount);
+        Assert.IsFalse(initial.Reused);
+        Assert.IsTrue((await index.RefreshAsync(root, reader)).Reused);
+        Assert.AreEqual(2, reader.ReadCount);
+
+        var timestamp = File.GetLastWriteTimeUtc(first).AddMinutes(-5);
+        File.SetLastWriteTimeUtc(first, timestamp);
+        var touched = await index.RefreshAsync(root, reader);
+        Assert.AreNotEqual(initial.Snapshot.PackageFingerprint, touched.Snapshot.PackageFingerprint);
+        Assert.AreEqual(4, reader.ReadCount);
+
+        WritePackage(temp, "game/Data/base.package", new ResourceKey(1, 0, 1), new ResourceKey(1, 0, 3));
+        File.SetLastWriteTimeUtc(first, timestamp);
+        var resized = await index.RefreshAsync(root, reader);
+        Assert.AreNotEqual(touched.Snapshot.PackageFingerprint, resized.Snapshot.PackageFingerprint);
+        Assert.AreEqual(6, reader.ReadCount);
+
+        File.Move(second, Path.Combine(Path.GetDirectoryName(second)!, "renamed.package"));
+        var renamed = await index.RefreshAsync(root, reader);
+        Assert.AreNotEqual(resized.Snapshot.PackageFingerprint, renamed.Snapshot.PackageFingerprint);
+        Assert.AreEqual(8, reader.ReadCount);
+
+        var exe = Path.Combine(temp.CreateDirectory("game", "Game", "Bin"), "TS4_x64.exe");
+        File.Copy(typeof(GameResourceIndexTests).Assembly.Location, exe);
+        var versionChanged = await index.RefreshAsync(root, reader);
+        Assert.AreEqual(FileVersionInfo.GetVersionInfo(exe).FileVersion, versionChanged.Snapshot.GameVersion);
+        Assert.AreEqual(renamed.Snapshot.PackageFingerprint, versionChanged.Snapshot.PackageFingerprint);
+        Assert.AreEqual(10, reader.ReadCount);
+    }
+
+    [TestMethod]
+    public async Task UnreadablePackageMakesMissesUncertainAndNextBuildRetriesThatSnapshot()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var known = new ResourceKey(1, 0, 1);
+        var unconfirmed = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", known);
+        var unreadable = temp.WriteFile("game/EP01/broken.package", "invalid");
+        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var reader = new ObservedReader();
+
+        var partial = await index.RefreshAsync(root, reader);
+        Assert.IsFalse(partial.Snapshot.IsComplete);
+        StringAssert.Contains(partial.Issues.Single(), unreadable);
+        var matches = index.FindPresent([known, unconfirmed]);
+        Assert.IsNotNull(matches);
+        Assert.IsFalse(matches.Snapshot.IsComplete);
+        Assert.IsTrue(matches.PresentKeys.SetEquals([known]));
+
+        var retry = await index.RefreshAsync(root, reader);
+        Assert.IsFalse(retry.Reused);
+        Assert.AreEqual(partial.Snapshot.PackageFingerprint, retry.Snapshot.PackageFingerprint);
+        Assert.AreEqual(4, reader.ReadCount);
+        WritePackage(temp, "game/EP01/broken.package", unconfirmed);
+        Assert.IsTrue((await index.RefreshAsync(root, reader)).Snapshot.IsComplete);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CanceledOrChangedBuildKeepsThePreviousSnapshot(bool cancel)
+    {
+        using var temp = new TempDirectory();
+        using var cancellation = new CancellationTokenSource();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var oldKey = new ResourceKey(1, 0, 1);
+        var newKey = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", oldKey);
+        var index = new GameResourceIndex(data);
+        var first = await index.RefreshAsync(root, new ObservedReader());
+        WritePackage(temp, "game/Data/base.package", newKey);
+        var modified = WritePackage(temp, "game/GP01/dlc.package", newKey);
+        var reader = new ObservedReader(path =>
+        {
+            if (path == modified)
+            {
+                if (cancel) cancellation.Cancel();
+                else File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-5));
+            }
+            return Task.CompletedTask;
+        });
+
+        if (cancel)
+            await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => index.RefreshAsync(root, reader, cancellation.Token));
+        else
+            await Assert.ThrowsExactlyAsync<IOException>(() => index.RefreshAsync(root, reader));
+
+        Directory.Move(root, Path.Combine(temp.Path, "offline"));
+        var matches = index.FindPresent([oldKey, newKey]);
+        Assert.IsNotNull(matches);
+        Assert.AreEqual(first.Snapshot, matches.Snapshot);
+        Assert.IsTrue(matches.PresentKeys.SetEquals([oldKey]));
+        CollectionAssert.AreEqual(new[] { "game-index.sqlite3" }, Directory.GetFiles(Path.Combine(data, "cache"))
+            .Select(Path.GetFileName).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ParallelBuildCannotPublishWhileTheFirstBuildIsStagingAndOldSnapshotStaysReadable()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var oldKey = new ResourceKey(1, 0, 1);
+        var newKey = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", oldKey);
+        var index = new GameResourceIndex(data);
+        await index.RefreshAsync(root, new ObservedReader());
+        WritePackage(temp, "game/EP01/dlc.package", newKey);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var build = index.RefreshAsync(root, new ObservedReader(_ => { entered.TrySetResult(); return release.Task; }));
+        try
+        {
+            await Task.WhenAny(entered.Task, build);
+            if (build.IsCompleted) await build;
+            Assert.IsTrue(index.FindPresent([oldKey, newKey])!.PresentKeys.SetEquals([oldKey]));
+            await Assert.ThrowsExactlyAsync<IOException>(() => new GameResourceIndex(data).RefreshAsync(root, new ObservedReader()));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await build;
+        }
+        Assert.IsTrue(index.FindPresent([oldKey, newKey])!.PresentKeys.SetEquals([oldKey, newKey]));
+    }
+
+    [TestMethod]
+    public async Task BuildCommandReusesOfflineSnapshotAndHonorsTheSavedSwitch()
+    {
+        using var temp = new TempDirectory();
+        var root = Path.Combine(temp.Path, "game");
+        var key = new ResourceKey(1, 0, 1);
+        var store = new DuplicateSettingsStore(temp.CreateDirectory("app-data"));
+        store.Save(new(null, []) { GameRoot = root });
+        var index = new GameResourceIndex(store.DataDirectory);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.AreEqual(1, await Run());
+        StringAssert.Contains(output.ToString(), GameIndexStatus.NoInformation);
+        Assert.IsNull(index.Inspect(root).Snapshot);
+
+        WritePackage(temp, "game/Data/base.package", key);
+        var exe = Path.Combine(temp.CreateDirectory("game", "Game", "Bin"), "TS4_x64.exe");
+        File.Copy(typeof(GameResourceIndexTests).Assembly.Location, exe);
+        var version = FileVersionInfo.GetVersionInfo(exe).FileVersion;
+        Assert.AreEqual(0, await Run());
+        StringAssert.Contains(output.ToString(), "第一次读取游戏本体，以后不用");
+        var original = index.Inspect(root);
+        Assert.IsNotNull(original.ReadAtUtc);
+        Assert.AreEqual(0, await Run());
+        StringAssert.Contains(output.ToString(), "已使用现有快照");
+        Assert.AreEqual(original.ReadAtUtc, index.Inspect(root).ReadAtUtc);
+
+        File.Move(exe, exe + ".offline");
+        Assert.AreEqual(0, await Run());
+        StringAssert.Contains(output.ToString(), "已使用现有快照");
+        StringAssert.Contains(output.ToString(), $"游戏版本：{version}");
+        Assert.AreEqual(original.ReadAtUtc, index.Inspect(root).ReadAtUtc);
+
+        Directory.Move(root, Path.Combine(temp.Path, "offline"));
+        Assert.AreEqual(0, await Run());
+        StringAssert.Contains(output.ToString(), $"用的是上次读取的游戏本体信息（版本 {version}）");
+        Assert.AreEqual(original.ReadAtUtc, index.Inspect(root).ReadAtUtc);
+        Assert.IsTrue(index.FindPresent([key])!.PresentKeys.Contains(key));
+        Assert.AreEqual(1, await Run("--game-root", Path.Combine(temp.Path, "another-install")));
+        StringAssert.Contains(output.ToString(), GameIndexStatus.NoInformation);
+
+        store.Update(settings => settings with { GameRoot = null });
+        Assert.AreEqual(0, await Run());
+        StringAssert.Contains(output.ToString(), "上次读取的安装位置");
+        store.Update(settings => settings with { UseGameBaseInfo = false });
+        Assert.AreEqual(1, await Run());
+        Assert.AreEqual(GameIndexStatus.NoInformation, output.ToString().Trim());
+        Assert.IsTrue(index.FindPresent([key])!.PresentKeys.Contains(key));
+        Assert.AreEqual(string.Empty, error.ToString());
+
+        async Task<int> Run(params string[] options)
+        {
+            output.GetStringBuilder().Clear();
+            return await CliCommands.RunAsync(["game-index", "build", .. options], store, output, error);
+        }
+    }
+
+    [TestMethod]
+    public async Task PreparationReturnsOldSnapshotWhenTheInstallationDisappearsDuringRebuild()
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var oldKey = new ResourceKey(1, 0, 1);
+        var newKey = new ResourceKey(2, 0, 2);
+        WritePackage(temp, "game/Data/base.package", oldKey);
+        var index = new GameResourceIndex(temp.CreateDirectory("app-data"));
+        var first = await index.RefreshAsync(root, new ObservedReader());
+        WritePackage(temp, "game/Data/base.package", newKey);
+        var reader = new ObservedReader(_ =>
+        {
+            Directory.Move(root, Path.Combine(temp.Path, "offline"));
+            return Task.CompletedTask;
+        });
+
+        var (status, build) = await index.PrepareAsync(index.Inspect(root), reader);
+
+        Assert.IsNull(build);
+        Assert.IsFalse(status.IsInstallationAvailable);
+        Assert.AreEqual(first.Snapshot, status.Snapshot);
+        Assert.AreEqual(first.ReadAtUtc, status.ReadAtUtc);
+        Assert.IsTrue(index.FindPresent([oldKey, newKey])!.PresentKeys.SetEquals([oldKey]));
+    }
+
+    [TestMethod]
+    [TestCategory("RealCorpus")]
+    public async Task MeasureRealGameIndexBuild()
+    {
+        var root = Environment.GetEnvironmentVariable("SIMS4_MOD_SIEVE_REAL_GAME_ROOT");
+        if (string.IsNullOrWhiteSpace(root))
+            Assert.Inconclusive("Set SIMS4_MOD_SIEVE_REAL_GAME_ROOT to a local game installation to measure its index.");
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exit = await CliCommands.RunAsync(["game-index", "build", "--game-root", root], settings, output, error);
+        Console.WriteLine(output.ToString());
+        Assert.AreEqual(0, exit, error + output.ToString());
+    }
+
+    private static string WritePackage(TempDirectory temp, string path, params ResourceKey[] keys)
+    {
+        var builder = new DbpfFixtureBuilder();
+        foreach (var key in keys)
+            builder.AddResource(type: key.Type, group: key.Group, instanceHi: (uint)(key.Instance >> 32), instanceLo: unchecked((uint)key.Instance));
+        return temp.WriteBytes(path, builder.Build());
+    }
+
+    private sealed class ObservedReader(Func<string, Task>? afterRead = null) : IPackageIndexReader
+    {
+        private readonly IPackageIndexReader inner = LlamaLogicPackageIndexReader.CreateDefault();
+        internal int ReadCount { get; private set; }
+
+        public async Task<PackageReadResult> ReadIndexAsync(string packagePath, CancellationToken cancellationToken = default)
+        {
+            ReadCount++;
+            var result = await inner.ReadIndexAsync(packagePath, cancellationToken);
+            if (afterRead is not null) await afterRead(packagePath);
+            return result;
+        }
+    }
+}

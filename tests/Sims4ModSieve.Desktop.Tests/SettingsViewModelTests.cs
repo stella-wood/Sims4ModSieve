@@ -390,11 +390,12 @@ public sealed class SettingsViewModelTests
         }
         public MainWindowViewModel Model(Picker? picker = null, IDuplicateRunService? run = null,
             IFileActionService? actions = null, IFileActionDialogService? dialogs = null, SettingsSupportService? support = null,
-            Func<DownloadedUpdate, Task>? startUpdate = null, string? scanCacheDirectory = null) => new(
+            Func<DownloadedUpdate, Task>? startUpdate = null, string? scanCacheDirectory = null,
+            Sims4ModSieve.Core.Packages.IPackageIndexReader? gameIndexReader = null) => new(
                 run ?? new DuplicateRunService(DuplicateScanner.CreateDefault()), picker ?? new Picker(), Store,
                 fileActionService: actions, fileActionDialogs: dialogs ?? new Dialogs(),
                 settingsSupport: support ?? new SettingsSupportService(Root, Folder("Documents")), startUpdate: startUpdate,
-                scanCacheDirectory: scanCacheDirectory);
+                scanCacheDirectory: scanCacheDirectory, gameIndexReader: gameIndexReader);
         public void Dispose() { Directory.Delete(Root, recursive: true); }
     }
 

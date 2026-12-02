@@ -10,6 +10,8 @@ public sealed record SavedScanSource(string Path, bool Enabled);
 public sealed record DuplicateSettings(string? ModsRoot, IReadOnlyList<SavedScanSource> Sources, string? TrayRoot = null)
 {
     public DuplicateHashConcurrency HashConcurrency { get; init; }
+    public bool UseGameBaseInfo { get; init; } = true;
+    public string? GameRoot { get; init; }
 }
 
 public interface IDuplicateSettingsStore
@@ -50,7 +52,8 @@ public sealed class DuplicateSettingsStore : IDuplicateSettingsStore
                 var settings = JsonSerializer.Deserialize<DuplicateSettings>(reader.ReadToEnd(), JsonOptions);
                 if (settings?.Sources is null || settings.Sources.Any(source => source is null || !IsPath(source.Path))
                     || settings.ModsRoot is { } mods && !IsPath(mods)
-                    || settings.TrayRoot is { } tray && !IsPath(tray))
+                    || settings.TrayRoot is { } tray && !IsPath(tray)
+                    || settings.GameRoot is { } game && !IsPath(game))
                     throw new InvalidDataException($"设置格式无效：{path}");
                 return settings;
             }

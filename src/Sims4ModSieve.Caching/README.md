@@ -23,3 +23,15 @@ cache.Commit(cancellationToken);
 缓存打开失败或发现损坏时静默回退到实时读取。扫描期间停用缓存时，已消费命中的读取步骤在发布结果前绕过缓存重跑一次。坏库保留原样。后续扩展见[性能与缓存架构第 6 节](../../docs/architecture/性能优化与缓存架构.md#6-缓存设计)，暂存选择见[决策 0010](../../docs/decisions/0010-缓存存储先用连接临时表暂存.md)。
 
 依赖固定为 `Microsoft.Data.Sqlite 10.0.15`，实际解析的 SQLitePCLRaw 为 2.1.13、原生 SQLite 为 3.53.3。版本与许可证见[第三方说明](../../THIRD-PARTY-NOTICES.md)。
+
+## 游戏本体索引
+
+`GameResourceIndex` 使用独立的 `%LOCALAPPDATA%\Sims4ModSieve\cache\game-index.sqlite3`。资源表只保存去重后的 Type、Group、Instance。快照记录安装位置、游戏版本、包清单指纹和完整状态。包清单指纹按相对路径排序，用路径、大小、UTC 修改时间计算 SHA-256。只读取 package 目录表。
+
+`RefreshAsync` 核对安装位置、版本和包清单指纹。信息一致时复用完整快照，变化后整份重建，不完整快照也可重新构建。版本暂时读不到时，安装位置和包清单指纹一致即可复用。建库使用同目录下的临时库，结束时重新核对版本和包清单，关闭连接后替换旧库。致命失败或提交前取消会保留原库。同一缓存目录只允许一个建库进程。
+
+`FindPresent` 通过资源键主键按批查库，返回命中键和同一快照的元数据。没有快照或快照格式不兼容时返回 `null`。有 package 读失败或目录未完整枚举时，快照仍可确认已命中的键，未命中为未知。查询已保存的快照时无需连接游戏磁盘。
+
+桌面启动不读安装目录的 package。`game-index build` 按需建库或核对现有快照。`Inspect` 先用指定位置，再用上次读取的位置，最后查 Steam 和 EA App 常见位置；读取时间取发布后的 SQLite 文件写入时间。`PrepareAsync` 在安装目录离线时直接返回该位置的旧快照，保留原库。切换到另一个安装位置时，状态只使用与该位置匹配的快照。关闭「使用游戏本体信息」时，建库命令保留现有快照。
+
+真实安装的建库测量在 `GameResourceIndexTests.MeasureRealGameIndexBuild` 中。设置 `SIMS4_MOD_SIEVE_REAL_GAME_ROOT` 后按该方法名过滤运行，测试在临时目录建库并输出键数、大小和耗时。

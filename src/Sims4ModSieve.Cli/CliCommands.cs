@@ -15,7 +15,7 @@ internal static class CliCommands
     internal static async Task<int> RunAsync(string[] args, DuplicateSettingsStore settings,
         TextWriter output, TextWriter error, string? documentsDirectory = null,
         long? conflictGroupingMemoryBudgetBytes = null, IStorageProfile? storageProfile = null,
-        IRecycleBinAdapter? recycleBin = null, string? applicationDirectory = null)
+        IRecycleBinAdapter? recycleBin = null, string? applicationDirectory = null, CancellationToken cancellationToken = default)
     {
         if (args is [] or ["-h" or "--help"])
         {
@@ -28,9 +28,10 @@ internal static class CliCommands
         try
         {
             if (operands is ["-h" or "--help"]
-                && (command is "guide" or "find-mods" or "config" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
+                && (command is "guide" or "find-mods" or "config" or "game-index" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
                     || CliFileCommands.IsFileCommand(command))
-                || command == "config" && operands is ["show" or "set-mods", "-h" or "--help"])
+                || command == "config" && operands is ["show" or "set-mods", "-h" or "--help"]
+                || command == "game-index" && operands is ["probe" or "build", "-h" or "--help"])
             {
                 PrintHelp(output, command, operands.Length == 2 ? operands[0] : null);
                 return 0;
@@ -72,6 +73,14 @@ internal static class CliCommands
                     settings.Update(current => current with { ModsRoot = path });
                     await output.WriteLineAsync($"已保存默认 Mods：{path}");
                     return 0;
+                case "game-index" when operands is ["probe" or "build", ..]:
+                    var gameRoot = operands switch
+                    {
+                        [_] => null,
+                        [_, "--game-root", var root] when !root.StartsWith("--", StringComparison.Ordinal) => NormalizePath(root),
+                        _ => throw new ArgumentException("用法：game-index <probe|build> [--game-root <安装目录>]")
+                    };
+                    return await CliGameIndexCommands.RunAsync(operands[0], gameRoot, settings, output, cancellationToken);
                 case "scan-conflicts" or "scan-scripts" or "scan-duplicates":
                     return await ScanAsync(command, operands, settings, output, error, documentsDirectory, conflictGroupingMemoryBudgetBytes, storageProfile, applicationDirectory);
                 case "list-disabled" or "disable" or "restore" or "recycle" or "undo":
@@ -80,6 +89,11 @@ internal static class CliCommands
                 default:
                     throw new ArgumentException($"未知命令或参数：{string.Join(' ', args)}。请运行 --help。");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await error.WriteLineAsync("已取消游戏本体索引建库。");
+            return 1;
         }
         catch (ArgumentException exception)
         {
@@ -374,6 +388,14 @@ internal static class CliCommands
         }
         if (command is null or "find-mods")
             output.WriteLine("find-mods  查找 Mods 文件夹。例：Sims4ModSieve.Cli find-mods");
+        if (command is null or "game-index")
+        {
+            if (subcommand is null or "probe")
+                output.WriteLine("game-index probe [--game-root <安装目录>]  只读统计游戏本体和资料包的 package 目录表");
+            if (subcommand is null or "build")
+                output.WriteLine("game-index build [--game-root <安装目录>]  建立或复用本机的游戏本体索引快照");
+            output.WriteLine("  省略 --game-root 时检查 Steam 和 EA App 的常见安装位置。");
+        }
         if ((command is null or "config") && (subcommand is null or "show"))
             output.WriteLine("config show  查看目录设置和可用性。例：Sims4ModSieve.Cli config show");
         if ((command is null or "config") && (subcommand is null or "set-mods"))

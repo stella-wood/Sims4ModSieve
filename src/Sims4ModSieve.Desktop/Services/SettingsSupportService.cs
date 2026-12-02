@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
+using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Settings;
 
@@ -24,10 +25,11 @@ public sealed partial class SettingsSupportService
     private readonly Action<string> openTarget;
     private readonly Action<string> copyText;
     private readonly Func<Stream?> openSupporters;
+    private readonly Func<string?> findDefaultGameFolder;
 
     public SettingsSupportService(string? localApplicationData = null, string? documentsDirectory = null,
         string? applicationDirectory = null, Action<string>? openTarget = null, Action<string>? copyText = null,
-        Func<Stream?>? openSupporters = null)
+        Func<Stream?>? openSupporters = null, Func<string?>? findDefaultGameFolder = null)
     {
         LogDirectory = Path.Combine(localApplicationData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sims4ModSieve");
         this.documentsDirectory = documentsDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -36,6 +38,7 @@ public sealed partial class SettingsSupportService
         this.copyText = copyText ?? Clipboard.SetText;
         this.openSupporters = openSupporters ?? (() => typeof(SettingsSupportService).Assembly
             .GetManifestResourceStream("Sims4ModSieve.Desktop.Assets.supporters.json"));
+        this.findDefaultGameFolder = findDefaultGameFolder ?? (() => GamePackageInventory.FindDefaultInstallation().Root);
     }
 
     public void OpenRecycleBin() => openTarget("shell:RecycleBinFolder");
@@ -46,7 +49,8 @@ public sealed partial class SettingsSupportService
         ?? typeof(SettingsSupportService).Assembly.GetName().Version?.ToString() ?? string.Empty;
     public string SystemVersion => Environment.OSVersion.VersionString;
 
-    public string? FindDefaultFolder(string kind) => DuplicateSettingsStore.FindDefaultFolder(kind, documentsDirectory);
+    public string? FindDefaultFolder(string kind) => kind == "Game"
+        ? findDefaultGameFolder() : DuplicateSettingsStore.FindDefaultFolder(kind, documentsDirectory);
 
     public string GetApplicationLocationWarning(string? modsRoot, string? trayRoot, IEnumerable<string>? scanRoots = null)
     {
