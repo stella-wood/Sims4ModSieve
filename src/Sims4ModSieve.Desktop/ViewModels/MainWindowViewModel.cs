@@ -66,13 +66,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Func<DownloadedUpdate, Task>? startUpdate = null,
         long? conflictGroupingMemoryBudgetBytes = null,
         string? scanCacheDirectory = null,
-        Func<IReadOnlyList<ScanSource>, string?, Sims4ModSieve.Core.Health.HealthEnvironmentSnapshot>? readHealthEnvironment = null)
+        Func<IReadOnlyList<ScanSource>, string?, Sims4ModSieve.Core.Health.HealthEnvironmentSnapshot>? readHealthEnvironment = null,
+        Sims4ModSieve.Core.Packages.IPackageIndexReader? gameIndexReader = null)
     {
         this.duplicateRunService = duplicateRunService;
         this.conflictDetailsCopy = conflictDetailsCopy ?? System.Windows.Clipboard.SetText;
         this.resultSession = resultSession ?? new DuplicateResultSession();
         this.folderPicker = folderPicker;
         this.settingsStore = settingsStore;
+        gameResourceIndex = settingsStore is DuplicateSettingsStore gameSettings ? new(gameSettings.DataDirectory) : null;
+        this.gameIndexReader = gameIndexReader;
         this.settingsSupport = settingsSupport ?? new SettingsSupportService();
         this.fileManagementStore = fileManagementStore ?? new FileManagementStore(
             settingsStore is DuplicateSettingsStore diskSettings ? diskSettings.DataDirectory : null);
@@ -217,6 +220,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(CanEditSources));
             OnPropertyChanged(nameof(CanEditFileManagement));
             OnPropertyChanged(nameof(CanSearchDuplicateResults));
+            OnPropertyChanged(nameof(CanEditGameIndexSettings));
             RefreshCommands();
         }
     }
@@ -369,6 +373,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public void RefreshSavedFolders()
     {
         if (!IsBusy && settingsStore is DuplicateSettingsStore) ReadSavedSettings();
+        if (!IsBusy && IsSettingsVisible && IsFoldersSettings) RefreshGameIndexStatus();
     }
 
     private void ReadSavedSettings()
@@ -390,6 +395,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SetProperty(ref duplicateHashConcurrency, concurrency, nameof(DuplicateHashConcurrency));
         ModsRoot = NormalizePathOrNull(settings?.ModsRoot) ?? settingsSupport.FindDefaultFolder("Mods");
         TrayRoot = NormalizePathOrNull(settings?.TrayRoot);
+        ApplyGameIndexSettings(settings);
         RefreshAvailability();
     }
 
@@ -906,7 +912,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 next = disk.Update(update);
             else
             {
-                next = update(new DuplicateSettings(ModsRoot, [], TrayRoot) { HashConcurrency = DuplicateHashConcurrency });
+                next = update(new DuplicateSettings(ModsRoot, [], TrayRoot)
+                {
+                    HashConcurrency = DuplicateHashConcurrency, UseGameBaseInfo = UseGameBaseInfo, GameRoot = savedGameRoot,
+                });
                 settingsStore.Save(next);
             }
             ApplySavedSettings(next);

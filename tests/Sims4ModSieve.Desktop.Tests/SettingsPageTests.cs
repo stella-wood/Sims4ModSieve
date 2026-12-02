@@ -10,8 +10,12 @@ using System.Windows.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Tests.Packages;
 using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
+using Sims4ModSieve.Packages;
+using ResourceKey = Sims4ModSieve.Core.Packages.ResourceKey;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
 using static Sims4ModSieve.Desktop.Tests.SettingsViewModelTests;
 
@@ -20,6 +24,166 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class SettingsPageTests
 {
+    [TestMethod]
+    public Task GameIndexCardBuildsOnRequestAndShowsTheSavedSnapshotWhenOffline() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var unavailable = Path.Combine(files.Root, "游戏安装路径很长时只显示部分路径", "Unavailable");
+        var invalid = files.Folder("Not the game");
+        var root = files.Folder("Game");
+        var gameData = files.Folder("Game", "Data");
+        File.WriteAllBytes(Path.Combine(gameData, "base.package"), new DbpfFixtureBuilder().AddResource().Build());
+        var exePath = Path.Combine(files.Folder("Game", "Game", "Bin"), "TS4_x64.exe");
+        File.Copy(typeof(SettingsPageTests).Assembly.Location, exePath);
+        var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(exePath).FileVersion;
+        files.Store.Update(current => current with { GameRoot = unavailable });
+        var reader = new WaitingIndexReader();
+        var picker = new Picker(null, invalid, root);
+        string? defaultRoot = root;
+        var openedFolders = new List<string>();
+        var support = new SettingsSupportService(files.Root, files.Folder("Documents"), openTarget: openedFolders.Add,
+            findDefaultGameFolder: () => defaultRoot);
+        var model = files.Model(picker, support: support, gameIndexReader: reader);
+        var window = new MainWindow(model) { Width = 1180, Height = 780 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            Assert.IsFalse(reader.Started.Task.IsCompleted);
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<SettingsPage>(window).Single();
+            var toggle = (ToggleButton)page.FindName("UseGameInfoSwitch");
+            var choose = (Button)page.FindName("ChooseGameLocationButton");
+            var status = (Button)page.FindName("GameSnapshotInfo");
+            var path = (TextBlock)page.FindName("GameInstallPath");
+            var find = (Button)page.FindName("FindGameLocationButton");
+            var open = (Button)page.FindName("OpenGameLocationButton");
+            var candidate = (ContentControl)page.FindName("GameFolderCandidate");
+            Assert.AreEqual(true, toggle.IsChecked);
+            Assert.AreEqual("使用游戏本体信息", new ToggleButtonAutomationPeer(toggle).GetName());
+            Assert.AreEqual(TextTrimming.CharacterEllipsis, path.TextTrimming);
+            Assert.AreEqual(unavailable, path.ToolTip);
+            Assert.AreEqual(GameIndexStatus.NoInformation, status.ToolTip);
+            Assert.IsFalse(reader.Started.Task.IsCompleted);
+
+            AssertHitRectangle(toggle);
+            AssertHitRectangle(choose);
+            AssertHitRectangle(find);
+            AssertHitRectangle(status);
+            AssertHitRectangle(open);
+            Assert.IsNull(page.FindName("ReadGameIndexButton"));
+            status.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.IsNull(page.FindName("GameSnapshotPopup"));
+            Assert.IsFalse(reader.Started.Task.IsCompleted);
+            SaveReview(window, "game-index-folders.png");
+            choose.Command.Execute(null);
+            Assert.AreEqual(unavailable, files.Store.Load()!.GameRoot);
+            choose.Command.Execute(null);
+            Assert.AreEqual(unavailable, files.Store.Load()!.GameRoot);
+            StringAssert.Contains(model.GameIndexFeedback, "Data");
+            choose.Command.Execute(null);
+            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
+            Assert.AreEqual(root, path.ToolTip);
+            Assert.IsFalse(reader.Started.Task.IsCompleted);
+
+            open.Command.Execute(null);
+            CollectionAssert.AreEqual(new[] { root }, openedFolders.ToArray());
+            var alternate = files.Folder("Another installation with a long path", "Data");
+            defaultRoot = Path.GetDirectoryName(alternate);
+            find.Command.Execute(find.CommandParameter);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(candidate.IsVisible);
+            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
+            var candidatePath = Descendants<TextBlock>(candidate).Single(text => Equals(text.ToolTip, defaultRoot));
+            Assert.AreEqual(TextTrimming.CharacterEllipsis, candidatePath.TextTrimming);
+            model.CancelDefaultFolderCandidateCommand.Execute(null);
+            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
+            find.Command.Execute(find.CommandParameter);
+            model.ApplyDefaultFolderCandidateCommand.Execute(null);
+            Assert.AreEqual(defaultRoot, files.Store.Load()!.GameRoot);
+            defaultRoot = root;
+            find.Command.Execute(find.CommandParameter);
+            model.ApplyDefaultFolderCandidateCommand.Execute(null);
+            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
+
+            var reading = model.ReadGameIndexCommand.ExecuteAsync();
+            await reader.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("第一次读取游戏本体，以后不用", status.ToolTip);
+            Assert.IsTrue(model.CancelScanCommand.CanExecute(null));
+            Assert.IsFalse(model.ReadGameIndexCommand.CanExecute(null) || choose.IsEnabled || toggle.IsEnabled);
+            SaveReview(window, "game-index-reading.png");
+            reader.Release.TrySetResult();
+            await reading;
+            StringAssert.Contains((string)status.ToolTip, $"版本 {version} · 读取于 ");
+            SaveReview(window, "game-index-ready.png");
+
+            Directory.Move(root, Path.Combine(files.Root, "Offline"));
+            await model.ReadGameIndexCommand.ExecuteAsync();
+            StringAssert.Contains((string)status.ToolTip, $"用的是上次读取的游戏本体信息（版本 {version}）");
+            Assert.AreEqual(string.Empty, model.GameIndexFeedback);
+            Assert.AreEqual(1, reader.ReadCount);
+            SaveReview(window, "game-index-offline.png");
+
+            var provider = (IToggleProvider)new ToggleButtonAutomationPeer(toggle).GetPattern(PatternInterface.Toggle)!;
+            provider.Toggle();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(files.Store.Load()!.UseGameBaseInfo);
+            Assert.AreEqual(GameIndexStatus.NoInformation, status.ToolTip);
+            Assert.IsFalse(model.ReadGameIndexCommand.CanExecute(null));
+            provider.Toggle();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(files.Store.Load()!.UseGameBaseInfo);
+            StringAssert.Contains((string)status.ToolTip, "上次读取");
+        }
+        finally
+        {
+            reader.Release.TrySetResult();
+            window.Close();
+        }
+    });
+
+    [TestMethod]
+    public Task ClosingDuringGameIndexRebuildCancelsAndRetainsThePreviousSnapshot() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var root = files.Folder("Game");
+        var package = Path.Combine(files.Folder("Game", "Data"), "game.package");
+        var before = new ResourceKey(1, 0, 1);
+        var replacement = new ResourceKey(2, 0, 2);
+        File.WriteAllBytes(package, new DbpfFixtureBuilder().AddResource(type: before.Type, instanceLo: (uint)before.Instance).Build());
+        files.Store.Update(current => current with { GameRoot = root });
+        var index = new GameResourceIndex(files.Store.DataDirectory);
+        var original = await index.RefreshAsync(root, LlamaLogicPackageIndexReader.CreateDefault());
+        File.WriteAllBytes(package, new DbpfFixtureBuilder().AddResource(type: replacement.Type, instanceLo: (uint)replacement.Instance)
+            .AddResource(type: replacement.Type, instanceLo: 3).Build());
+
+        var reader = new WaitingIndexReader();
+        var model = files.Model(gameIndexReader: reader);
+        var window = new MainWindow(model);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.Closed += (_, _) => closed.TrySetResult();
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            model.OpenSettingsCommand.Execute(null);
+            var reading = model.ReadGameIndexCommand.ExecuteAsync();
+            await reader.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            window.Close();
+            await reading;
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var matches = index.FindPresent([before, replacement]);
+            Assert.IsNotNull(matches);
+            Assert.AreEqual(original.Snapshot, matches.Snapshot);
+            Assert.IsTrue(matches.PresentKeys.SetEquals([before]));
+        }
+        finally
+        {
+            reader.Release.TrySetResult();
+            if (!closed.Task.IsCompleted) window.Close();
+        }
+    });
+
     [TestMethod]
     public Task CachePageDisablesClearDuringScanAndRefreshesSizeOnlyAfterConfirmation() => WpfTestHost.RunAsync(async () =>
     {
@@ -641,6 +805,21 @@ public sealed class SettingsPageTests
             Assert.IsNotNull(hit, control.Name);
             while (hit is not null && !ReferenceEquals(hit, control)) hit = VisualTreeHelper.GetParent(hit);
             Assert.AreSame(control, hit, control.Name);
+        }
+    }
+
+    private sealed class WaitingIndexReader : IPackageIndexReader
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int ReadCount { get; private set; }
+
+        public async Task<PackageReadResult> ReadIndexAsync(string packagePath, CancellationToken cancellationToken = default)
+        {
+            ReadCount++;
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return await LlamaLogicPackageIndexReader.CreateDefault().ReadIndexAsync(packagePath, cancellationToken);
         }
     }
 

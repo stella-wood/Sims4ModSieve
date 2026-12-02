@@ -13,6 +13,17 @@
         <Thickness x:Key="ScanConcurrencyInfoGap">2,0,0,0</Thickness>
         <Thickness x:Key="SettingsSectionGap">0,36,0,0</Thickness>
         <Thickness x:Key="SettingsGroupRowInset">0,16,0,16</Thickness>
+        <Thickness x:Key="SettingsGroupHeadingGap">0,15,0,0</Thickness>
+        <Thickness x:Key="SettingsRowActionGap">8,0,0,0</Thickness>
+        <Thickness x:Key="SettingsFolderSearchTopGap">0,10,0,0</Thickness>
+        <sys:Double x:Key="GameInstallPathMaxWidth">232</sys:Double>
+        <Geometry x:Key="SettingsInfoGlyph">F0 M7,0 A7,7 0 1 1 7,14 A7,7 0 1 1 7,0 Z M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 Z M6.4,6 H7.6 V11 H6.4 Z M7,3 A0.7,0.7 0 1 1 7,4.4 A0.7,0.7 0 1 1 7,3 Z</Geometry>
+        <sys:Double x:Key="GameInfoSwitchWidth">36</sys:Double>
+        <sys:Double x:Key="GameInfoSwitchHeight">20</sys:Double>
+        <sys:Double x:Key="GameInfoSwitchThumbSize">14</sys:Double>
+        <Thickness x:Key="GameInfoSwitchInset">3</Thickness>
+        <CornerRadius x:Key="GameInfoSwitchRadius">10</CornerRadius>
+        <Thickness x:Key="GameInfoSwitchFocusStroke">1</Thickness>
         <Thickness x:Key="ExternalDisabledLabelGap">6,0,0,0</Thickness>
         <Thickness x:Key="ExternalDisabledLabelPadding">6,0</Thickness>
         <CornerRadius x:Key="RadiusS">2</CornerRadius>
@@ -54,6 +65,37 @@
         </Style>
         <Style x:Key="SettingsTitle" TargetType="TextBlock" BasedOn="{StaticResource SettingsTitleTextStyle}">
             <Setter Property="Margin" Value="0,0,0,38" />
+        </Style>
+        <Style x:Key="GameInfoSwitch" TargetType="ToggleButton">
+            <Setter Property="Width" Value="{StaticResource GameInfoSwitchWidth}" />
+            <Setter Property="Height" Value="{StaticResource GameInfoSwitchHeight}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Track" Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="{StaticResource GameInfoSwitchFocusStroke}" CornerRadius="{StaticResource GameInfoSwitchRadius}"
+                                    IsHitTestVisible="False" />
+                            <Ellipse x:Name="Thumb" Fill="{StaticResource SurfaceBrush}" Width="{StaticResource GameInfoSwitchThumbSize}"
+                                     Height="{StaticResource GameInfoSwitchThumbSize}" Margin="{StaticResource GameInfoSwitchInset}"
+                                     HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="SettingsButton" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -323,7 +365,18 @@
         </Style>
         <DataTemplate x:Key="FolderCandidateTemplate">
             <StackPanel Margin="0,8,0,0">
-                <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}" />
+                <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Kind}" Value="Game">
+                                    <Setter Property="MaxWidth" Value="{StaticResource GameInstallPathMaxWidth}" />
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <WrapPanel HorizontalAlignment="Right">
                     <Button Content="使用此目录" Style="{StaticResource SettingsTextButton}" Margin="0,0,14,0"
                             Command="{Binding DataContext.ApplyDefaultFolderCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
@@ -584,6 +637,56 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+                    <TextBlock Text="游戏本体" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
+                    <Border x:Name="GameIndexGroup" Style="{StaticResource SettingsGroup}" Margin="{StaticResource SettingsGroupHeadingGap}">
+                        <StackPanel>
+                            <Grid Margin="{StaticResource SettingsGroupRowInset}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="使用游戏本体信息" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                                    <Button x:Name="GameSnapshotInfo" Style="{StaticResource BareIconButtonStyle}"
+                                            Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}"
+                                            Margin="{StaticResource ScanConcurrencyInfoGap}" Background="Transparent"
+                                            AutomationProperties.Name="游戏本体快照状态" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
+                                            ToolTip="{Binding GameIndexStatusText}">
+                                        <Path Data="{StaticResource SettingsInfoGlyph}" Width="{StaticResource ScanConcurrencyInfoSize}"
+                                              Height="{StaticResource ScanConcurrencyInfoSize}" Fill="{StaticResource MutedBrush}" Stretch="Uniform"
+                                              IsHitTestVisible="False" />
+                                    </Button>
+                                </StackPanel>
+                                <ToggleButton Grid.Column="1" x:Name="UseGameInfoSwitch" Style="{StaticResource GameInfoSwitch}"
+                                              AutomationProperties.Name="使用游戏本体信息" IsEnabled="{Binding CanEditGameIndexSettings}"
+                                              IsChecked="{Binding UseGameBaseInfo, Mode=TwoWay}" />
+                            </Grid>
+                            <Border Style="{StaticResource SettingsGroupDivider}" />
+                            <Grid Margin="{StaticResource SettingsGroupRowInset}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="游戏安装位置" Style="{StaticResource SettingsLabel}" VerticalAlignment="Top" />
+                                <StackPanel Grid.Column="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="GameInstallPath" Text="{Binding GameInstallRootDisplay}" ToolTip="{Binding GameInstallRoot}"
+                                                   Style="{StaticResource SettingsPath}" MaxWidth="{StaticResource GameInstallPathMaxWidth}" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Button x:Name="OpenGameLocationButton" Content="打开文件夹" Style="{StaticResource SettingsButton}"
+                                                    AutomationProperties.Name="打开游戏文件夹" Command="{Binding OpenGameFolderCommand}"
+                                                    Visibility="{Binding HasGameInstallRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Button x:Name="ChooseGameLocationButton" Content="{Binding ChooseGameRootText}" Style="{StaticResource SettingsButton}"
+                                                    Margin="{StaticResource SettingsRowActionGap}" AutomationProperties.Name="选择游戏安装位置"
+                                                    Command="{Binding ChooseGameRootCommand}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button x:Name="FindGameLocationButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}"
+                                            HorizontalAlignment="Right" Margin="{StaticResource SettingsFolderSearchTopGap}"
+                                            AutomationProperties.Name="重新查找默认游戏安装位置"
+                                            Command="{Binding FindDefaultFolderCommand}" CommandParameter="Game" />
+                                    <TextBlock Text="{Binding GameIndexFeedback}" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" />
+                                    <ContentControl x:Name="GameFolderCandidate" Content="{Binding FolderCandidate}" ContentTemplate="{StaticResource FolderCandidateTemplate}"
+                                                    Visibility="{Binding HasGameFolderCandidate, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                     <TextBlock Text="扫描性能" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
                     <Border x:Name="ScanPerformanceGroup" Style="{StaticResource SettingsGroup}" Margin="0,15,0,0">
                         <StackPanel>
@@ -603,7 +706,7 @@
                                                 <Path Width="{StaticResource ScanConcurrencyInfoSize}" Height="{StaticResource ScanConcurrencyInfoSize}"
                                                       HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0"
                                                       Fill="{StaticResource MutedBrush}" Stretch="Uniform" IsHitTestVisible="False"
-                                                      Data="F0 M7,0 A7,7 0 1 1 7,14 A7,7 0 1 1 7,0 Z M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 Z M6.4,6 H7.6 V11 H6.4 Z M7,3 A0.7,0.7 0 1 1 7,4.4 A0.7,0.7 0 1 1 7,3 Z" />
+                                                      Data="{StaticResource SettingsInfoGlyph}" />
                                             </Grid>
                                         </Button>
                                     </StackPanel>

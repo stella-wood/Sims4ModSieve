@@ -127,6 +127,7 @@ public sealed partial class MainWindowViewModel
     public DefaultFolderCandidate? FolderCandidate => defaultFolderCandidate;
     public bool HasModsFolderCandidate => defaultFolderCandidate?.Kind == "Mods";
     public bool HasTrayFolderCandidate => defaultFolderCandidate?.Kind == "Tray";
+    public bool HasGameFolderCandidate => defaultFolderCandidate?.Kind == "Game";
 
     private RelayCommand SettingsCommand(Action action) => new(_ =>
     {
@@ -148,10 +149,11 @@ public sealed partial class MainWindowViewModel
         }, _ => !IsBusy);
         ChangeDefaultModsRootCommand = SettingsCommand(ChangeDefaultModsRoot);
         ChangeTrayRootCommand = SettingsCommand(ChangeTrayRoot);
+        InitializeGameIndexSettings();
         ClearTrayRootCommand = SettingsCommand(ClearTrayRoot);
         FindDefaultFolderCommand = new(kind =>
         {
-            if (!IsBusy && kind is "Mods" or "Tray") FindDefaultFolder((string)kind);
+            if (!IsBusy && kind is "Mods" or "Tray" or "Game") FindDefaultFolder((string)kind);
         }, _ => !IsBusy);
         ApplyDefaultFolderCandidateCommand = SettingsCommand(ApplyDefaultFolderCandidate);
         CancelDefaultFolderCandidateCommand = SettingsCommand(CancelDefaultFolderCandidate);
@@ -214,7 +216,11 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
         if (IsDiagnosticsSettings) RefreshDiagnosticsCommand.Execute(null);
         if (IsFileManagementSettings) StartFileManagementRefresh();
-        if (IsFoldersSettings) RefreshCacheSize();
+        if (IsFoldersSettings)
+        {
+            RefreshCacheSize();
+            RefreshGameIndexStatus();
+        }
     }
 
     private void SelectSettingsSection(string? section)
@@ -229,7 +235,11 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(IsFileManagementSettings));
         if (IsDiagnosticsSettings) RefreshDiagnosticsCommand.Execute(null);
         if (IsFileManagementSettings) StartFileManagementRefresh();
-        if (IsFoldersSettings) RefreshCacheSize();
+        if (IsFoldersSettings)
+        {
+            RefreshCacheSize();
+            RefreshGameIndexStatus();
+        }
     }
 
     private void RefreshCacheSize()
@@ -313,7 +323,8 @@ public sealed partial class MainWindowViewModel
 
     private void ApplyDefaultFolderCandidate()
     {
-        if (defaultFolderCandidate is { } candidate) SaveFolder(candidate.Kind, candidate.Path);
+        if (defaultFolderCandidate is { Kind: "Game" } game) SaveGameRoot(game.Path);
+        else if (defaultFolderCandidate is { } candidate) SaveFolder(candidate.Kind, candidate.Path);
     }
 
     private void CancelDefaultFolderCandidate()
@@ -327,6 +338,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(FolderCandidate));
         OnPropertyChanged(nameof(HasModsFolderCandidate));
         OnPropertyChanged(nameof(HasTrayFolderCandidate));
+        OnPropertyChanged(nameof(HasGameFolderCandidate));
     }
 
     public async Task RefreshDiagnosticsAsync()
@@ -359,7 +371,8 @@ public sealed partial class MainWindowViewModel
     private void SetFolderFeedback(string kind, string message)
     {
         if (kind == "Mods") ModsFolderFeedback = message;
-        else TrayFolderFeedback = message;
+        else if (kind == "Tray") TrayFolderFeedback = message;
+        else GameIndexFeedback = message;
     }
 
     private void RunFolderOperation(string kind, Action action)
@@ -385,5 +398,8 @@ public sealed partial class MainWindowViewModel
         CopyDiagnosticsCommand?.RaiseCanExecuteChanged();
         CopyScanTimingCommand?.RaiseCanExecuteChanged();
         ClearCacheCommand?.RaiseCanExecuteChanged();
+        ChooseGameRootCommand?.RaiseCanExecuteChanged();
+        OpenGameFolderCommand?.RaiseCanExecuteChanged();
+        ReadGameIndexCommand?.RaiseCanExecuteChanged();
     }
 }

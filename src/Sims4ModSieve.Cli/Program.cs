@@ -3,4 +3,17 @@ using Sims4ModSieve.Cli;
 using Sims4ModSieve.Core.Settings;
 
 Console.OutputEncoding = new UTF8Encoding(false);
-return await CliCommands.RunAsync(args, new DuplicateSettingsStore(), Console.Out, Console.Error);
+var settings = new DuplicateSettingsStore();
+if (args is not ["game-index", "build", ..])
+    return await CliCommands.RunAsync(args, settings, Console.Out, Console.Error);
+
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += OnCancel;
+try { return await CliCommands.RunAsync(args, settings, Console.Out, Console.Error, cancellationToken: cancellation.Token); }
+finally { Console.CancelKeyPress -= OnCancel; }
+
+void OnCancel(object? sender, ConsoleCancelEventArgs eventArgs)
+{
+    eventArgs.Cancel = true;
+    cancellation.Cancel();
+}

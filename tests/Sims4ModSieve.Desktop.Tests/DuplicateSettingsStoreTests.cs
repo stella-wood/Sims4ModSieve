@@ -10,6 +10,26 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class DuplicateSettingsStoreTests
 {
     [TestMethod]
+    public void GameIndexDefaultsOnAndSettingsUpdatesPreserveTheSavedChoice()
+    {
+        using var files = new SettingsViewModelTests.Scenario();
+        var path = Path.Combine(files.Folder("Sims4ModSieve"), "duplicate-settings.json");
+        File.WriteAllText(path, "{\"ModsRoot\":null,\"Sources\":[]}");
+        var settings = files.Store.Load();
+        Assert.IsNotNull(settings);
+        Assert.IsTrue(settings.UseGameBaseInfo);
+        Assert.IsNull(settings.GameRoot);
+
+        var game = files.Folder("Game");
+        files.Store.Update(current => current with { UseGameBaseInfo = false, GameRoot = game });
+        files.Store.Update(current => current with { TrayRoot = files.Folder("Tray") });
+        var reopened = new DuplicateSettingsStore(files.Root).Load();
+        Assert.IsNotNull(reopened);
+        Assert.IsFalse(reopened.UseGameBaseInfo);
+        Assert.AreEqual(game, reopened.GameRoot);
+    }
+
+    [TestMethod]
     public void LegacySettingsWithoutTrayStillLoad()
     {
         using var files = new SettingsViewModelTests.Scenario();
