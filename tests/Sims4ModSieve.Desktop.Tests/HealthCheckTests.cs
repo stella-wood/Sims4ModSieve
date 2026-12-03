@@ -1,15 +1,23 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Scripts;
 using Sims4ModSieve.Core.Settings;
+using Sims4ModSieve.Core.Tests;
+using Sims4ModSieve.Core.Tests.Packages;
+using Sims4ModSieve.Core.Tray;
 using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
+using Sims4ModSieve.Packages;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
 
 namespace Sims4ModSieve.Desktop.Tests;
@@ -19,6 +27,70 @@ public sealed class HealthCheckTests
 {
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+
+    [TestMethod]
+    public Task CheckedTrayUsesUnselectedModsAndRendersReadOnlyMissingDetails() => WpfTestHost.RunAsync(async () =>
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var selected = temp.CreateDirectory("Mods", "selected");
+        var tray = temp.CreateDirectory("Tray");
+        var settings = new DuplicateSettingsStore(temp.CreateDirectory("settings"));
+        var game = temp.CreateDirectory("game");
+        settings.Save(new(mods, [], tray) { GameRoot = game });
+        var mod = temp.WriteBytes("Mods/other/skin.package",
+            new DbpfFixtureBuilder().AddResource(type: 0x0354796A, instanceLo: 42).Build());
+        temp.WriteBytes("game/Data/base.package",
+            new DbpfFixtureBuilder().AddResource(type: 0x0354796A, instanceLo: 100).Build());
+        // 一条家庭记录，SimData.field_10 的肤色编号为 42。
+        var household = temp.WriteBytes("Tray/0x0!0x12.householdbinary", [1, 0, 0, 0, 6, 0, 0, 0, 10, 4, 50, 2, 80, 42]);
+        await new GameResourceIndex(settings.DataDirectory).RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
+        using var fixture = new Fixture();
+        string? openedFolder = null;
+        var model = new MainWindowViewModel(fixture.Duplicates, new FolderPicker(), settings,
+            settingsSupport: new(openTarget: path => openedFolder = path),
+            readHealthEnvironment: (_, _) => new([]));
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        model.ConflictSources[0].IsEnabled = false;
+        model.ConflictSources.Add(new(selected));
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            var trayReport = model.HealthReport!.Tray!;
+            Assert.AreEqual(0, trayReport.PossiblyMissingEntryCount);
+            Assert.AreEqual(mod, trayReport.Entries.Single().References.Single().Match.ModPackages.Single());
+            Assert.IsFalse(model.HealthRows.OfType<HealthTrayHeader>().Any());
+
+            File.Move(mod, mod + ".off");
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(1, model.HealthReport!.Tray!.PossiblyMissingEntryCount);
+            Assert.IsFalse(model.HealthReport.HasNoProblems);
+            var row = model.HealthRows.OfType<HealthTrayEntryRow>().Single();
+            Assert.AreEqual(TrayEntryType.Household, row.CheckedEntry.Entry.Type);
+            var expander = Descendants<Expander>(window).Single(control => ReferenceEquals(control.DataContext, row));
+            Assert.IsNull(expander.ContextMenu);
+            var expand = (IExpandCollapseProvider)new ExpanderAutomationPeer(expander).GetPattern(PatternInterface.ExpandCollapse)!;
+            expand.Expand();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(Descendants<TextBlock>(expander).Any(text => text.IsVisible && text.Text == "肤色 · 0x000000000000002A · 1 次"));
+            var openFolder = Descendants<Button>(window).Single(button => button.IsVisible
+                && AutomationProperties.GetName(button) == "打开图库文件夹");
+            openFolder.Command.Execute(openFolder.CommandParameter);
+            Assert.AreEqual(tray, openedFolder);
+
+            var checkbox = Descendants<CheckBox>(window).Single(control => AutomationProperties.GetName(control) == "检查图库");
+            Assert.IsTrue(checkbox.IsVisible);
+            ((IToggleProvider)new CheckBoxAutomationPeer(checkbox).GetPattern(PatternInterface.Toggle)!).Toggle();
+            Assert.IsFalse(model.CheckTrayInHealth);
+            await model.StartHealthScanCommand.ExecuteAsync();
+            Assert.IsNull(model.HealthReport!.Tray);
+            Assert.IsTrue(File.Exists(household) && File.Exists(mod + ".off"));
+        }
+        finally { window.Close(); }
+    });
 
     [TestMethod]
     public Task HealthScanSkipsContentComparisonAndWholeFileHashAndKeepsBasicResults() => WpfTestHost.RunAsync(async () =>

@@ -3,6 +3,7 @@ using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Diagnostics;
 using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Core.Conflicts;
 
@@ -73,9 +74,10 @@ public sealed class PackageConflictScanner(
 
         var health = request.CollectHealthData ? new HealthDiscoveryCollector(
             PathRules.Normalize(applicationDirectory ?? AppContext.BaseDirectory)) : null;
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { PackageExtension };
         var discovered = _discovery.DiscoverFiles(
             validSources,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { PackageExtension },
+            extensions,
             sourceIssues,
             progress is null
                 ? null
@@ -84,29 +86,56 @@ public sealed class PackageConflictScanner(
                     message,
                     DiscoveredPackageCount: count)),
             cancellationToken, health: health);
+        var healthDiscovery = health?.Snapshot();
+        Dictionary<string, DiscoveredFile> modsFiles = new(PathRules.Comparer);
+        var modsComplete = false;
+        if (request.TrayMods is { ModsRoot: { } modsRoot })
+        {
+            var root = PathRules.Normalize(modsRoot);
+            if (validSources.Any(source => PathRules.IsWithin(root, source.Path))
+                && healthDiscovery?.Directories.Any(directory => PathRules.Comparer.Equals(directory.Path, root)) == true)
+            {
+                modsFiles = discovered.Where(file => PathRules.IsWithin(file.Key, root))
+                    .ToDictionary(file => file.Key, file => file.Value, PathRules.Comparer);
+                modsComplete = !sourceIssues.Any(issue => PathRules.IsWithin(issue.Path, root))
+                    && !healthDiscovery.SkippedPaths.Any(path => PathRules.IsWithin(path, root));
+            }
+            else
+            {
+                // 补齐整个 Mods 的发现范围。重叠的 package 在下面合并后只读一次。
+                var modsIssues = new List<ScanIssue>();
+                var modsSources = _discovery.ValidateSources(
+                    SourceFileDiscovery.NormalizeSources([new(root, root, true, 0, "Mods")], modsIssues), modsIssues);
+                modsFiles = _discovery.DiscoverFiles(modsSources, extensions, modsIssues, null, cancellationToken);
+                modsComplete = modsSources.Count != 0 && modsIssues.Count == 0;
+            }
+        }
+        var allFiles = request.TrayMods is null ? discovered : discovered.Concat(modsFiles)
+            .DistinctBy(file => file.Key, PathRules.Comparer)
+            .ToDictionary(file => file.Key, file => file.Value, PathRules.Comparer);
 
         if (request.Options is { } options)
         {
             parallelism = ScanConcurrencyDecision.Resolve("package 索引", options.Concurrency, options.StorageProfile,
-                discovered.Values.Select(file => file.DiscoveryRoot), cancellationToken, options.ConcurrencyDecided,
+                allFiles.Values.Select(file => file.DiscoveryRoot), cancellationToken, options.ConcurrencyDecided,
                 request.MaxDegreeOfParallelism, ssdAutoLimit: DuplicateHashConcurrencyPolicy.PackageSsdAutoLimit);
         }
 
-        var bytes = ScanPerformance.CurrentStage is null ? 0 : discovered.Values.Sum(file => file.DiscoveredStamp.Length);
+        var bytes = ScanPerformance.CurrentStage is null ? 0 : allFiles.Values.Sum(file => file.DiscoveredStamp.Length);
         if (discoveryTiming is not null)
         {
-            discoveryTiming.Files = discovered.Count;
+            discoveryTiming.Files = allFiles.Count;
             discoveryTiming.Bytes = bytes;
         }
         discoveryTiming?.Dispose();
         using var indexTiming = ScanPerformance.Measure("Package · 排序和读取索引", parallelism);
         if (indexTiming is not null)
         {
-            indexTiming.Files = discovered.Count;
+            indexTiming.Files = allFiles.Count;
             indexTiming.Bytes = bytes;
         }
         // 读取顺序与并发完成顺序都不影响结果：每个结果写回自己在这个数组里的位置。
-        var packagePaths = discovered.Keys
+        var packagePaths = allFiles.Keys
             .OrderBy(path => path, PathRules.OrderComparer)
             .ToArray();
         var results = await ReadIndexesAsync(packagePaths, parallelism, progress, cancellationToken)
@@ -129,10 +158,24 @@ public sealed class PackageConflictScanner(
         var issues = sourceIssues.Select(FromScanIssue).ToList();
         var incomplete = new List<string>();
         var analyzed = new List<AnalyzedPackage>();
+        var modResources = new Dictionary<ulong, List<TrayModResource>>();
         for (var index = 0; index < packagePaths.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var path = packagePaths[index];
             var outcome = results[index];
+            if (request.TrayMods is { } tray && modsFiles.ContainsKey(path))
+            {
+                if (outcome.Summary is not { } summary) modsComplete = false;
+                else foreach (var entry in EnumerateWithCancellation(summary.Resources, cancellationToken))
+                {
+                    if (entry.Compression == PackageCompression.Deleted || !tray.Instances.Contains(entry.Key.Instance)) continue;
+                    if (!modResources.TryGetValue(entry.Key.Instance, out var resources))
+                        modResources[entry.Key.Instance] = resources = [];
+                    resources.Add(new(entry.Key.Type, path));
+                }
+            }
+            if (!discovered.ContainsKey(path)) continue;
             if (outcome.Summary is not null)
             {
                 // 以发现阶段规范化后的路径为准，不依赖读取器怎样拼写路径。
@@ -150,13 +193,15 @@ public sealed class PackageConflictScanner(
             startedAt,
             DateTime.UtcNow,
             ReadOnlyLists.Freeze(sourceSnapshots),
-            packagePaths.Length,
+            discovered.Count,
             analyzed.Count,
             ReadOnlyLists.Freeze(incomplete),
             candidates,
             OrderIssues(issues))
         {
-            HealthDiscovery = health?.Snapshot(),
+            HealthDiscovery = healthDiscovery,
+            TrayMods = request.TrayMods is null ? null : new(modResources.ToDictionary(pair => pair.Key,
+                pair => (IReadOnlyList<TrayModResource>)pair.Value.Distinct().ToArray()), modsComplete),
             ToolingMetadataTypes = EnumerateWithCancellation(analyzed, cancellationToken)
                 .SelectMany(package => package.Summary.ToolingMetadataTypes).ToFrozenSet(),
             ResourceInventories = ReadOnlyLists.Freeze(EnumerateWithCancellation(analyzed, cancellationToken)

@@ -15,6 +15,42 @@ namespace Sims4ModSieve.Packages.Tests;
 public sealed class GameResourceIndexTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task FindPresentInstancesIgnoresGroupAndSupportsLegacySnapshots(bool legacy)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        const ulong instance = 0xFF95D3B6ABEDEA38;
+        const uint type = 0xC0DB5AE7;
+        WritePackage(temp, "game/Data/base.package", new(type, 8, instance), new(type, 20, instance));
+        var index = new GameResourceIndex(data);
+        await index.RefreshAsync(root, new ObservedReader());
+        if (legacy)
+        {
+            using var connection = new SqliteConnection($"Data Source={Path.Combine(data, "cache", "game-index.sqlite3")};Pooling=False");
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DROP INDEX resource_keys_instance; PRAGMA user_version = 3;";
+            command.ExecuteNonQuery();
+        }
+
+        var queries = Enumerable.Range(1, 600).Select(i => new ResourceInstanceQuery((ulong)i, type)).ToHashSet();
+        queries.UnionWith([new(instance, type), new(instance, null), new(instance, 0x034AEECB)]);
+        var matches = index.FindPresentInstances(queries);
+
+        Assert.IsNotNull(matches);
+        Assert.AreEqual(!legacy, matches.Snapshot.IsComplete);
+        Assert.IsTrue(matches.PresentQueries.SetEquals([new(instance, type), new(instance, null)]));
+        if (legacy)
+        {
+            Assert.IsFalse((await index.RefreshAsync(root, new ObservedReader())).Reused);
+            Assert.IsTrue(index.FindPresentInstances(queries)!.Snapshot.IsComplete);
+        }
+    }
+
+    [TestMethod]
     public async Task BuildDeduplicatesAndQueriesUnsignedKeysAcrossBatches()
     {
         using var temp = new TempDirectory();

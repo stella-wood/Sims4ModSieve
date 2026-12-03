@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Core.Conflicts;
 
@@ -19,6 +20,7 @@ public sealed record PackageConflictScanRequest(
 {
     public ConflictScanOptions? Options { get; init; }
     public bool CollectHealthData { get; init; }
+    public (string? ModsRoot, IReadOnlySet<ulong> Instances)? TrayMods { get; init; }
 }
 
 public enum PackageConflictScanPhase
@@ -157,6 +159,7 @@ public sealed record PackageConflictScanReport(
     public int IncompletePackageCount => IncompletePackagePaths.Count;
 
     public HealthDiscoverySnapshot? HealthDiscovery { get; init; }
+    public TrayModIndex? TrayMods { get; init; }
 }
 
 internal static class ReadOnlyLists

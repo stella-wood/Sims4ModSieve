@@ -20,11 +20,12 @@ public static class TrayReader
     private const int MaxFileBytes = 32 * 1024 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public static IEnumerable<TrayEntry> Read(string trayRoot)
+    public static IEnumerable<TrayEntry> Read(string trayRoot, CancellationToken cancellationToken = default)
     {
         var groups = new SortedDictionary<ulong, List<(string Path, string Extension)>>();
         foreach (var path in Directory.EnumerateFiles(trayRoot))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var extension = Path.GetExtension(path).ToLowerInvariant();
             if (extension is not (".trayitem" or ".householdbinary" or ".blueprint" or ".room"
                 or ".hhi" or ".sgi" or ".bpi" or ".rmi") || !TryReadId(path, out var id))
@@ -36,7 +37,10 @@ public static class TrayReader
         }
 
         foreach (var (id, files) in groups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             yield return ReadEntry(id, files);
+        }
     }
 
     private static bool TryReadId(string path, out ulong id)

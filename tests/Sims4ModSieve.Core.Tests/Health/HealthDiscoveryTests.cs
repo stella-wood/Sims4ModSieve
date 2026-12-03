@@ -2,6 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Scripts;
 using Sims4ModSieve.Core.Tests.Conflicts;
 
@@ -10,6 +11,56 @@ namespace Sims4ModSieve.Core.Tests.Health;
 [TestClass]
 public sealed class HealthDiscoveryTests
 {
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TrayReadsEntireModsOnceWithoutExtendingTheHealthFindings(bool fullModsSelected)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var selected = temp.CreateDirectory("Mods", "selected");
+        var first = temp.WriteFile("Mods/selected/first.package", "index fixture");
+        var extra = temp.WriteFile("Mods/other/extra.package", "index fixture");
+        var disabled = temp.WriteFile("Mods/other/disabled.package.off", "index fixture");
+        var outside = temp.WriteFile("download/outside.package", "index fixture");
+        var key = new ResourceKey(0x034AEECB, 0, 0x229C);
+        var reader = new FakePackageIndexReader().WithIndex("first.package", key)
+            .WithIndex("extra.package", key with { Group = 2 }).WithIndex("outside.package", key);
+        var fileSystem = new ObservedFileSystem();
+
+        var report = await new PackageConflictScanner(fileSystem, reader).ScanAsync(
+            new([new("selection", fullModsSelected ? mods : selected), new("downloads", Path.GetDirectoryName(outside)!)])
+            {
+                CollectHealthData = true,
+                TrayMods = (mods, new HashSet<ulong> { key.Instance }),
+            });
+
+        Assert.IsTrue(report.TrayMods!.IsComplete);
+        CollectionAssert.AreEquivalent(new[] { first, extra },
+            report.TrayMods.Resources[key.Instance].Select(resource => resource.PackagePath).ToArray());
+        Assert.AreEqual(1, reader.ReadCounts[first]);
+        Assert.AreEqual(1, reader.ReadCounts[extra]);
+        Assert.IsFalse(reader.ReadCounts.ContainsKey(disabled));
+        Assert.AreEqual(fullModsSelected, report.ResourceInventories.Any(item => item.Path == extra));
+        if (fullModsSelected) Assert.IsTrue(fileSystem.Visits.Values.All(count => count == 1));
+    }
+
+    [TestMethod]
+    public async Task AFailedPackageInTheSupplementalModsScopeLeavesTheTrayIndexIncomplete()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Mods/unreadable.package", "damaged");
+        var reader = new FakePackageIndexReader().WithFailure("unreadable.package");
+        var report = await new PackageConflictScanner(new ObservedFileSystem(), reader).ScanAsync(new([])
+        {
+            CollectHealthData = true,
+            TrayMods = (mods, new HashSet<ulong> { 1 }),
+        });
+        Assert.IsFalse(report.TrayMods!.IsComplete);
+        Assert.IsEmpty(report.Issues);
+    }
+
     [TestMethod]
     public async Task CollectionKeepsNonModFilesWithoutExtraEnumerationOrContentReads()
     {

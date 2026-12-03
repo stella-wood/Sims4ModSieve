@@ -3,6 +3,9 @@ using System.IO;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Tray;
+using Microsoft.Data.Sqlite;
 using Sims4ModSieve.Desktop.Infrastructure;
 using Sims4ModSieve.Desktop.Services;
 using Microsoft.Win32;
@@ -17,6 +20,7 @@ public sealed partial class MainWindowViewModel
     private CancellationTokenSource? healthCancellation;
     private readonly Func<IReadOnlyList<ScanSource>, string?, HealthEnvironmentSnapshot> readHealthEnvironment;
     private HealthResultSession? lastDeleteHealthSession;
+    private bool checkTrayInHealth = true;
 
     public AsyncRelayCommand StartHealthScanCommand { get; private set; } = null!;
     public RelayCommand CancelHealthScanCommand { get; private set; } = null!;
@@ -26,6 +30,16 @@ public sealed partial class MainWindowViewModel
     public RelayCommand ToggleHealthFileEnabledCommand { get; private set; } = null!;
     public RelayCommand IgnoreHealthCommand { get; private set; } = null!;
     public RelayCommand ToggleShowIgnoredHealthCommand { get; private set; } = null!;
+    public RelayCommand OpenHealthTrayFolderCommand { get; private set; } = null!;
+    public bool CheckTrayInHealth
+    {
+        get => checkTrayInHealth;
+        set
+        {
+            if (!CanEditSources || !SetProperty(ref checkTrayInHealth, value)) return;
+            RaiseCanExecuteChanged(StartHealthScanCommand);
+        }
+    }
     public Task HealthFileActionTask { get; private set; } = Task.CompletedTask;
     public bool ShowIgnoredHealth => healthSession.ShowIgnored;
     public bool CanUndoHealthDelete => lastDeleteOwner == "health" && ReferenceEquals(lastDeleteHealthSession, healthSession) && fileActionService.CanUndoLastDelete;
@@ -50,7 +64,8 @@ public sealed partial class MainWindowViewModel
         {
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
             if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
-            return HealthReport is { Issues.Count: > 0 } && ShowHealthPlaceholder ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
+            return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
+                ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
         }
     }
     public string HealthStatus => healthSession.Status;
@@ -70,7 +85,16 @@ public sealed partial class MainWindowViewModel
         IgnoreHealthCommand = new(ToggleHealthIgnored);
         ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); RefreshHealthResults(); });
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
-            _ => FailHealthSession(healthSession), () => !IsBusy && ConflictSources.Any(source => source.IsEnabled));
+            _ => FailHealthSession(healthSession), () => !IsBusy
+                && (ConflictSources.Any(source => source.IsEnabled) || CheckTrayInHealth && HasTrayRoot));
+        OpenHealthTrayFolderCommand = new RelayCommand(_ =>
+        {
+            if (HealthReport?.Tray is not { } tray) return;
+            try { settingsSupport.OpenFolder(tray.TrayRoot); }
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
+                or UnauthorizedAccessException or ArgumentException)
+            { ShowHealthActionError("无法打开图库文件夹，请确认该位置仍然存在"); }
+        });
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>
         {
@@ -176,6 +200,9 @@ public sealed partial class MainWindowViewModel
         var sources = ConflictSources.Where(source => source.IsEnabled)
             .Select((source, index) => new ScanSource(source.Path, source.Path, true, index, source.Name)).ToArray();
         var modsRoot = ModsRoot;
+        var trayRoot = CheckTrayInHealth ? TrayRoot : null;
+        var useGameInfo = UseGameBaseInfo;
+        var configuredGameRoot = savedGameRoot;
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
         ResetHealthSession();
         var session = healthSession;
@@ -189,12 +216,37 @@ public sealed partial class MainWindowViewModel
         {
             var report = await Task.Run(async () =>
             {
+                var token = cancellation.Token;
+                var elapsed = Stopwatch.StartNew();
+                var trayEntries = Array.Empty<TrayEntry>();
+                var trayReadFailed = false;
+                if (trayRoot is not null)
+                {
+                    try { trayEntries = TrayReader.Read(trayRoot, token).ToArray(); }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                    { trayReadFailed = true; }
+                }
+                var queries = TrayCcCheck.CollectQueries(trayEntries, token);
                 var packages = await packageConflictScanner.ScanAsync(new(sources)
-                    { Options = options, CollectHealthData = true }, cancellationToken: cancellation.Token);
-                cancellation.Token.ThrowIfCancellationRequested();
-                var scripts = await scriptModuleScanner.ScanAsync(new(sources), cancellationToken: cancellation.Token);
-                cancellation.Token.ThrowIfCancellationRequested();
-                return CreateHealthReport(packages, scripts, sources, modsRoot, cancellation.Token);
+                {
+                    Options = options, CollectHealthData = true,
+                    TrayMods = queries.Count == 0 ? null : (modsRoot, queries.Select(query => query.Instance).ToHashSet()),
+                }, cancellationToken: token);
+                token.ThrowIfCancellationRequested();
+                var scripts = await scriptModuleScanner.ScanAsync(new(sources), cancellationToken: token);
+                token.ThrowIfCancellationRequested();
+                var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
+                if (trayRoot is null || trayEntries.Length == 0 && !trayReadFailed) return health;
+
+                var (gameMatches, gameInfo) = FindTrayGameMatches(queries, useGameInfo, configuredGameRoot, token);
+                var tray = TrayCcCheck.Compare(trayRoot, trayEntries, packages.TrayMods, gameMatches, gameInfo, token)
+                    with { Elapsed = elapsed.Elapsed, FolderReadFailed = trayReadFailed };
+                return health with
+                {
+                    Tray = tray,
+                    IsComplete = health.IsComplete && !trayReadFailed && tray.UnknownEntryCount == 0
+                        && !trayEntries.Any(entry => entry.Status != TrayReadStatus.Complete),
+                };
             }, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             PublishHealthReport(session, report);
@@ -219,6 +271,24 @@ public sealed partial class MainWindowViewModel
                 RefreshHealthResults();
             }
         }
+    }
+
+    private (IReadOnlySet<ResourceInstanceQuery>, TrayGameInfo) FindTrayGameMatches(
+        IReadOnlySet<ResourceInstanceQuery> queries, bool useGameInfo, string? configuredRoot, CancellationToken token)
+    {
+        if (!useGameInfo) return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Disabled);
+        if (queries.Count != 0)
+        {
+            try
+            {
+                if (gameResourceIndex?.FindPresentInstances(queries, token) is { } matches
+                    && (configuredRoot is null || StringComparer.OrdinalIgnoreCase.Equals(configuredRoot, matches.Snapshot.GameRoot)))
+                    return (matches.PresentQueries,
+                        matches.Snapshot.IsComplete ? TrayGameInfo.Available : TrayGameInfo.Incomplete);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException) { }
+        }
+        return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Unavailable);
     }
 
     private void RefreshHealthResults()
