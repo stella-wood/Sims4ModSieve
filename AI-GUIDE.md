@@ -176,6 +176,8 @@ Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-abnorm
 Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-mod.json" --path-contains "Creator MouthScale" --severity abnormal --limit 20
 ```
 
+报错日志可用 `Sims4ModSieve.Cli.exe analyze-logs --logs-root "<游戏文档目录>" --json -` 读取。按[报错日志读取](docs/architecture/架构概览-v4.md#报错日志读取)解释线索、调用栈匹配和旧版本标记。
+
 ### 报告字段
 
 - `version` 是程序版本，`schemaVersion` 是输出结构版本。

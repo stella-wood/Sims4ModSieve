@@ -1,6 +1,7 @@
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Settings;
 using Sims4ModSieve.Core.Tray;
+using Sims4ModSieve.Core.GameLogs;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.FileOperations;
@@ -29,7 +30,7 @@ internal static class CliCommands
         try
         {
             if (operands is ["-h" or "--help"]
-                && (command is "guide" or "find-mods" or "config" or "game-index" or "tray" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
+                && (command is "guide" or "find-mods" or "config" or "game-index" or "tray" or "analyze-logs" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
                     || CliFileCommands.IsFileCommand(command))
                 || command == "config" && operands is ["show" or "set-mods", "-h" or "--help"]
                 || command == "game-index" && operands is ["probe" or "build", "-h" or "--help"]
@@ -77,6 +78,8 @@ internal static class CliCommands
                     return 0;
                 case "tray" when operands is ["list"]:
                     return await ListTrayAsync(settings, output, error);
+                case "analyze-logs":
+                    return await CliGameLogCommands.RunAsync(operands, settings, output, error);
                 case "game-index" when operands is ["probe" or "build", ..]:
                     var gameRoot = operands switch
                     {
@@ -101,13 +104,13 @@ internal static class CliCommands
         }
         catch (ArgumentException exception)
         {
-            await error.WriteLineAsync(exception.Message);
+            await error.WriteLineAsync(command == "analyze-logs" ? GameLogAnalyzer.RedactUserPaths(exception.Message) : exception.Message);
             return 2;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
             or NotSupportedException or System.Security.SecurityException)
         {
-            await error.WriteLineAsync(exception.Message);
+            await error.WriteLineAsync(command == "analyze-logs" ? GameLogAnalyzer.RedactUserPaths(exception.Message) : exception.Message);
             return 1;
         }
     }
@@ -447,6 +450,8 @@ internal static class CliCommands
             output.WriteLine("find-mods  查找 Mods 文件夹。例：Sims4ModSieve.Cli find-mods");
         if (command is null or "tray")
             output.WriteLine("tray list  从设置中的 Tray 文件夹只读列出图库条目和引用的资源编号。");
+        if (command is null or "analyze-logs")
+            CliGameLogCommands.PrintHelp(output);
         if (command is null or "game-index")
         {
             if (subcommand is null or "probe")
