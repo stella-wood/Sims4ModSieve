@@ -107,8 +107,7 @@ public sealed class PackageConflictScanner(
         }
         // 读取顺序与并发完成顺序都不影响结果：每个结果写回自己在这个数组里的位置。
         var packagePaths = discovered.Keys
-            .OrderBy(path => path, PathRules.Comparer)
-            .ThenBy(path => path, StringComparer.Ordinal)
+            .OrderBy(path => path, PathRules.OrderComparer)
             .ToArray();
         var results = await ReadIndexesAsync(packagePaths, parallelism, progress, cancellationToken)
             .ConfigureAwait(false);
@@ -284,7 +283,7 @@ public sealed class PackageConflictScanner(
         foreach (var package in packages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var sourceIds = SourceIdsFor(package.Path, sources);
+            var sourceIds = SourceFileDiscovery.SourceIdsFor(package.Path, sources);
 
             foreach (var entry in package.Summary.Resources)
             {
@@ -315,17 +314,14 @@ public sealed class PackageConflictScanner(
                 .Distinct(PathRules.Comparer)
                 .Skip(1)
                 .Any())
-            .OrderBy(pair => pair.Key.Type)
-            .ThenBy(pair => pair.Key.Group)
-            .ThenBy(pair => pair.Key.Instance);
+            .OrderBy(pair => pair.Key);
 
         return ReadOnlyLists.Freeze(EnumerateWithCancellation(orderedCandidates, cancellationToken)
             .Select(pair => new PackageConflictCandidate(
                 pair.Key,
                 ReadOnlyLists.Freeze(EnumerateWithCancellation(
                     EnumerateWithCancellation(pair.Value, cancellationToken)
-                    .OrderBy(occurrence => occurrence.PackagePath, PathRules.Comparer)
-                    .ThenBy(occurrence => occurrence.PackagePath, StringComparer.Ordinal)
+                    .OrderBy(occurrence => occurrence.PackagePath, PathRules.OrderComparer)
                     .ThenBy(occurrence => occurrence.Ordinal), cancellationToken)))));
     }
 
@@ -341,13 +337,6 @@ public sealed class PackageConflictScanner(
         }
         cancellationToken.ThrowIfCancellationRequested();
     }
-
-    private static IReadOnlyList<string> SourceIdsFor(string path, IReadOnlyList<NormalizedSource> sources) =>
-        ReadOnlyLists.Freeze(sources
-            .Where(source => PathRules.IsWithin(path, source.Path))
-            .OrderBy(source => source.Order)
-            .ThenBy(source => source.InputIndex)
-            .Select(source => source.Id));
 
     private static PackageConflictScanIssue FromScanIssue(ScanIssue issue) => new(
         issue.Code,
@@ -365,8 +354,7 @@ public sealed class PackageConflictScanner(
     private static IReadOnlyList<PackageConflictScanIssue> OrderIssues(IEnumerable<PackageConflictScanIssue> issues) =>
         ReadOnlyLists.Freeze(issues
             .OrderBy(issue => issue.Stage)
-            .ThenBy(issue => issue.Path, PathRules.Comparer)
-            .ThenBy(issue => issue.Path, StringComparer.Ordinal)
+            .ThenBy(issue => issue.Path, PathRules.OrderComparer)
             .ThenBy(issue => issue.Code, StringComparer.Ordinal));
 
     private sealed record AnalyzedPackage(string Path, PackageIndexSummary Summary);

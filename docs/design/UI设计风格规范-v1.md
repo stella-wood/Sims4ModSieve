@@ -186,8 +186,7 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 | 主动作 | `PrimaryButtonStyle` | 紫底白字，圆角 4，默认 Padding `18,10`，SemiBold |
 | 次动作 | `SecondaryButtonStyle` | 暖灰底深字；「添加」「清空勾选」「取消扫描」「删除所选」 |
 | 轻量操作 | `HeaderBackButtonStyle` | 无底色、灰字；「返回」及局部操作的基类 |
-| 顶部导航 | `HeaderNavButtonStyle` | 透明底、Normal；悬停紫字 |
-| 当前导航 | `ActiveHeaderNavButtonStyle` | 紫色文字 |
+| 顶部导航 | `HeaderNavButtonStyle` | 透明底、Normal；悬停紫字；`Tag="True"` 时紫色表示当前页 |
 | 裸图标 | `BareIconButtonStyle` | 灰色图标，悬停紫色；矩形热区承担命中 |
 
 局部规格：

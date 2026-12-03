@@ -50,8 +50,9 @@ public sealed partial class MainWindowViewModel
 
     public void SetConflictFileSelected(ConflictResultRow row, bool selected)
     {
-        if (!IsConflictMultiSelect || row.File is not { Stamp: not null }) return;
-        SetRowSelected(row, selected);
+        if (!IsConflictMultiSelect || row.File is not { Stamp: not null } file) return;
+        if (selected) conflictSelectedPaths.Add(file.Path); else conflictSelectedPaths.Remove(file.Path);
+        row.Selection.IsSelected = selected;
         SyncConflictSelectionRows();
         RefreshConflictSelection();
     }
@@ -78,12 +79,9 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshConflictSelection()
     {
-        OnPropertyChanged(nameof(ConflictSelectedCount));
-        OnPropertyChanged(nameof(HasConflictSelection));
-        OnPropertyChanged(nameof(ConflictSelectionText));
-        OnPropertyChanged(nameof(CanRunConflictSelectionAction));
-        DeleteSelectedConflictFilesCommand?.RaiseCanExecuteChanged();
-        DisableSelectedConflictFilesCommand?.RaiseCanExecuteChanged();
+        OnPropertiesChanged(nameof(ConflictSelectedCount), nameof(HasConflictSelection),
+            nameof(ConflictSelectionText), nameof(CanRunConflictSelectionAction));
+        RaiseCanExecuteChanged(DeleteSelectedConflictFilesCommand, DisableSelectedConflictFilesCommand);
         if (showSelectedConflicts && IsConflictComplete) QueueConflictRowsRefresh();
     }
 
@@ -93,19 +91,10 @@ public sealed partial class MainWindowViewModel
         return selected == 0 ? false : selected == header.SelectionFiles.Count ? true : null;
     }
 
-    private bool IsRowSelected(ConflictResultRow row) => row.File is { } file && conflictSelectedPaths.Contains(file.Path);
-
-    private void SetRowSelected(ConflictResultRow row, bool selected)
-    {
-        if (row.File is not { } file) return;
-        if (selected) conflictSelectedPaths.Add(file.Path); else conflictSelectedPaths.Remove(file.Path);
-        row.Selection.IsSelected = selected;
-    }
-
     private void SyncConflictSelectionRows()
     {
         foreach (var row in conflictRows.Where(row => row.Kind == ConflictRowKind.File))
-            row.Selection.IsSelected = row.IsSelectableFile && IsRowSelected(row);
+            row.Selection.IsSelected = row.IsSelectableFile && row.File is { } file && conflictSelectedPaths.Contains(file.Path);
         foreach (var header in conflictRows.Where(row => row.IsCardStart))
             header.Selection.IsSelected = ConflictGroupSelection(header);
     }
@@ -149,9 +138,8 @@ public sealed partial class MainWindowViewModel
         var remaining = await RefreshMissingResultMembersAsync(selected.Select(candidate => candidate.Path), fromConflicts: true);
         var candidates = selected.Where(candidate => remaining.Contains(candidate.Path)).Select(candidate =>
         {
-            var disabled = SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, candidate.Path)
-                && record.Size == candidate.ExpectedSize && record.LastWriteTimeUtc == candidate.ExpectedLastWriteTimeUtc
-                && record.Identity is not null && record.Identity == candidate.ExpectedIdentity);
+            var disabled = FindSieveDisabledRecord(candidate.Path, candidate.ExpectedSize,
+                candidate.ExpectedLastWriteTimeUtc, candidate.ExpectedIdentity);
             return disabled is null ? candidate : candidate with
             {
                 Path = disabled.DisabledPath, DisabledMod = disabled, ExpectedIdentity = disabled.Identity,
@@ -208,9 +196,8 @@ public sealed partial class MainWindowViewModel
         var remaining = await RefreshMissingResultMembersAsync(selected.Select(candidate => candidate.Path), fromConflicts: true);
         if (remaining.Count == 0) return;
         var candidates = selected.Where(candidate => remaining.Contains(candidate.Path))
-            .Where(candidate => !SieveDisabledRecords.Any(record => PathRulesEqual(record.OriginalPath, candidate.Path)
-                && record.Size == candidate.ExpectedSize && record.LastWriteTimeUtc == candidate.ExpectedLastWriteTimeUtc
-                && record.Identity is not null && record.Identity == candidate.ExpectedIdentity))
+            .Where(candidate => FindSieveDisabledRecord(candidate.Path, candidate.ExpectedSize,
+                candidate.ExpectedLastWriteTimeUtc, candidate.ExpectedIdentity) is null)
             .ToArray();
         if (candidates.Length == 0)
         {

@@ -22,8 +22,6 @@ public sealed class DuplicateResultSession : ObservableObject
 
     public bool HasResults => Groups.Count > 0;
 
-    public bool HasNoResults => !HasResults;
-
     public string DuplicatePathQuery
     {
         get => duplicatePathQuery;
@@ -121,9 +119,7 @@ public sealed class DuplicateResultSession : ObservableObject
         VisibleDuplicateGroups = !DuplicateSearch.IsActive ? Groups : Groups
             .Select(group => (Group: group, Rank: DuplicateSearch.Rank(group.Files.Select(file => file.Path))))
             .Where(result => result.Rank >= 0).OrderByDescending(result => result.Rank).Select(result => result.Group).ToArray();
-        OnPropertyChanged(nameof(DuplicateSearch));
-        OnPropertyChanged(nameof(VisibleDuplicateGroups));
-        OnPropertyChanged(nameof(DuplicateSearchStatus));
+        OnPropertiesChanged(nameof(DuplicateSearch), nameof(VisibleDuplicateGroups), nameof(DuplicateSearchStatus));
         RefreshExpansionProperties();
     }
 
@@ -285,25 +281,14 @@ public sealed class DuplicateResultSession : ObservableObject
 
     private void RefreshAllProperties()
     {
-        OnPropertyChanged(nameof(HasResults));
-        OnPropertyChanged(nameof(HasNoResults));
-        OnPropertyChanged(nameof(DuplicateGroupCount));
-        OnPropertyChanged(nameof(DuplicateFileCount));
-        OnPropertyChanged(nameof(DuplicateSizeText));
+        OnPropertiesChanged(nameof(HasResults), nameof(DuplicateGroupCount), nameof(DuplicateFileCount), nameof(DuplicateSizeText));
         RefreshSelectionProperties();
         RefreshExpansionProperties();
     }
 
-    private void RefreshSelectionProperties()
-    {
-        OnPropertyChanged(nameof(SelectedFileCount));
-        OnPropertyChanged(nameof(SelectedSizeText));
-    }
+    private void RefreshSelectionProperties() =>
+        OnPropertiesChanged(nameof(SelectedFileCount), nameof(SelectedSizeText));
 
-    private void RefreshExpansionProperties()
-    {
-        OnPropertyChanged(nameof(ShowExpandAllIcon));
-        OnPropertyChanged(nameof(ShowCollapseAllIcon));
-        OnPropertyChanged(nameof(ExpandCollapseToolTip));
-    }
+    private void RefreshExpansionProperties() =>
+        OnPropertiesChanged(nameof(ShowExpandAllIcon), nameof(ShowCollapseAllIcon), nameof(ExpandCollapseToolTip));
 }

@@ -120,11 +120,8 @@ public sealed partial class MainWindowViewModel
     {
         manualUpdateCheckResult = result;
         IsManualUpdateChecking = checking;
-        OnPropertyChanged(nameof(IsManualUpdateChecking));
-        OnPropertyChanged(nameof(IsManualUpdateCurrent));
-        OnPropertyChanged(nameof(ManualUpdateCheckText));
-        OnPropertyChanged(nameof(ShowManualUpdate));
-        OnPropertyChanged(nameof(ShowUpdateReleasePage));
+        OnPropertiesChanged(nameof(IsManualUpdateChecking), nameof(IsManualUpdateCurrent),
+            nameof(ManualUpdateCheckText), nameof(ShowManualUpdate), nameof(ShowUpdateReleasePage));
         CheckUpdateCommand.RaiseCanExecuteChanged();
     }
 
@@ -230,11 +227,9 @@ public sealed partial class MainWindowViewModel
 
     private void NotifyUpdateState()
     {
-        foreach (var name in new[] { nameof(UpdateStatusText), nameof(UpdateDownloadProgress), nameof(IsUpdateDownloading),
-            nameof(ShowUpdateDownload), nameof(ShowUpdateRestart) }) OnPropertyChanged(name);
-        CheckUpdateCommand.RaiseCanExecuteChanged();
-        DownloadUpdateCommand.RaiseCanExecuteChanged();
-        RestartUpdateCommand.RaiseCanExecuteChanged();
-        CancelUpdateDownloadCommand.RaiseCanExecuteChanged();
+        OnPropertiesChanged(nameof(UpdateStatusText), nameof(UpdateDownloadProgress), nameof(IsUpdateDownloading),
+            nameof(ShowUpdateDownload), nameof(ShowUpdateRestart));
+        RaiseCanExecuteChanged(CancelUpdateDownloadCommand);
+        RaiseCanExecuteChanged(CheckUpdateCommand, DownloadUpdateCommand, RestartUpdateCommand);
     }
 }

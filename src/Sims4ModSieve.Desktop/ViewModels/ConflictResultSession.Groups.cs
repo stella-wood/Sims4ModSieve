@@ -12,13 +12,18 @@ public sealed partial class ConflictResultSession
 {
 
 
-    private static ConflictPairPriority ScriptPriority(IReadOnlyList<ScriptModuleCollision> modules) =>
-        ConflictResultGrouping.GetScriptVerdict(modules) switch
+    private static (ConflictPairPriority Priority, string Type, string Title) ScriptCardMeta(
+        IReadOnlyList<ScriptModuleCollision> modules)
+    {
+        var priority = ConflictResultGrouping.GetScriptVerdict(modules) switch
         {
             ScriptModuleVerdict.Different => ConflictPairPriority.NeedsReview,
             ScriptModuleVerdict.Incomplete => ConflictPairPriority.Incomplete,
             _ => ConflictPairPriority.CanOrganize,
         };
+        var duplicate = priority == ConflictPairPriority.CanOrganize;
+        return (priority, duplicate ? "script-duplicate" : "script-conflict", duplicate ? "重复模块（脚本）" : "脚本冲突");
+    }
 
     private static string ScriptExplanation(IReadOnlyList<ScriptModuleCollision> modules, bool showComparisonCounts = false)
     {
@@ -243,14 +248,14 @@ public sealed partial class ConflictResultSession
                 var allPairs = active.Pairs.Where(pair => paths.Contains(pair.FirstPath) && paths.Contains(pair.SecondPath)).ToArray();
                 var displayPairs = package.Kind == PackageConflictRelationKind.OverrideConflict
                     ? relations.Select(relation => relation.Pair).ToArray() : allPairs;
+                static int CountShared(IEnumerable<PackageConflictPairSummary> source, string path) => source
+                    .Where(pair => StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, path)
+                        || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, path))
+                    .SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct().Count();
                 var members = package.Members.Where(member => paths.Contains(member.Path)).Select(member =>
                 {
-                    var shared = allPairs.Where(pair => StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, member.Path)
-                            || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, member.Path))
-                        .SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct().Count();
-                    var displayShared = displayPairs.Where(pair => StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, member.Path)
-                            || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, member.Path))
-                        .SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct().Count();
+                    var shared = CountShared(allPairs, member.Path);
+                    var displayShared = CountShared(displayPairs, member.Path);
                     var containment = relations.FirstOrDefault(relation => StringComparer.OrdinalIgnoreCase.Equals(relation.ContainedPath, member.Path));
                     return member with
                     {
@@ -287,12 +292,11 @@ public sealed partial class ConflictResultSession
                 }).Where(group => group.Occurrences.Count > 0).ToArray(),
                 Uncompared = originalModule.Uncompared.Where(item => !removedPaths.Contains(item.ArchivePath)).ToArray(),
             }).ToArray();
+            var (priority, type, title) = modules is null ? (card.Priority, card.Type, card.Title) : ScriptCardMeta(modules);
             return card with
             {
                 Files = files, Package = package, Duplicate = duplicate, Modules = modules, HasRemovedFiles = true,
-                Priority = modules is null ? card.Priority : ScriptPriority(modules),
-                Type = modules is null ? card.Type : ScriptPriority(modules) == ConflictPairPriority.CanOrganize ? "script-duplicate" : "script-conflict",
-                Title = modules is null ? card.Title : ScriptPriority(modules) == ConflictPairPriority.CanOrganize ? "重复模块（脚本）" : "脚本冲突",
+                Priority = priority, Type = type, Title = title,
                 Explanation = modules is null ? explanation : ScriptExplanation(modules, card.Type == "script-conflict"),
             };
         }).Where(card => card.Files.Count > 0
@@ -306,12 +310,11 @@ public sealed partial class ConflictResultSession
                 if (group.Count() == 1) return first;
                 var modules = group.SelectMany(card => card.Modules!).DistinctBy(module => module.ModuleName, StringComparer.Ordinal)
                     .OrderBy(module => module.ModuleName, StringComparer.Ordinal).ToArray();
-                var priority = ScriptPriority(modules);
+                var (priority, type, title) = ScriptCardMeta(modules);
                 return first with
                 {
                     Modules = modules, Priority = priority, HasRemovedFiles = true,
-                    Type = priority == ConflictPairPriority.CanOrganize ? "script-duplicate" : "script-conflict",
-                    Title = priority == ConflictPairPriority.CanOrganize ? "重复模块（脚本）" : "脚本冲突",
+                    Type = type, Title = title,
                     Explanation = ScriptExplanation(modules, detailedScriptCards.Contains(first.Key)),
                 };
             })).OrderBy(card => card.GroupIndex).ToArray();
@@ -357,9 +360,8 @@ public sealed partial class ConflictResultSession
             var files = collisions[0].Occurrences.DistinctBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase)
                 .Select(item => new ConflictFile(item.ArchivePath, item.ArchiveStamp)).ToArray();
-            var priority = ScriptPriority(collisions);
-            cards.Add(new("script/" + Identity(group.Key), priority == ConflictPairPriority.CanOrganize ? "script-duplicate" : "script-conflict",
-                priority == ConflictPairPriority.CanOrganize ? "重复模块（脚本）" : "脚本冲突", priority, files,
+            var (priority, type, title) = ScriptCardMeta(collisions);
+            cards.Add(new("script/" + Identity(group.Key), type, title, priority, files,
                 ScriptExplanation(collisions), Modules: collisions));
         }
         foreach (var source in duplicateReport?.Groups ?? [])

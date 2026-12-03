@@ -19,12 +19,10 @@ public sealed class DuplicateScanner(
             new DuplicateSelectionService());
     }
 
-    public async Task<DuplicateReport> ScanAsync(
+    public Task<DuplicateReport> ScanAsync(
         DuplicateScanRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        return await ScanAsync(request, progress: null, cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken = default) =>
+        ScanAsync(request, progress: null, cancellationToken);
 
     public async Task<DuplicateReport> ScanAsync(
         DuplicateScanRequest request,
@@ -217,8 +215,7 @@ public sealed class DuplicateScanner(
             var identities = new HashSet<FileIdentity>();
             var files = hashGroup
                 .Select(candidate => CreateDuplicateFile(candidate, sources, modsRoot))
-                .OrderBy(file => file.Path, PathRules.Comparer)
-                .ThenBy(file => file.Path, StringComparer.Ordinal)
+                .OrderBy(file => file.Path, PathRules.OrderComparer)
                 .Where(file => file.Identity is not { } identity || identities.Add(identity))
                 .ToArray();
             if (files.Length < 2) continue;

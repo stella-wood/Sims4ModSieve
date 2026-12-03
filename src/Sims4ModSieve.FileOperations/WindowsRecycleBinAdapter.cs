@@ -1,4 +1,3 @@
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
@@ -120,12 +119,7 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
         {
             item = CreateShellItem(path);
             bin = CreateShellItem(RecycleBin);
-            ThrowIfFailed(item.GetParent(out parent));
-            var handler = new Guid("D5E346A1-F753-4932-B403-4574800E2498"); // BHID_Transfer
-            var iid = typeof(ITransferSource).GUID;
-            ThrowIfFailed(parent.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var pointer));
-            try { transfer = (ITransferSource)Marshal.GetObjectForIUnknown(pointer); }
-            finally { Marshal.Release(pointer); }
+            transfer = BindTransferSource(item, out parent);
             cancellationToken.ThrowIfCancellationRequested();
             if (candidate.TargetKind == FileActionTargetKind.File && (File.GetAttributes(path) & FileAttributes.Directory) != 0)
                 throw new IOException("文件夹只能从健康检查的空文件夹结果删除");
@@ -145,6 +139,16 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
             ReleaseComObject(bin);
             ReleaseComObject(item);
         }
+    }
+
+    private static ITransferSource BindTransferSource(IShellItem item, out IShellItem? parent)
+    {
+        ThrowIfFailed(item.GetParent(out parent));
+        var handler = new Guid("D5E346A1-F753-4932-B403-4574800E2498"); // BHID_Transfer
+        var iid = typeof(ITransferSource).GUID;
+        ThrowIfFailed(parent.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var pointer));
+        try { return (ITransferSource)Marshal.GetObjectForIUnknown(pointer); }
+        finally { Marshal.Release(pointer); }
     }
 
     private static void RequireRecycleEnabled(string path, FileActionTargetKind kind)
@@ -253,12 +257,7 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
                 || PhysicalFileIdentity.ReadDirectory(recycledPath) != identity)
                 throw new IOException("回收站条目不是原来的普通文件夹，未恢复");
             destination = CreateShellItem(parentPath);
-            ThrowIfFailed(recycled.GetParent(out sourceParent));
-            var handler = new Guid("D5E346A1-F753-4932-B403-4574800E2498");
-            var iid = typeof(ITransferSource).GUID;
-            ThrowIfFailed(sourceParent.BindToHandler(IntPtr.Zero, ref handler, ref iid, out var pointer));
-            try { transfer = (ITransferSource)Marshal.GetObjectForIUnknown(pointer); }
-            finally { Marshal.Release(pointer); }
+            transfer = BindTransferSource(recycled, out sourceParent);
             for (var parent = parentPath; parent is not null; parent = Path.GetDirectoryName(parent))
             {
                 var parentAttributes = File.GetAttributes(parent);

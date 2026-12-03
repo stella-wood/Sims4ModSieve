@@ -24,9 +24,7 @@ public sealed partial class MainWindowViewModel
         {
             var missing = await Task.Run(() => groups.SelectMany(group => group).DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).Where(file =>
             {
-                var disabled = records.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, file.Path)
-                    && record.Size == file.Size && record.LastWriteTimeUtc == file.LastWriteTimeUtc
-                    && record.Identity is not null && record.Identity == file.Identity);
+                var disabled = records.FirstOrDefault(record => MatchesDisabledRecord(record, file.Path, file.Size, file.LastWriteTimeUtc, file.Identity));
                 return !File.Exists(disabled?.DisabledPath ?? file.Path);
             }).Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase));
             bool IsCurrent() => fromConflicts ? ReferenceEquals(session, conflictSession) && IsConflictComplete

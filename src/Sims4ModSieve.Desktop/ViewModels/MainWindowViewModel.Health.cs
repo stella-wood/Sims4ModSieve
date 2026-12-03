@@ -74,10 +74,8 @@ public sealed partial class MainWindowViewModel
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>
         {
-            if (!TryHealthAction(value, out var issue)) return;
-            try { conflictDetailsCopy(healthSession.CurrentPath(issue)); }
-            catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
-            { ShowHealthActionError("无法复制路径，请重试"); }
+            if (TryHealthAction(value, out var issue))
+                TryCopyText(healthSession.CurrentPath(issue), () => ShowHealthActionError("无法复制路径，请重试"));
         });
         OpenHealthFolderCommand = new RelayCommand(value =>
         {
@@ -225,19 +223,16 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshHealthResults()
     {
-        foreach (var name in new[] { nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
+        OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
             nameof(IsHealthComplete), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
             nameof(ShowIgnoredHealth), nameof(HealthFileActionStatusText), nameof(CanUndoHealthDelete),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),
-            nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate) })
-            OnPropertyChanged(name);
-        StartHealthScanCommand?.RaiseCanExecuteChanged();
-        CancelHealthScanCommand?.RaiseCanExecuteChanged();
-        CopyHealthPathCommand?.RaiseCanExecuteChanged();
-        OpenHealthFolderCommand?.RaiseCanExecuteChanged();
+            nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate));
+        RaiseCanExecuteChanged(CancelHealthScanCommand);
+        RaiseCanExecuteChanged(StartHealthScanCommand);
     }
 
     private HealthCheckReport CreateHealthReport(PackageConflictScanReport packages, Sims4ModSieve.Core.Scripts.ScriptModuleScanReport scripts,
@@ -347,8 +342,7 @@ public sealed partial class MainWindowViewModel
         { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全操作，请重新检查"); return; }
         var session = healthSession;
         FileManagementFeedback = "";
-        var record = SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, issue.Path)
-            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc && record.Identity == stamp.Identity);
+        var record = FindSieveDisabledRecord(issue.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity);
         if (record is null) await DisableFilesAsync([issue.Path], new Dictionary<string, FileStamp>(StringComparer.OrdinalIgnoreCase) { [issue.Path] = stamp }, showProblems: false);
         else await RestoreDisabledFilesAsync([record.Id], showProblems: false);
         if (!ReferenceEquals(session, healthSession)) return;
@@ -369,8 +363,7 @@ public sealed partial class MainWindowViewModel
         { ShowHealthActionError("这个位置只提供提醒，不能在这里删除"); return; }
         if (issue.Stamp is not { Identity: not null } stamp)
         { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全删除，请重新检查"); return; }
-        var disabled = SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, issue.Path)
-            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc && record.Identity == stamp.Identity);
+        var disabled = FindSieveDisabledRecord(issue.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity);
         await DeleteResultFileAsync(new(disabled?.DisabledPath ?? issue.Path, stamp.Length, stamp.LastWriteTimeUtc,
             "健康检查", disabled, stamp.Identity), conflictSession, "health", healthSession);
     }

@@ -69,20 +69,6 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding ExpandName, Mode=OneWay}" />
             <Setter Property="AutomationProperties.AutomationId" Value="{Binding Key, Mode=OneWay}" />
         </Style>
-        <Style x:Key="ConflictListStyle" TargetType="ListBox">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
-            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
-            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
-            <Setter Property="ItemsPanel">
-                <Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></Setter.Value>
-            </Setter>
-            <Setter Property="ItemContainerStyle">
-                <Setter.Value><Style TargetType="ListBoxItem"><Setter Property="Focusable" Value="False" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter></Style></Setter.Value>
-            </Setter>
-        </Style>
         <SolidColorBrush x:Key="ConflictNeedReviewBrush" Color="#D33C2E" />
         <SolidColorBrush x:Key="ConflictCanOrganizeBrush" Color="#D99316" />
         <SolidColorBrush x:Key="ConflictIncompleteBrush" Color="#948C84" />
@@ -103,6 +89,10 @@
                     <Border x:Name="Underline" Height="2" Background="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="8,0,8,0" Visibility="Collapsed" IsHitTestVisible="False" />
                 </Grid>
                 <ControlTemplate.Triggers>
+                    <Trigger Property="Padding" Value="0,3,8,3">
+                        <Setter TargetName="HoverUnderline" Property="Margin" Value="-3,0,5,0" />
+                        <Setter TargetName="Underline" Property="Margin" Value="-3,0,5,0" />
+                    </Trigger>
                     <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter TargetName="Underline" Property="Visibility" Value="Visible" /></Trigger>
                     <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter TargetName="Underline" Property="Visibility" Value="Visible" /></DataTrigger>
                     <Trigger Property="IsMouseOver" Value="True">
@@ -115,22 +105,6 @@
         </Style>
         <Style x:Key="ConflictAllFilterStyle" TargetType="Button" BasedOn="{StaticResource ConflictQuickFilterStyle}">
             <Setter Property="Padding" Value="0,3,8,3" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                <Grid Background="Transparent">
-                    <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-                    <Border x:Name="HoverUnderline" Height="2" Background="{StaticResource ConflictFilterHoverBrush}" VerticalAlignment="Bottom" Margin="-3,0,5,0" Opacity="0" IsHitTestVisible="False" />
-                    <Border x:Name="Underline" Height="2" Background="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="-3,0,5,0" Visibility="Collapsed" IsHitTestVisible="False" />
-                </Grid>
-                <ControlTemplate.Triggers>
-                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter TargetName="Underline" Property="Visibility" Value="Visible" /></Trigger>
-                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter TargetName="Underline" Property="Visibility" Value="Visible" /></DataTrigger>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Foreground" Value="{StaticResource HoverTextBrush}" />
-                        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverUnderline" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" /></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverUnderline" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" /></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                    </Trigger>
-                </ControlTemplate.Triggers>
-            </ControlTemplate></Setter.Value></Setter>
         </Style>
         <Style x:Key="ConflictMultiSelectToggleStyle" TargetType="ToggleButton">
             <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
@@ -592,10 +566,9 @@
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding FileName}" Value=""><Setter TargetName="FileName" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Version}" Value=""><Setter TargetName="Version" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsFile}" Value="True"><Setter TargetName="CellContent" Property="VerticalAlignment" Value="Center" /><Setter TargetName="CellContent" Property="Margin" Value="6,0,6,0" /><Setter TargetName="FileName" Property="TextAlignment" Value="Center" /><Setter TargetName="Version" Property="TextAlignment" Value="Center" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsFile}" Value="True"><Setter TargetName="CellContent" Property="Margin" Value="6,0,6,0" /><Setter TargetName="FileName" Property="TextAlignment" Value="Center" /><Setter TargetName="Version" Property="TextAlignment" Value="Center" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsType}" Value="True"><Setter TargetName="Cell" Property="Width" Value="80" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsRelated}" Value="True"><Setter TargetName="Cell" Property="Width" Value="224" /><Setter TargetName="RelatedContent" Property="Content" Value="{Binding RelatedGroups}" /><Setter TargetName="RelatedContent" Property="ContentTemplate" Value="{StaticResource ConflictTechnicalRelatedGroupsTemplate}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsHeader}" Value="True"><Setter TargetName="CellContent" Property="VerticalAlignment" Value="Center" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsIdenticalVersion}" Value="True"><Setter TargetName="CellContent" Property="TextBlock.Foreground" Value="#A39E98" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -607,14 +580,14 @@
                               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0">
                     <ItemsControl.Template><ControlTemplate TargetType="ItemsControl">
                         <ScrollViewer x:Name="TechnicalColumnsScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" CanContentScroll="True" Focusable="False" Background="Transparent"
-                                      Loaded="TechnicalColumns_Loaded" Unloaded="TechnicalColumns_Unloaded" DataContextChanged="TechnicalColumns_DataContextChanged" PreviewMouseWheel="TechnicalColumns_PreviewMouseWheel"><ItemsPresenter /></ScrollViewer>
+                                      Loaded="TechnicalColumns_Loaded" Unloaded="TechnicalColumns_Unloaded" DataContextChanged="TechnicalColumns_DataContextChanged" PreviewMouseWheel="TechnicalOverlay_PreviewMouseWheel"><ItemsPresenter /></ScrollViewer>
                     </ControlTemplate></ItemsControl.Template>
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><infra:TechnicalColumnsPanel Table="{Binding TechnicalTable}" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
             </Grid>
             <DataTemplate.Triggers><DataTrigger Binding="{Binding Kind}" Value="TechnicalHeader">
                 <Setter TargetName="TableRow" Property="Height" Value="{Binding TechnicalTable.HeaderHeight, Mode=OneWay}" />
-                <Setter TargetName="Identifier" Property="Text" Value="TGI／模块" /><Setter TargetName="Identifier" Property="VerticalAlignment" Value="Center" />
+                <Setter TargetName="Identifier" Property="Text" Value="TGI／模块" />
             </DataTrigger></DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictTechnicalListHeaderTemplate">
@@ -785,8 +758,7 @@
                                 <Button Grid.Column="1" Content="{Binding ModsRootActionText}" Command="{Binding ChangeModsRootCommand}" Style="{StaticResource HeaderBackButtonStyle}" Padding="6,2" Foreground="#A892C5" FontSize="12" FontWeight="Normal" />
                             </Grid>
                         </Border>
-                        <ListBox x:Name="ConflictSourcesList" Grid.Row="2" ItemsSource="{Binding ConflictSources}" Style="{StaticResource ConflictListStyle}">
-                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
+                        <ListBox x:Name="ConflictSourcesList" Grid.Row="2" ItemsSource="{Binding ConflictSources}" Style="{StaticResource VirtualListBoxStyle}">
                             <ListBox.ItemTemplate><DataTemplate>
                                 <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <CheckBox Margin="0,3,10,0" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=Window}}" />
@@ -843,9 +815,7 @@
                     </Border>
                     <Grid Grid.Row="1" ClipToBounds="True">
                         <ListBox x:Name="HealthRowsList" Padding="{StaticResource ConflictResultsListPadding}" ItemsSource="{Binding HealthRows}"
-                                 Style="{StaticResource ConflictListStyle}" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="健康检查结果">
-                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
-                        </ListBox>
+                                 Style="{StaticResource VirtualListBoxStyle}" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="健康检查结果" />
                         <TextBlock Text="{Binding HealthPlaceholderText}" Foreground="{StaticResource MutedBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Visibility="{Binding ShowHealthPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -943,7 +913,7 @@
                                  PreviewMouseWheel="TechnicalOverlay_PreviewMouseWheel" PreviewMouseDown="TechnicalResults_PreviewMouseDown" PreviewKeyDown="TechnicalResults_PreviewKeyDown"
                                  Loaded="TechnicalResults_Loaded" Unloaded="TechnicalResults_Unloaded" LayoutUpdated="TechnicalResults_LayoutUpdated">
                             <ListBox.Style>
-                                <Style TargetType="ListBox" BasedOn="{StaticResource ConflictListStyle}">
+                                <Style TargetType="ListBox" BasedOn="{StaticResource VirtualListBoxStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsExpanded, ElementName=ConflictPathSearch}" Value="True">
                                             <Setter Property="Tag" Value="{Binding ConflictSearchStatus}" />
@@ -951,7 +921,6 @@
                                     </Style.Triggers>
                                 </Style>
                             </ListBox.Style>
-                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
                                     <Setter Property="AutomationProperties.Name" Value="{Binding Title, Mode=OneWay}" />
@@ -998,36 +967,34 @@
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <StackPanel VerticalAlignment="Center">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <WrapPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <Button x:Name="ToggleAllConflictGroupsButton" Width="26" Height="24" Cursor="Hand" Command="{Binding ToggleAllConflictGroupsCommand}" ToolTip="{Binding ConflictExpandCollapseToolTip}" Style="{StaticResource BareIconButtonStyle}">
-                                        <Viewbox Width="24" Height="20" Stretch="Fill" IsHitTestVisible="False">
-                                            <Grid Width="16" Height="16">
-                                                <Path Data="M 7,8 L 1,8 M 4,5 L 1,8 L 4,11 M 9,8 L 15,8 M 12,5 L 15,8 L 12,11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowCollapseAllConflictIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                                <Path Data="M 1,8 L 6,8 M 3,5 L 6,8 L 3,11 M 15,8 L 10,8 M 13,5 L 10,8 L 13,11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowExpandAllConflictIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                            </Grid>
-                                        </Viewbox>
-                                    </Button>
-                                    <TextBlock Text="没查出冲突不代表没有冲突" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="#9A6A32" FontSize="11" />
-                                    <TextBlock x:Name="ConflictSelectionNote" Text="{Binding ConflictSelectionText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}"
-                                               Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <TextBlock Text="{Binding ConflictFileActionStatusText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
-                                    <Button x:Name="ConflictFileManagementLink" Command="{Binding OpenSettingsCommand}" CommandParameter="files"
-                                        Visibility="{Binding ShowConflictFileManagementLink, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                        Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="#A892C5" FontSize="10" VerticalAlignment="Center">
-                                        <TextBlock Text="去设置处理 →" TextDecorations="Underline" />
-                                    </Button>
-                                    <Button x:Name="UndoConflictDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="8,0,0,0" Padding="4,2" Visibility="{Binding CanUndoConflictDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                </WrapPanel>
-                                <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center"
-                                            Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <Button x:Name="DeleteSelectedConflictFilesButton" Height="32" Content="删除" Command="{Binding DeleteSelectedConflictFilesCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="16,8" Margin="0,0,8,0" />
-                                    <Button x:Name="DisableSelectedConflictFilesButton" Height="32" Content="禁用" Command="{Binding DisableSelectedConflictFilesCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,8" />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                <Button x:Name="ToggleAllConflictGroupsButton" Width="26" Height="24" Cursor="Hand" Command="{Binding ToggleAllConflictGroupsCommand}" ToolTip="{Binding ConflictExpandCollapseToolTip}" Style="{StaticResource BareIconButtonStyle}">
+                                    <Viewbox Width="24" Height="20" Stretch="Fill" IsHitTestVisible="False">
+                                        <Grid Width="16" Height="16">
+                                            <Path Data="M 7,8 L 1,8 M 4,5 L 1,8 L 4,11 M 9,8 L 15,8 M 12,5 L 15,8 L 12,11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowCollapseAllConflictIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Path Data="M 1,8 L 6,8 M 3,5 L 6,8 L 3,11 M 15,8 L 10,8 M 13,5 L 10,8 L 13,11" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowExpandAllConflictIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </Grid>
+                                    </Viewbox>
+                                </Button>
+                                <TextBlock Text="没查出冲突不代表没有冲突" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="#9A6A32" FontSize="11" />
+                                <TextBlock x:Name="ConflictSelectionNote" Text="{Binding ConflictSelectionText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock Text="{Binding ConflictFileActionStatusText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                                <Button x:Name="ConflictFileManagementLink" Command="{Binding OpenSettingsCommand}" CommandParameter="files"
+                                    Visibility="{Binding ShowConflictFileManagementLink, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="#A892C5" FontSize="10" VerticalAlignment="Center">
+                                    <TextBlock Text="去设置处理 →" TextDecorations="Underline" />
+                                </Button>
+                                <Button x:Name="UndoConflictDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="8,0,0,0" Padding="4,2" Visibility="{Binding CanUndoConflictDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </WrapPanel>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button x:Name="DeleteSelectedConflictFilesButton" Height="32" Content="删除" Command="{Binding DeleteSelectedConflictFilesCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="16,8" Margin="0,0,8,0" />
+                                <Button x:Name="DisableSelectedConflictFilesButton" Height="32" Content="禁用" Command="{Binding DisableSelectedConflictFilesCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,8" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>

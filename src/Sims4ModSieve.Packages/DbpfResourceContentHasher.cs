@@ -84,7 +84,7 @@ public sealed class DbpfResourceContentHasher(
                 .ConfigureAwait(false);
             if (locateIssue.Issue is not null)
             {
-                return await FinishAsync(path, request.ExpectedStamp, FailAll(targets, locateIssue.Issue)).ConfigureAwait(false);
+                return Finish(path, request.ExpectedStamp, targets, FailAll(targets, locateIssue.Issue));
             }
 
             // 按文件内位置读取，顺着磁盘走；结果写回请求里的位置，顺序与读取顺序无关。
@@ -112,14 +112,14 @@ public sealed class DbpfResourceContentHasher(
             when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // 打开或定位阶段的 IO 失败：这一批都没读成。单条资源读取中的 IO 失败在 HashOneAsync 里单独处理。
-            return await FinishAsync(path, request.ExpectedStamp, FailAll(targets, new ResourceContentIssue(
+            return Finish(path, request.ExpectedStamp, targets, FailAll(targets, new ResourceContentIssue(
                 ResourceContentIssueCode.AccessFailed,
                 ResourceContentStage.Access,
                 "无法读取这个 package。",
-                $"{exception.GetType().Name}: {exception.Message}"))).ConfigureAwait(false);
+                $"{exception.GetType().Name}: {exception.Message}")));
         }
 
-        return await FinishAsync(path, request.ExpectedStamp, results).ConfigureAwait(false);
+        return Finish(path, request.ExpectedStamp, targets, results);
     }
 
     /// <summary>
@@ -129,43 +129,39 @@ public sealed class DbpfResourceContentHasher(
     /// <remarks>
     /// 文件戳只是变化检测：同大小、同修改时间的改写不一定能发现。
     /// </remarks>
-    private Task<ResourceContentBatchResult> FinishAsync(
+    private ResourceContentBatchResult Finish(
         string path,
         FileStamp expected,
+        IReadOnlyList<ResourceContentTarget> targets,
         IReadOnlyList<ResourceContentResult> results)
     {
         var after = TryGetStamp(path, out var accessIssue);
         if (after is null)
         {
-            return Task.FromResult(new ResourceContentBatchResult(
+            return new ResourceContentBatchResult(
                 path,
                 null,
-                Replace(results, new ResourceContentIssue(
+                FailAll(targets, new ResourceContentIssue(
                     ResourceContentIssueCode.ChangedDuringRead,
                     ResourceContentStage.Stability,
                     "读取结束后无法确认这个文件没有被改动，本次结果已作废。",
-                    accessIssue!.Detail))));
+                    accessIssue!.Detail)));
         }
 
         if (after.Value != expected)
         {
-            return Task.FromResult(new ResourceContentBatchResult(
+            return new ResourceContentBatchResult(
                 path,
                 after,
-                Replace(results, new ResourceContentIssue(
+                FailAll(targets, new ResourceContentIssue(
                     ResourceContentIssueCode.ChangedDuringRead,
                     ResourceContentStage.Stability,
                     "这个文件在读取过程中被改动了，本次结果已作废。",
-                    $"期望 {Describe(expected)}，读取后 {Describe(after.Value)}。"))));
+                    $"期望 {Describe(expected)}，读取后 {Describe(after.Value)}。")));
         }
 
-        return Task.FromResult(new ResourceContentBatchResult(path, after, results));
+        return new ResourceContentBatchResult(path, after, results);
     }
-
-    private static IReadOnlyList<ResourceContentResult> Replace(
-        IReadOnlyList<ResourceContentResult> results,
-        ResourceContentIssue issue) =>
-        results.Select(result => ResourceContentResult.Failure(result.Target, issue)).ToArray();
 
     private static IReadOnlyList<ResourceContentResult> FailAll(
         IReadOnlyList<ResourceContentTarget> targets,
@@ -419,7 +415,7 @@ public sealed class DbpfResourceContentHasher(
         try
         {
             stream.Seek(entry.Position, SeekOrigin.Begin);
-            using var stored = new BoundedReadStream(stream, entry.StoredSize, budget, cancellationToken,
+            var stored = new BoundedReader(stream, entry.StoredSize, budget,
                 entry.Compression == CompressionNone ? 2 : 1);
             ScanPerformance.CurrentStage?.BeginContentRead(entry.Compression != CompressionNone);
             var result = entry.Compression == CompressionNone
@@ -461,7 +457,7 @@ public sealed class DbpfResourceContentHasher(
 
     /// <summary>未压缩：存储数据就是内容。读满声明长度才算成功。</summary>
     private static async Task<ResourceContentResult> HashStoredAsync(
-        BoundedReadStream stored,
+        BoundedReader stored,
         ResourceContentTarget target,
         IndexEntry entry,
         CancellationToken cancellationToken)
@@ -499,7 +495,7 @@ public sealed class DbpfResourceContentHasher(
     /// 输出一旦超过声明长度或单条上限立即停止，不会先解压完再判断。
     /// </remarks>
     private static async Task<ResourceContentResult> HashZlibAsync(
-        BoundedReadStream stored,
+        BoundedReader stored,
         ResourceContentTarget target,
         IndexEntry entry,
         ResourceContentLimits limits,
@@ -645,35 +641,17 @@ public sealed class DbpfResourceContentHasher(
     private sealed class BudgetExhaustedException : Exception;
 
     /// <summary>
-    /// 只读、只前进的子流：最多读 length 字节，读取前预留预算，按实际读取量结算。
+    /// 只读、只前进的片段读取器：最多读 length 字节，读取前预留预算，按实际读取量结算。
     /// </summary>
-    private sealed class BoundedReadStream(
+    private sealed class BoundedReader(
         Stream inner,
         long length,
         ResourceContentBudget budget,
-        CancellationToken cancellationToken,
-        int bytesPerUnit = 1) : Stream
+        int bytesPerUnit = 1)
     {
         public long Consumed { get; private set; }
 
-        public override bool CanRead => true;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => length;
-
-        public override long Position
-        {
-            get => Consumed;
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) =>
-            Read(buffer.AsSpan(offset, count));
-
-        public override int Read(Span<byte> buffer)
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var want = (int)Math.Min(buffer.Length, length - Consumed);
@@ -682,13 +660,13 @@ public sealed class DbpfResourceContentHasher(
                 return 0;
             }
 
-            using var reservation = budget.ReserveUpTo(want, bytesPerUnit);
+            using var reservation = await budget.ReserveUpToAsync(want, bytesPerUnit, cancellationToken).ConfigureAwait(false);
             if (reservation.GrantedBytes == 0)
             {
                 throw new BudgetExhaustedException();
             }
 
-            var read = inner.Read(buffer[..reservation.GrantedBytes]);
+            var read = await inner.ReadAsync(buffer[..reservation.GrantedBytes], cancellationToken).ConfigureAwait(false);
             reservation.Complete(read);
             if (read == 0)
             {
@@ -698,46 +676,6 @@ public sealed class DbpfResourceContentHasher(
             Consumed += read;
             return read;
         }
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, token);
-            linked.Token.ThrowIfCancellationRequested();
-            var want = (int)Math.Min(buffer.Length, length - Consumed);
-            if (want <= 0)
-            {
-                return 0;
-            }
-
-            using var reservation = await budget.ReserveUpToAsync(want, bytesPerUnit, linked.Token).ConfigureAwait(false);
-            if (reservation.GrantedBytes == 0)
-            {
-                throw new BudgetExhaustedException();
-            }
-
-            var read = await inner.ReadAsync(buffer[..reservation.GrantedBytes], linked.Token).ConfigureAwait(false);
-            reservation.Complete(read);
-            if (read == 0)
-            {
-                throw new EndOfStreamException();
-            }
-
-            Consumed += read;
-            return read;
-        }
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) =>
-            ReadAsync(buffer.AsMemory(offset, count), token).AsTask();
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
 }

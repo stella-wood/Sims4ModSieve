@@ -38,122 +38,100 @@ public sealed partial class SqliteSha256Cache
 
     public sealed partial class Scan
     {
-        internal ResourceContentResult?[]? GetResourceHashes(ResourceContentBatchRequest request, CancellationToken token)
-        {
-            lock (_gate)
+        internal ResourceContentResult?[]? GetResourceHashes(ResourceContentBatchRequest request, CancellationToken token) =>
+            RunLocked(token, connection =>
             {
-                token.ThrowIfCancellationRequested();
-                if (!_owner._available || _connection is null) return null;
                 var key = FileKey.Create(request.PackagePath, request.ExpectedStamp);
                 var limits = EncodeLimits(request.Limits);
-                try
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    SELECT CASE WHEN length(path) <= 32768 THEN path END, output_length,
+                           CASE WHEN typeof(sha256) = 'blob' AND length(sha256) = 32 THEN sha256 END,
+                           CASE WHEN typeof(checksum) = 'blob' AND length(checksum) = 32 THEN checksum END
+                    FROM main.resource_hashes WHERE generation = $generation AND path_key = $key AND length = $length
+                    AND write_ticks = $ticks AND identity = $identity AND target = $target AND limits = $limits
+                    AND EXISTS(SELECT 1 FROM main.metadata WHERE id = 1 AND generation = $generation);
+                    """;
+                _owner.BindKey(command, key);
+                command.Parameters.AddWithValue("$limits", limits);
+                var targetParameter = command.Parameters.AddWithValue("$target", "");
+                var results = new ResourceContentResult?[request.Targets.Count];
+                for (var i = 0; i < results.Length; i++)
                 {
-                    using var command = _connection.CreateCommand();
-                    command.CommandText = """
-                        SELECT CASE WHEN length(path) <= 32768 THEN path END, output_length,
-                               CASE WHEN typeof(sha256) = 'blob' AND length(sha256) = 32 THEN sha256 END,
-                               CASE WHEN typeof(checksum) = 'blob' AND length(checksum) = 32 THEN checksum END
-                        FROM main.resource_hashes WHERE generation = $generation AND path_key = $key AND length = $length
-                        AND write_ticks = $ticks AND identity = $identity AND target = $target AND limits = $limits
-                        AND EXISTS(SELECT 1 FROM main.metadata WHERE id = 1 AND generation = $generation);
-                        """;
-                    _owner.BindKey(command, key);
-                    command.Parameters.AddWithValue("$limits", limits);
-                    var targetParameter = command.Parameters.AddWithValue("$target", "");
-                    var results = new ResourceContentResult?[request.Targets.Count];
-                    for (var i = 0; i < results.Length; i++)
+                    token.ThrowIfCancellationRequested();
+                    var target = request.Targets[i];
+                    var encoded = EncodeTarget(target);
+                    targetParameter.Value = encoded;
+                    using var reader = command.ExecuteReader();
+                    if (!reader.Read()) continue;
+                    if (reader.IsDBNull(0) || reader.IsDBNull(2) || reader.IsDBNull(3)
+                        || !key.PathComparer.Equals(reader.GetString(0), key.Path))
                     {
-                        token.ThrowIfCancellationRequested();
-                        var target = request.Targets[i];
-                        var encoded = EncodeTarget(target);
-                        targetParameter.Value = encoded;
-                        using var reader = command.ExecuteReader();
-                        if (!reader.Read()) continue;
-                        if (reader.IsDBNull(0) || reader.IsDBNull(2) || reader.IsDBNull(3)
-                            || !key.PathComparer.Equals(reader.GetString(0), key.Path))
-                        {
-                            _owner._available = false;
-                            return null;
-                        }
-                        var hash = (byte[])reader.GetValue(2);
-                        var outputLength = reader.GetInt64(1);
-                        var checksum = ResourceChecksum(key with { Path = reader.GetString(0) }, hash, encoded, limits, outputLength);
-                        if (!CryptographicOperations.FixedTimeEquals(checksum, (byte[])reader.GetValue(3)))
-                        {
-                            _owner._available = false;
-                            return null;
-                        }
-                        results[i] = ResourceContentResult.Success(target, Convert.ToHexString(hash), outputLength);
+                        _owner._available = false;
+                        return null;
                     }
-                    return results;
+                    var hash = (byte[])reader.GetValue(2);
+                    var outputLength = reader.GetInt64(1);
+                    var checksum = ResourceChecksum(key with { Path = reader.GetString(0) }, hash, encoded, limits, outputLength);
+                    if (!CryptographicOperations.FixedTimeEquals(checksum, (byte[])reader.GetValue(3)))
+                    {
+                        _owner._available = false;
+                        return null;
+                    }
+                    results[i] = ResourceContentResult.Success(target, Convert.ToHexString(hash), outputLength);
                 }
-                catch (Exception ex) when (IsStorageFailure(ex))
-                {
-                    _owner._available = false;
-                    Dispose();
-                    return null;
-                }
-            }
-        }
+                return results;
+            }, null);
 
         internal void StageResourceHashes(ResourceContentBatchRequest request,
             IReadOnlyList<ResourceContentResult> results, CancellationToken token)
         {
             if (!results.Any(result => result.IsSuccess)) return;
-            lock (_gate)
+            RunLocked(token, connection =>
             {
-                token.ThrowIfCancellationRequested();
-                if (!_owner._available || _connection is null) return;
                 var key = FileKey.Create(request.PackagePath, request.ExpectedStamp);
                 var limits = EncodeLimits(request.Limits);
-                try
-                {
-                    // A transaction groups this package's TEMP writes without locking the main database for writing.
-                    using var transaction = _connection.BeginTransaction(deferred: true);
-                    using var command = _connection.CreateCommand();
-                    command.Transaction = transaction;
-                    _owner.BindKey(command, key);
-                    command.Parameters.AddWithValue("$path", key.Path);
-                    var alternate = command.Parameters.AddWithValue("$alternate", key.Identity.Length == 0 ? key.Path : ExactPathMarker + key.Path);
-                    command.CommandText = """
-                        DELETE FROM temp.staged_resources WHERE generation = $generation AND path_key IN ($key, $alternate) AND
-                        ((path_key = $key AND (length, write_ticks, identity) <> ($length, $ticks, $identity))
-                         OR (path_key = $alternate AND path = $path));
-                        """;
-                    command.ExecuteNonQuery();
-                    command.Parameters.Remove(alternate);
+                // A transaction groups this package's TEMP writes without locking the main database for writing.
+                using var transaction = connection.BeginTransaction(deferred: true);
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                _owner.BindKey(command, key);
+                command.Parameters.AddWithValue("$path", key.Path);
+                var alternate = command.Parameters.AddWithValue("$alternate", key.Identity.Length == 0 ? key.Path : ExactPathMarker + key.Path);
+                command.CommandText = """
+                    DELETE FROM temp.staged_resources WHERE generation = $generation AND path_key IN ($key, $alternate) AND
+                    ((path_key = $key AND (length, write_ticks, identity) <> ($length, $ticks, $identity))
+                     OR (path_key = $alternate AND path = $path));
+                    """;
+                command.ExecuteNonQuery();
+                command.Parameters.Remove(alternate);
 
-                    command.CommandText = """
-                        INSERT OR REPLACE INTO temp.staged_resources VALUES
-                        ($generation, $key, $path, $length, $ticks, $identity, $target, $limits, $output, $sha, $checksum);
-                        """;
-                    command.Parameters.AddWithValue("$limits", limits);
-                    var targetParameter = command.Parameters.AddWithValue("$target", "");
-                    var outputParameter = command.Parameters.AddWithValue("$output", 0L);
-                    var hashParameter = command.Parameters.Add("$sha", SqliteType.Blob);
-                    var checksumParameter = command.Parameters.Add("$checksum", SqliteType.Blob);
-                    foreach (var result in results)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (result.Sha256 is not { } sha256) continue;
-                        var hash = Convert.FromHexString(sha256);
-                        var target = EncodeTarget(result.Target);
-                        var outputLength = result.DecompressedLength!.Value;
-                        targetParameter.Value = target;
-                        outputParameter.Value = outputLength;
-                        hashParameter.Value = hash;
-                        checksumParameter.Value = ResourceChecksum(key, hash, target, limits, outputLength);
-                        command.ExecuteNonQuery();
-                    }
-                    transaction.Commit();
-                    _hasStagedRows = true;
-                }
-                catch (Exception ex) when (IsStorageFailure(ex))
+                command.CommandText = """
+                    INSERT OR REPLACE INTO temp.staged_resources VALUES
+                    ($generation, $key, $path, $length, $ticks, $identity, $target, $limits, $output, $sha, $checksum);
+                    """;
+                command.Parameters.AddWithValue("$limits", limits);
+                var targetParameter = command.Parameters.AddWithValue("$target", "");
+                var outputParameter = command.Parameters.AddWithValue("$output", 0L);
+                var hashParameter = command.Parameters.Add("$sha", SqliteType.Blob);
+                var checksumParameter = command.Parameters.Add("$checksum", SqliteType.Blob);
+                foreach (var result in results)
                 {
-                    _owner._available = false;
-                    Dispose();
+                    token.ThrowIfCancellationRequested();
+                    if (result.Sha256 is not { } sha256) continue;
+                    var hash = Convert.FromHexString(sha256);
+                    var target = EncodeTarget(result.Target);
+                    var outputLength = result.DecompressedLength!.Value;
+                    targetParameter.Value = target;
+                    outputParameter.Value = outputLength;
+                    hashParameter.Value = hash;
+                    checksumParameter.Value = ResourceChecksum(key, hash, target, limits, outputLength);
+                    command.ExecuteNonQuery();
                 }
-            }
+                transaction.Commit();
+                _hasStagedRows = true;
+                return true;
+            }, false);
         }
     }
 }

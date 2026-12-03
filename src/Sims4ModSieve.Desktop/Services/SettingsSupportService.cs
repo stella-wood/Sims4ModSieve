@@ -10,10 +10,7 @@ using Sims4ModSieve.Core.Settings;
 
 namespace Sims4ModSieve.Desktop.Services;
 
-public sealed record DiagnosticLog(string Name, string Content, bool HasContent, bool IsTruncated, bool ReadFailed)
-{
-    public bool ShowEntry => HasContent || ReadFailed;
-}
+public sealed record DiagnosticLog(string Name, string Content, bool HasContent, bool IsTruncated, bool ReadFailed);
 
 public sealed partial class SettingsSupportService
 {

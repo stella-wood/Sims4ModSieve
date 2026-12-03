@@ -234,25 +234,30 @@ public sealed partial class SqliteSha256Cache
             _connection = connection;
         }
 
-        public string? GetSha256(string path, FileStamp stamp, CancellationToken cancellationToken = default)
+        private T RunLocked<T>(CancellationToken cancellationToken, Func<SqliteConnection, T> action, T fallback)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var key = FileKey.Create(path, stamp);
             lock (_gate)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!_owner._available || _connection is null) return null;
+                if (!_owner._available || _connection is null) return fallback;
                 try
                 {
-                    return _owner.ReadSha256(_connection, key, cancellationToken);
+                    return action(_connection);
                 }
                 catch (Exception ex) when (IsStorageFailure(ex))
                 {
                     _owner._available = false;
                     Dispose();
-                    return null;
+                    return fallback;
                 }
             }
+        }
+
+        public string? GetSha256(string path, FileStamp stamp, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var key = FileKey.Create(path, stamp);
+            return RunLocked(cancellationToken, connection => _owner.ReadSha256(connection, key, cancellationToken), null);
         }
 
         public bool Stage(string path, FileStamp stamp, string sha256, CancellationToken cancellationToken = default)
@@ -262,34 +267,24 @@ public sealed partial class SqliteSha256Cache
             if (sha256.Length != 64 || !sha256.All(char.IsAsciiHexDigit))
                 throw new ArgumentException("Expected a complete SHA-256 hex digest.", nameof(sha256));
             var hash = Convert.FromHexString(sha256);
-            lock (_gate)
+            return RunLocked(default, connection =>
             {
-                if (!_owner._available || _connection is null) return false;
-                try
-                {
-                    using var command = _connection.CreateCommand();
-                    command.CommandText = """
-                        DELETE FROM temp.staged WHERE generation = $generation AND path_key IN ($key, $alternate)
-                        AND (path_key = $key OR path = $path);
-                        INSERT OR REPLACE INTO temp.staged
-                        VALUES($generation, $key, $path, $length, $ticks, $identity, $sha, $checksum);
-                        """;
-                    _owner.BindKey(command, key);
-                    command.Parameters.AddWithValue("$alternate", key.Identity.Length == 0 ? key.Path : ExactPathMarker + key.Path);
-                    command.Parameters.AddWithValue("$path", key.Path);
-                    command.Parameters.AddWithValue("$sha", hash);
-                    command.Parameters.AddWithValue("$checksum", key.Checksum(hash));
-                    command.ExecuteNonQuery();
-                    _hasStagedRows = true;
-                    return true;
-                }
-                catch (Exception ex) when (IsStorageFailure(ex))
-                {
-                    _owner._available = false;
-                    Dispose();
-                    return false;
-                }
-            }
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    DELETE FROM temp.staged WHERE generation = $generation AND path_key IN ($key, $alternate)
+                    AND (path_key = $key OR path = $path);
+                    INSERT OR REPLACE INTO temp.staged
+                    VALUES($generation, $key, $path, $length, $ticks, $identity, $sha, $checksum);
+                    """;
+                _owner.BindKey(command, key);
+                command.Parameters.AddWithValue("$alternate", key.Identity.Length == 0 ? key.Path : ExactPathMarker + key.Path);
+                command.Parameters.AddWithValue("$path", key.Path);
+                command.Parameters.AddWithValue("$sha", hash);
+                command.Parameters.AddWithValue("$checksum", key.Checksum(hash));
+                command.ExecuteNonQuery();
+                _hasStagedRows = true;
+                return true;
+            }, false);
         }
 
         public bool Commit(CancellationToken cancellationToken = default, ScanCoverage? coverage = null)

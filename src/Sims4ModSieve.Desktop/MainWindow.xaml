@@ -28,17 +28,8 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="首页"
                             Command="{Binding GoHomeCommand}"
-                            Style="{StaticResource ActiveHeaderNavButtonStyle}"
-                            Visibility="{Binding IsHomeVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="首页"
-                            Command="{Binding GoHomeCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsScannerVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="首页"
-                            Command="{Binding GoHomeCommand}"
-                            Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsConflictVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="首页" Command="{Binding GoHomeCommand}" Style="{StaticResource HeaderNavButtonStyle}" Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Tag="{Binding IsHomeVisible}" />
                     <Border Width="1"
                             Height="18"
                             Margin="20,0"
@@ -46,49 +37,18 @@
                     <Button Content="重复检测"
                             Command="{Binding OpenDuplicateScannerCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsHomeVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="重复检测"
-                            Command="{Binding OpenDuplicateScannerCommand}"
-                            Style="{StaticResource ActiveHeaderNavButtonStyle}"
-                            Visibility="{Binding IsScannerVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="重复检测"
-                            Command="{Binding OpenDuplicateScannerCommand}"
-                            Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsConflictVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="重复检测" Command="{Binding OpenDuplicateScannerCommand}" Style="{StaticResource HeaderNavButtonStyle}" Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Tag="{Binding IsScannerVisible}" />
                     <Button Margin="28,0,0,0"
                             Content="冲突检测"
                             Command="{Binding OpenConflictCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsHomeVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Margin="28,0,0,0"
-                            Content="冲突检测"
-                            Command="{Binding OpenConflictCommand}"
-                            Style="{StaticResource HeaderNavButtonStyle}"
-                            Visibility="{Binding IsScannerVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Margin="28,0,0,0"
-                            Content="冲突检测"
-                            Command="{Binding OpenConflictCommand}"
-                            Style="{StaticResource ActiveHeaderNavButtonStyle}"
-                            Visibility="{Binding IsConflictVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Margin="28,0,0,0" Content="冲突检测" Command="{Binding OpenConflictCommand}" Style="{StaticResource HeaderNavButtonStyle}" Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            Tag="{Binding IsConflictVisible}" />
                 </StackPanel>
                 <Button Grid.Column="2"
                         Content="设置"
-                        Command="{Binding OpenSettingsCommand}">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource HeaderNavButtonStyle}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsSettingsVisible}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                </DataTrigger>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource HoverTextBrush}" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                        Command="{Binding OpenSettingsCommand}"
+                        Style="{StaticResource HeaderNavButtonStyle}"
+                        Tag="{Binding IsSettingsVisible}" />
             </Grid>
         </Border>
 
@@ -239,12 +199,11 @@
         <Grid Grid.Row="2"
               Margin="28,18,28,28"
               Visibility="{Binding IsScannerVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="31*" MinWidth="300" MaxWidth="346.6666666666667" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="69*" />
-                </Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="31*" MinWidth="300" MaxWidth="346.6666666666667" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="69*" />
+            </Grid.ColumnDefinitions>
 
                 <Grid Grid.Column="0">
                     <Grid.RowDefinitions>
@@ -270,9 +229,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="检查范围" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
-                            </StackPanel>
+                            <TextBlock Text="检查范围" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
                             <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddSourceCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
                         </Grid>
 
@@ -412,24 +369,18 @@
                         <Grid x:Name="DuplicateResultsBody" Background="Transparent" Focusable="True"
                               FocusVisualStyle="{x:Null}" KeyboardNavigation.IsTabStop="False">
                             <TextBlock Text="{Binding DuplicateSearchStatus}" Style="{StaticResource SearchResultCountStyle}" VerticalAlignment="Top" Visibility="{Binding ShowDuplicatePlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Visibility="{Binding ShowDuplicatePlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock x:Name="DuplicatePlaceholderText" Text="{Binding DuplicatePlaceholderText}" Foreground="{StaticResource MutedBrush}" FontSize="15" HorizontalAlignment="Center" />
-                            </StackPanel>
+                            <TextBlock x:Name="DuplicatePlaceholderText" Text="{Binding DuplicatePlaceholderText}"
+                                       Foreground="{StaticResource MutedBrush}" FontSize="15"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding ShowDuplicatePlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                             <ListBox x:Name="DuplicateGroupsList" ItemsSource="{Binding VisibleDuplicateGroups}"
                                      Padding="20,6,8,12"
-                                     Background="Transparent"
-                                     BorderThickness="0"
-                                     ScrollViewer.CanContentScroll="True"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                     VirtualizingPanel.IsVirtualizing="True"
-                                     VirtualizingPanel.VirtualizationMode="Recycling"
                                      VirtualizingPanel.ScrollUnit="Pixel"
                                      Visibility="{Binding HasResults, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <ListBox.Style>
-                                    <Style TargetType="ListBox">
+                                    <Style TargetType="ListBox" BasedOn="{StaticResource VirtualListBoxStyle}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExpanded, ElementName=DuplicatePathSearch}" Value="True">
                                                 <Setter Property="Tag" Value="{Binding DuplicateSearchStatus}" />
@@ -437,13 +388,8 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.Style>
-                                <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
-                                        <Setter Property="Padding" Value="0" />
-                                        <Setter Property="Margin" Value="0" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="BorderThickness" Value="0" />
                                         <Setter Property="Focusable" Value="False" />
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                         <Setter Property="Template" Value="{StaticResource SearchResultItemTemplate}" />
@@ -622,7 +568,6 @@
                         </Border>
                     </Grid>
                 </Border>
-            </Grid>
         </Grid>
         <local:SettingsPage Grid.Row="2" Visibility="{Binding IsSettingsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
         <local:ConflictPage x:Name="ConflictDetectionPage" Grid.Row="2" Visibility="{Binding IsConflictVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />

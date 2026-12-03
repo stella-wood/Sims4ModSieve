@@ -23,4 +23,9 @@ public abstract class ObservableObject : INotifyPropertyChanged
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
+
+    protected void OnPropertiesChanged(params ReadOnlySpan<string> propertyNames)
+    {
+        foreach (var name in propertyNames) OnPropertyChanged(name);
+    }
 }

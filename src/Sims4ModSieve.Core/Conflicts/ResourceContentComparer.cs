@@ -95,7 +95,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
         reporter.Report(ResourceContentComparisonPhase.Grouping, "正在按内容分组…", total, total);
 
         var lookup = new Dictionary<(string Path, FileStamp Stamp, int Ordinal, ResourceKey Key), ResourceContentResult>(
-            new OccurrenceKeyComparer());
+            OccurrenceKeyComparer);
         for (var index = 0; index < batches.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,9 +114,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
                 cancellationToken.ThrowIfCancellationRequested();
                 return Classify(candidate, lookup);
             })
-            .OrderBy(comparison => comparison.Key.Type)
-            .ThenBy(comparison => comparison.Key.Group)
-            .ThenBy(comparison => comparison.Key.Instance));
+            .OrderBy(comparison => comparison.Key));
 
         var packages = ReadOnlyLists.Freeze(batches
             .Select((batch, index) => new ResourceContentPackageVersion(
@@ -252,7 +250,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
         CancellationToken cancellationToken)
     {
         var byPackage = new Dictionary<(string Path, FileStamp Stamp), SortedSet<ResourceContentTarget>>(
-            new PackageVersionComparer());
+            PackageVersionComparer);
 
         foreach (var candidate in candidates)
         {
@@ -263,7 +261,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
                 var id = (occurrence.PackagePath, occurrence.PackageStamp);
                 if (!byPackage.TryGetValue(id, out var targets))
                 {
-                    targets = new SortedSet<ResourceContentTarget>(TargetComparer.Instance);
+                    targets = new SortedSet<ResourceContentTarget>(TargetComparer);
                     byPackage.Add(id, targets);
                 }
 
@@ -272,8 +270,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
         }
 
         return byPackage
-            .OrderBy(pair => pair.Key.Path, PathRules.Comparer)
-            .ThenBy(pair => pair.Key.Path, StringComparer.Ordinal)
+            .OrderBy(pair => pair.Key.Path, PathRules.OrderComparer)
             .ThenBy(pair => pair.Key.Stamp.Length)
             .ThenBy(pair => pair.Key.Stamp.LastWriteTimeUtc)
             .Select(pair => new Batch(pair.Key.Path, pair.Key.Stamp, pair.Value.ToArray()))
@@ -297,8 +294,7 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
                     result.DecompressedLength,
                     result.Issue);
             })
-            .OrderBy(occurrence => occurrence.PackagePath, PathRules.Comparer)
-            .ThenBy(occurrence => occurrence.PackagePath, StringComparer.Ordinal)
+            .OrderBy(occurrence => occurrence.PackagePath, PathRules.OrderComparer)
             .ThenBy(occurrence => occurrence.Ordinal)
             .ToArray();
 
@@ -322,52 +318,18 @@ public sealed class ResourceContentComparer(IResourceContentHasher hasher) : IRe
 
     private sealed record BatchOutcome(FileStamp? StampAfterRead, IReadOnlyList<ResourceContentResult> Results);
 
-    private sealed class TargetComparer : IComparer<ResourceContentTarget>
-    {
-        public static TargetComparer Instance { get; } = new();
+    private static readonly IComparer<ResourceContentTarget> TargetComparer = Comparer<ResourceContentTarget>.Create(
+        static (x, y) => x.Ordinal.CompareTo(y.Ordinal) is int byOrdinal && byOrdinal != 0 ? byOrdinal : x.Key.CompareTo(y.Key));
 
-        public int Compare(ResourceContentTarget x, ResourceContentTarget y)
-        {
-            var byOrdinal = x.Ordinal.CompareTo(y.Ordinal);
-            if (byOrdinal != 0)
-            {
-                return byOrdinal;
-            }
+    private static readonly IEqualityComparer<(string Path, FileStamp Stamp)> PackageVersionComparer =
+        EqualityComparer<(string Path, FileStamp Stamp)>.Create(
+            static (x, y) => PathRules.Comparer.Equals(x.Path, y.Path) && x.Stamp == y.Stamp,
+            static obj => HashCode.Combine(PathRules.Comparer.GetHashCode(obj.Path), obj.Stamp));
 
-            var byType = x.Key.Type.CompareTo(y.Key.Type);
-            if (byType != 0)
-            {
-                return byType;
-            }
-
-            var byGroup = x.Key.Group.CompareTo(y.Key.Group);
-            return byGroup != 0 ? byGroup : x.Key.Instance.CompareTo(y.Key.Instance);
-        }
-    }
-
-    private sealed class PackageVersionComparer : IEqualityComparer<(string Path, FileStamp Stamp)>
-    {
-        public bool Equals((string Path, FileStamp Stamp) x, (string Path, FileStamp Stamp) y) =>
-            PathRules.Comparer.Equals(x.Path, y.Path) && x.Stamp == y.Stamp;
-
-        public int GetHashCode((string Path, FileStamp Stamp) obj) =>
-            HashCode.Combine(PathRules.Comparer.GetHashCode(obj.Path), obj.Stamp);
-    }
-
-    private sealed class OccurrenceKeyComparer
-        : IEqualityComparer<(string Path, FileStamp Stamp, int Ordinal, ResourceKey Key)>
-    {
-        public bool Equals(
-            (string Path, FileStamp Stamp, int Ordinal, ResourceKey Key) x,
-            (string Path, FileStamp Stamp, int Ordinal, ResourceKey Key) y) =>
-            PathRules.Comparer.Equals(x.Path, y.Path)
-            && x.Stamp == y.Stamp
-            && x.Ordinal == y.Ordinal
-            && x.Key == y.Key;
-
-        public int GetHashCode((string Path, FileStamp Stamp, int Ordinal, ResourceKey Key) obj) =>
-            HashCode.Combine(PathRules.Comparer.GetHashCode(obj.Path), obj.Stamp, obj.Ordinal, obj.Key);
-    }
+    private static readonly IEqualityComparer<(string Path, FileStamp Stamp, int Ordinal, ResourceKey Key)> OccurrenceKeyComparer =
+        EqualityComparer<(string Path, FileStamp Stamp, int Ordinal, ResourceKey Key)>.Create(
+            static (x, y) => PathRules.Comparer.Equals(x.Path, y.Path) && x.Stamp == y.Stamp && x.Ordinal == y.Ordinal && x.Key == y.Key,
+            static obj => HashCode.Combine(PathRules.Comparer.GetHashCode(obj.Path), obj.Stamp, obj.Ordinal, obj.Key));
 
     /// <summary>
     /// 进度汇报。并发任务会同时汇报，这里加锁并保证已完成数与处理字节数只增不减。

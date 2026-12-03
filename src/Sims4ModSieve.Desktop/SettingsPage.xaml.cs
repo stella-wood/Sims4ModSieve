@@ -99,18 +99,10 @@ public partial class SettingsPage : UserControl
 
     private void ManagementList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is ListBox list && FindScroll(list) is { } scroll)
+        if (sender is ListBox list && ResultListViewport.FindChild<ScrollViewer>(list) is { } scroll)
         {
             if (e.Delta > 0) scroll.LineUp(); else scroll.LineDown();
             e.Handled = true;
         }
-    }
-
-    private static ScrollViewer? FindScroll(DependencyObject parent)
-    {
-        if (parent is ScrollViewer scroll) return scroll;
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            if (FindScroll(VisualTreeHelper.GetChild(parent, index)) is { } found) return found;
-        return null;
     }
 }

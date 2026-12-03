@@ -118,7 +118,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
         if (size.ExceedsLimit) throw new ConflictGroupingTooLargeException(size);
         var pairs = pairBuilder.BuildGroupingPackagePairs(contentReport, excludedTypes, excludedPaths, cancellationToken);
         var files = new List<PackageConflictGroupingFile>();
-        foreach (var inventory in inventories.Values.OrderBy(item => item.Path, PathRules.Comparer).ThenBy(item => item.Path, StringComparer.Ordinal))
+        foreach (var inventory in inventories.Values.OrderBy(item => item.Path, PathRules.OrderComparer))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (exits.ContainsKey(inventory.Path)) continue;
@@ -127,13 +127,12 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             files.Add(new(inventory.Path, inventory.ScannedStamp, count));
         }
         var excludedFiles = new List<PackageConflictGroupingExcludedFile>();
-        foreach (var (path, exit) in exits.OrderBy(entry => entry.Key, PathRules.Comparer).ThenBy(entry => entry.Key, StringComparer.Ordinal))
+        foreach (var (path, exit) in exits.OrderBy(entry => entry.Key, PathRules.OrderComparer))
         {
             cancellationToken.ThrowIfCancellationRequested();
             excludedFiles.Add(new(path,
                 ReadOnlyLists.Freeze(exit.Scan.OrderBy(issue => issue.Code, StringComparer.Ordinal).ThenBy(issue => issue.Detail, StringComparer.Ordinal)),
-                ReadOnlyLists.Freeze(exit.Resources.Distinct().OrderBy(item => item.Key.Type).ThenBy(item => item.Key.Group)
-                    .ThenBy(item => item.Key.Instance).ThenBy(item => item.Ordinal)),
+                ReadOnlyLists.Freeze(exit.Resources.Distinct().OrderBy(item => item.Key).ThenBy(item => item.Ordinal)),
                 ReadOnlyLists.Freeze(exit.Versions.Distinct().OrderBy(version => version.ScannedStamp.Length)
                     .ThenBy(version => version.ScannedStamp.LastWriteTimeUtc).ThenBy(version => version.StampAfterRead?.Length)
                     .ThenBy(version => version.StampAfterRead?.LastWriteTimeUtc).ThenBy(version => version.IsStable)),
@@ -141,7 +140,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
                     .ThenBy(issue => issue.Key?.Tgi, StringComparer.Ordinal))));
         }
         var comparisons = contentReport.Comparisons.Where(item => !excludedTypes.Contains(item.Key.Type))
-            .OrderBy(item => item.Key.Type).ThenBy(item => item.Key.Group).ThenBy(item => item.Key.Instance);
+            .OrderBy(item => item.Key);
         var input = new PackageConflictGroupingInput(excludeNameMap, ReadOnlyLists.Freeze(files), pairs,
             ReadOnlyLists.Freeze(comparisons), ReadOnlyLists.Freeze(excludedFiles));
         cancellationToken.ThrowIfCancellationRequested();
@@ -197,7 +196,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             var displayCounts = kind == PackageConflictRelationKind.OverrideConflict
                 ? CalculateMemberCounts(paths, edges.Select(edge => edge.Pair), cancellationToken) : allCounts;
             var members = new List<PackageConflictGroupMember>();
-            foreach (var path in paths.Order(PathRules.Comparer).ThenBy(path => path, StringComparer.Ordinal))
+            foreach (var path in paths.Order(PathRules.OrderComparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var file = files[path];
@@ -207,8 +206,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
                 members.Add(new(path, file.ScannedStamp, file.ResourceCount, displayCounts[path].Count,
                     file.ResourceCount - allCounts[path].Count, isBundle, identical));
             }
-            var keys = displayCounts.Values.SelectMany(set => set).Distinct().OrderBy(key => key.Type)
-                .ThenBy(key => key.Group).ThenBy(key => key.Instance);
+            var keys = displayCounts.Values.SelectMany(set => set).Distinct().Order();
             // 合集独有数只扣包含边的并集，其他被包含文件之间的撞号不影响 B。
             int? unique = bundlePath is null ? null : files[bundlePath].ResourceCount
                 - edges.SelectMany(edge => edge.Pair.Resources).Select(match => match.Key).Distinct().Count();
@@ -219,7 +217,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
         {
             foreach (var bundle in relations.Where(edge => edge.Kind == PackageConflictRelationKind.BundleContainment)
                 .GroupBy(edge => edge.BundlePath!, PathRules.Comparer)
-                .OrderBy(group => group.Key, PathRules.Comparer).ThenBy(group => group.Key, StringComparer.Ordinal))
+                .OrderBy(group => group.Key, PathRules.OrderComparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 AddGroup(PackageConflictRelationKind.BundleContainment, ReadOnlyLists.Freeze(bundle), bundle.Key);
@@ -244,8 +242,8 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             var assignments = new Dictionary<string, HashSet<string>>(PathRules.Comparer);
             var sameGroups = new List<HashSet<string>>();
             foreach (var edge in candidates.OrderByDescending(edge => edge.Overlap).ThenByDescending(edge => edge.SharedResourceCount)
-                .ThenBy(edge => edge.Pair.FirstPath, PathRules.Comparer).ThenBy(edge => edge.Pair.FirstPath, StringComparer.Ordinal)
-                .ThenBy(edge => edge.Pair.SecondPath, PathRules.Comparer).ThenBy(edge => edge.Pair.SecondPath, StringComparer.Ordinal))
+                .ThenBy(edge => edge.Pair.FirstPath, PathRules.OrderComparer)
+                .ThenBy(edge => edge.Pair.SecondPath, PathRules.OrderComparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 assignments.TryGetValue(edge.Pair.FirstPath, out var first);
