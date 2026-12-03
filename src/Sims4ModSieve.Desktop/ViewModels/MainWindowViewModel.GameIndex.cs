@@ -57,7 +57,7 @@ public sealed partial class MainWindowViewModel
 
             var version = status.OfflineNotice ?? $"版本 {snapshot.GameVersion ?? "未知"}";
             var readTime = status.ReadAtUtc is { } time ? $" · 读取于 {time.ToLocalTime():yyyy-MM-dd HH:mm}" : string.Empty;
-            var complete = snapshot.IsComplete ? string.Empty : " · 快照不完整，未命中为未知";
+            var complete = snapshot.IsComplete ? string.Empty : " · 快照不完整，未命中为未知。可重新读取游戏本体";
             return version + readTime + complete;
         }
     }

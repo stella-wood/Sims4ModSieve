@@ -8,7 +8,15 @@ internal sealed class TrayReferences
     public static IReadOnlyList<TrayReference> Parse(ReadOnlySpan<byte> bytes, TrayEntryType type)
     {
         var file = new TrayBinary(bytes);
-        if (file.UInt32() != 1)
+        var version = file.UInt32();
+        if (version == 2 && type == TrayEntryType.Household)
+        {
+            if (file.UInt32() != bytes.Length - sizeof(uint))
+                throw new InvalidDataException("家庭文件总长度与声明不符。");
+            if (file.UInt32() != 0)
+                throw new InvalidDataException("家庭文件头的保留字段必须为 0。");
+        }
+        else if (version != 1)
             throw new NotSupportedException("暂不支持此 Tray 内容文件版本。");
         var body = file.Block(file.UInt32());
         var references = new TrayReferences();

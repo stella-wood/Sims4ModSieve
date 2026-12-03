@@ -354,6 +354,7 @@
         <Thickness x:Key="HealthSeverityTabsPadding">18,0,0,0</Thickness>
         <Thickness x:Key="HealthAllSeverityTabMargin">0,0,8,0</Thickness>
         <Thickness x:Key="HealthAbnormalSeverityTabMargin">0,0,2,0</Thickness>
+        <Thickness x:Key="HealthTrayCheckBoxMargin">0,0,0,8</Thickness>
         <sys:Double x:Key="HealthSeverityTabsHeight">32</sys:Double>
         <DataTemplate DataType="{x:Type vm:HealthGroupHeader}">
             <StackPanel Background="{StaticResource SurfaceBrush}">
@@ -435,6 +436,54 @@
                     <Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayHeader}">
+            <StackPanel Background="{StaticResource SurfaceBrush}">
+                <DockPanel Margin="{StaticResource ConflictCardHeaderMargin}">
+                    <Button DockPanel.Dock="Right" Content="打开图库文件夹" Style="{StaticResource HeaderBackButtonStyle}"
+                            AutomationProperties.Name="打开图库文件夹"
+                            Command="{Binding DataContext.OpenHealthTrayFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <TextBlock Text="图库" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+                <Line Style="{StaticResource ConflictCardDividerStyle}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayNotice}">
+            <StackPanel Background="{StaticResource SurfaceBrush}">
+                <TextBlock Text="{Binding Text}" Margin="{StaticResource ConflictCardHeaderMargin}"
+                           Style="{StaticResource ConflictProblemReasonStyle}" TextWrapping="Wrap" />
+                <Line Style="{StaticResource ConflictCardDividerStyle}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayEntryRow}">
+            <StackPanel Background="{StaticResource SurfaceBrush}">
+                <Expander Margin="{StaticResource ConflictCardHeaderMargin}" Style="{StaticResource PlainExpanderStyle}"
+                          AutomationProperties.Name="{Binding Name}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                    <Expander.Header>
+                        <Button x:Name="TrayEntryTitle" Margin="{StaticResource ConflictCardTitleMargin}"
+                                Style="{StaticResource ConflictHeaderContentButtonStyle}" Padding="0" Focusable="False"
+                                AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding CheckedEntry.Entry.IdText}"
+                                Tag="{Binding RelativeSource={RelativeSource AncestorType=Expander}}" Click="HealthTrayTitle_Click">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" />
+                                <TextBlock FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="{Binding Type, Mode=OneWay}" /> · <Run Text="{Binding Summary, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Button>
+                    </Expander.Header>
+                    <Border Style="{StaticResource ConflictFileSurfaceStyle}">
+                        <ItemsControl ItemsSource="{Binding Details}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" /></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Expander>
+                <Line Style="{StaticResource ConflictCardDividerStyle}" />
+            </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ConflictFileTemplate">
             <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath}" ContextMenuOpening="FileContextMenu_Opening" MouseLeftButtonUp="ConflictFileSurface_MouseLeftButtonUp">
@@ -767,6 +816,24 @@
                                 </Grid>
                             </DataTemplate></ListBox.ItemTemplate></ListBox>
                         <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                            <CheckBox Content="图库" ToolTip="{Binding TrayRootDisplay}" AutomationProperties.Name="检查图库"
+                                      Margin="{StaticResource HealthTrayCheckBoxMargin}"
+                                      IsChecked="{Binding CheckTrayInHealth}" IsEnabled="{Binding CanEditSources}">
+                                <CheckBox.Style>
+                                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsConflictHealth}" Value="True" />
+                                                    <Condition Binding="{Binding HasTrayRoot}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </CheckBox.Style>
+                            </CheckBox>
                             <ProgressBar Height="7" Maximum="{Binding ConflictProgressMaximum, Mode=OneWay}" Value="{Binding ConflictCompleted, Mode=OneWay}" IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
                                 <TextBlock Text="{Binding ConflictWorkStatus}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />

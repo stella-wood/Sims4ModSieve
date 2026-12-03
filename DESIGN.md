@@ -109,6 +109,8 @@
 
 基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查标题区使用 `HealthResultsHeaderMargin`、`HealthResultsHeaderPadding` 和 `HealthResultsHeaderBorderThickness`。评级栏沿用基础排查的按钮样式，使用 `HealthSeverityTabsPadding` 和 `HealthSeverityTabsHeight`。「全部」和「异常」分别用 `HealthAllSeverityTabMargin`（右 8 DIP）和 `HealthAbnormalSeverityTabMargin`（右 2 DIP）。相邻标签文字之间的间距依次为 24、18、16、16 DIP。
 
+健康性检查的「图库」复选框使用 `HealthTrayCheckBoxMargin`，下方留出 `SpaceS`（8 DIP）。
+
 未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
 `ClearCacheButtonStyle` 沿用设置按钮的底色、文字色、`RadiusM` 和悬停色 `SettingsButtonHoverBrush`（`#ECEAE7`）。进度和成功图标使用 `CacheClearIconSize`（12 DIP），与文字的间距使用 `CacheClearIconGap`（4 DIP）。成功勾号使用 `CacheClearCheckBrush`（`#39734F`）。

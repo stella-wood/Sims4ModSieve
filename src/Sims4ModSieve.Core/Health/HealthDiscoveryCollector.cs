@@ -2,11 +2,14 @@ using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.Core.Health;
 
-internal sealed class HealthDiscoveryCollector(string applicationDirectory)
+internal sealed class HealthDiscoveryCollector(string applicationDirectory, bool collectDetails = true)
 {
     private readonly Dictionary<string, HealthFile> files = new(PathRules.Comparer);
     private readonly Dictionary<string, HealthDirectory> directories = new(PathRules.Comparer);
     private readonly HashSet<string> skipped = new(PathRules.Comparer);
+
+    public bool CollectDetails { get; } = collectDetails;
+    public bool HasSkippedPaths => skipped.Count != 0;
 
     public void ObserveFile(string path, FileStamp? stamp = null) => files[path] = new(path, stamp);
 

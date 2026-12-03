@@ -3,6 +3,9 @@ using Sims4ModSieve.Core.Duplicates;
 
 namespace Sims4ModSieve.Core.Packages;
 
+/// <summary>按实例和可选类型查找资源，不限定 Group。</summary>
+public readonly record struct ResourceInstanceQuery(ulong Instance, uint? Type);
+
 /// <summary>
 /// DBPF 资源键。Type 与 Group 为 uint32，Instance 为 uint64。
 /// </summary>

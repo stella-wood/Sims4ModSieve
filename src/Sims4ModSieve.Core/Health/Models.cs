@@ -1,4 +1,5 @@
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Core.Health;
 
@@ -44,5 +45,6 @@ public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Pat
 
 public sealed record HealthCheckReport(IReadOnlyList<HealthIssue> Issues, bool IsComplete)
 {
-    public bool HasNoProblems => IsComplete && Issues.Count == 0;
+    public TrayCcReport? Tray { get; init; }
+    public bool HasNoProblems => IsComplete && Issues.Count == 0 && Tray is not { PossiblyMissingEntryCount: > 0 };
 }

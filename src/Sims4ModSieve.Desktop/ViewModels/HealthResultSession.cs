@@ -1,5 +1,6 @@
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
@@ -8,6 +9,8 @@ internal enum HealthRunState { Initial, Scanning, Complete, Cancelled, Failed }
 internal sealed class HealthResultSession
 {
     private readonly List<(HealthGroupHeader Header, HealthFindingRow[] Findings)> groups = [];
+    private IReadOnlyList<HealthTrayEntryRow> trayEntries = [];
+    private IReadOnlyList<HealthTrayNotice> trayNotices = [];
     private IReadOnlySet<string> sourceWarnings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> ignoredGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> ignoredFindings = new(StringComparer.Ordinal);
@@ -28,6 +31,11 @@ internal sealed class HealthResultSession
     public void ReplaceReport(HealthCheckReport report, IReadOnlySet<string> unavailableSources)
     {
         Report = report;
+        trayEntries = report.Tray?.Entries.Select(entry => new HealthTrayEntryRow(entry,
+            entry.References.Where(reference => reference.Match.Supply == TrayReferenceSupply.PossiblyMissing)
+                .Select(reference => reference.Reference).ToArray()))
+            .Where(entry => entry.Missing.Count > 0).ToArray() ?? [];
+        trayNotices = report.Tray is { } tray ? GetTrayNotices(tray) : [];
         deletedDirectories.Clear();
         sourceWarnings = unavailableSources;
         groups.Clear();
@@ -194,12 +202,89 @@ internal sealed class HealthResultSession
             if (hasDuplicates && !findings[^1].IsCardEnd)
                 rows[^1] = findings[^1] with { IsCardEnd = true };
         }
+        var showTrayEntries = trayEntries.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Risk;
+        var showTrayNotices = trayNotices.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Incomplete;
+        if (showTrayEntries || showTrayNotices)
+        {
+            rows.Add(new HealthTrayHeader());
+            if (showTrayEntries) rows.AddRange(trayEntries);
+            if (showTrayNotices) rows.AddRange(trayNotices);
+        }
         Rows = rows;
+    }
+
+    private static IReadOnlyList<HealthTrayNotice> GetTrayNotices(TrayCcReport tray)
+    {
+        if (tray.FolderReadFailed) return [new("无法读取图库文件夹")];
+        var notices = new List<HealthTrayNotice>();
+        if (tray.UnknownEntryCount > 0)
+        {
+            var reasons = new List<string>();
+            if (!tray.ModsComplete) reasons.Add("Mods 读取不完整");
+            var gameReason = tray.GameInfo switch
+            {
+                TrayGameInfo.Unavailable => "没有游戏本体信息",
+                TrayGameInfo.Incomplete => "游戏本体信息读取不完整",
+                TrayGameInfo.Disabled => "设置里已关闭游戏本体信息",
+                _ => null,
+            };
+            if (gameReason is not null) reasons.Add(gameReason);
+            notices.Add(new($"{tray.UnknownEntryCount} 个条目暂时没法判断（{string.Join("、", reasons)}）"));
+        }
+        var failed = tray.Entries.Count(entry => entry.Entry.Status == TrayReadStatus.Failed);
+        var unsupported = tray.Entries.Count(entry => entry.Entry.Status == TrayReadStatus.Unsupported);
+        if (failed + unsupported > 0)
+        {
+            var counts = new List<string>();
+            if (failed > 0) counts.Add($"{failed} 个读取失败");
+            if (unsupported > 0) counts.Add($"{unsupported} 个暂不支持");
+            notices.Add(new(string.Join(" · ", counts)));
+        }
+        return notices;
     }
 
     private static string[] ReasonsOf(IEnumerable<HealthFindingRow> findings) => findings
         .Select(row => string.IsNullOrEmpty(row.Issue.EntryName) ? row.Issue.Summary : $"{row.Issue.EntryName} · {row.Issue.Summary}")
         .Distinct(StringComparer.Ordinal).ToArray();
+}
+
+public sealed record HealthTrayHeader;
+public sealed record HealthTrayNotice(string Text);
+
+public sealed record HealthTrayEntryRow(TrayCheckedEntry CheckedEntry, IReadOnlyList<TrayReference> Missing)
+{
+    public bool IsExpanded { get; set; }
+    public string Name => CheckedEntry.Entry.Name;
+    public string Type => CheckedEntry.Entry.Type switch
+    {
+        TrayEntryType.Household => "家庭",
+        TrayEntryType.Lot => "地块",
+        TrayEntryType.Room => "房间",
+        _ => "未知类型",
+    };
+    public string Summary => $"{Missing.Count} 项可能缺少 CC 或未安装的资料片";
+    public IEnumerable<string> Details
+    {
+        get
+        {
+            foreach (var reference in Missing)
+            {
+                var kind = reference.Kind switch
+                {
+                    TrayReferenceKind.Clothing => "衣服",
+                    TrayReferenceKind.GeneticPart => "捏脸部件",
+                    TrayReferenceKind.FaceModifier => "捏脸调整",
+                    TrayReferenceKind.SkinTone => "肤色",
+                    _ => "物品",
+                };
+                yield return $"{kind} · 0x{reference.Instance:X16} · {reference.Count} 次";
+            }
+            if (CheckedEntry.UnconfirmedCount > 0)
+                yield return $"{CheckedEntry.UnconfirmedCount} 项引用的字段尚未确认";
+            if (CheckedEntry.Entry.Type == TrayEntryType.Lot)
+                yield return "墙纸、地板等建筑材质暂不检查";
+        }
+    }
 }
 
 public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity Severity, string Title,

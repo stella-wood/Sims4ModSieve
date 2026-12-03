@@ -134,6 +134,12 @@ public partial class ConflictPage : UserControl
             ResultListViewport.FindChild<Button>(item)?.Focus();
     }
 
+    private void HealthTrayTitle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Expander expander })
+            expander.SetCurrentValue(Expander.IsExpandedProperty, !expander.IsExpanded);
+    }
+
     private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button && DataContext is MainWindowViewModel model

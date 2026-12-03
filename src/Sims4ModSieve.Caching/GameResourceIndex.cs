@@ -11,6 +11,7 @@ public sealed record GameIndexBuildResult(GameIndexSnapshot Snapshot, long Resou
     DateTime ReadAtUtc, TimeSpan Elapsed, bool Reused, IReadOnlyList<string> Issues);
 
 public sealed record GameIndexMatches(GameIndexSnapshot Snapshot, IReadOnlySet<ResourceKey> PresentKeys);
+public sealed record GameIndexInstanceMatches(GameIndexSnapshot Snapshot, IReadOnlySet<ResourceInstanceQuery> PresentQueries);
 
 public sealed record GameIndexStatus(string? GameRoot, string? LocationSource, bool IsInstallationAvailable,
     GameIndexSnapshot? Snapshot, DateTime? ReadAtUtc)
@@ -22,7 +23,7 @@ public sealed record GameIndexStatus(string? GameRoot, string? LocationSource, b
 
 public sealed class GameResourceIndex(string dataDirectory)
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
     private const int QueryBatchSize = 256;
     private readonly string databasePath = Path.GetFullPath(Path.Combine(dataDirectory, "cache", "game-index.sqlite3"));
 
@@ -144,6 +145,68 @@ public sealed class GameResourceIndex(string dataDirectory)
         }
     }
 
+    public GameIndexInstanceMatches? FindPresentInstances(IReadOnlySet<ResourceInstanceQuery> queries,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(databasePath)) return null;
+        try
+        {
+            using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
+            if (ReadSnapshot(connection, out var version) is not { } snapshot) return null;
+            return new(snapshot, FindMatchingInstances(connection, queries, version, cancellationToken));
+        }
+        catch (SqliteException exception) when (IsInvalidSnapshot(exception))
+        {
+            return null;
+        }
+    }
+
+    private static HashSet<ResourceInstanceQuery> FindMatchingInstances(SqliteConnection connection,
+        IReadOnlySet<ResourceInstanceQuery> queries, long version, CancellationToken cancellationToken)
+    {
+        var present = new HashSet<ResourceInstanceQuery>();
+        if (queries.Count == 0) return present;
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TEMP TABLE requested (instance INTEGER NOT NULL, type INTEGER);
+            CREATE INDEX temp.requested_instance ON requested(instance);
+            """;
+        command.ExecuteNonQuery();
+        command.CommandText = """
+            INSERT INTO requested
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each($queries);
+            """;
+        var parameter = command.Parameters.Add("$queries", SqliteType.Text);
+        foreach (var batch in queries.Chunk(QueryBatchSize))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            parameter.Value = JsonSerializer.Serialize(batch.Select(query => new long?[]
+                { unchecked((long)query.Instance), unchecked((int?)query.Type) }));
+            command.ExecuteNonQuery();
+        }
+        command.Parameters.Clear();
+
+        command.CommandText = version == SchemaVersion ? """
+            SELECT wanted.instance, wanted.type FROM requested AS wanted
+            WHERE EXISTS (SELECT 1 FROM resource_keys AS game WHERE game.instance = wanted.instance
+                AND (wanted.type IS NULL OR game.type = wanted.type));
+            """ : """
+            SELECT DISTINCT wanted.instance, wanted.type
+            FROM resource_keys AS game CROSS JOIN requested AS wanted
+            WHERE wanted.instance = game.instance AND (wanted.type IS NULL OR wanted.type = game.type);
+            """;
+        using var matches = command.ExecuteReader();
+        while (matches.Read())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            present.Add(new(unchecked((ulong)matches.GetInt64(0)),
+                matches.IsDBNull(1) ? null : unchecked((uint)matches.GetInt32(1))));
+        }
+        return present;
+    }
+
     private static HashSet<ResourceKey> FindMatchingKeys(SqliteConnection connection, IEnumerable<ResourceKey> keys,
         CancellationToken cancellationToken)
     {
@@ -182,6 +245,7 @@ public sealed class GameResourceIndex(string dataDirectory)
         {
             using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
             if (ReadSnapshot(connection, out var schemaVersion) is not { } snapshot
+                || schemaVersion != SchemaVersion
                 || !StringComparer.OrdinalIgnoreCase.Equals(expected.GameRoot, snapshot.GameRoot)
                 || expected.GameVersion is { } version && version != snapshot.GameVersion
                 || expected.PackageFingerprint != snapshot.PackageFingerprint)
@@ -194,8 +258,6 @@ public sealed class GameResourceIndex(string dataDirectory)
             }
             else
             {
-                // Older incomplete snapshots have no record of which problems occurred.
-                if (schemaVersion != SchemaVersion) return null;
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT inventory_issues, package_issues FROM snapshot WHERE id = 1;";
                 using var row = command.ExecuteReader();
@@ -297,6 +359,8 @@ public sealed class GameResourceIndex(string dataDirectory)
         }
 
         snapshot = snapshot with { IsComplete = inventory.Issues.Count == 0 && packageIssues.Count == 0 };
+        command.CommandText = "CREATE INDEX resource_keys_instance ON resource_keys(instance, type);";
+        command.ExecuteNonQuery();
         command.CommandText = "INSERT INTO snapshot VALUES (1, $root, $version, $fingerprint, $complete, $inventory_issues, $package_issues);";
         command.Parameters.AddWithValue("$root", snapshot.GameRoot);
         command.Parameters.AddWithValue("$version", (object?)snapshot.GameVersion ?? DBNull.Value);
@@ -315,10 +379,13 @@ public sealed class GameResourceIndex(string dataDirectory)
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA user_version;";
         schemaVersion = (long)command.ExecuteScalar()!;
-        if (schemaVersion is not (2 or SchemaVersion)) return null;
+        if (schemaVersion is not (2 or 3 or SchemaVersion)) return null;
         command.CommandText = "SELECT game_root, game_version, package_fingerprint, is_complete FROM snapshot WHERE id = 1;";
         using var row = command.ExecuteReader();
-        return row.Read() ? new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), row.GetBoolean(3)) : null;
+        if (!row.Read()) return null;
+        // 旧快照可能漏了三位数资料包，只能确认已经命中的资源。
+        var isComplete = row.GetBoolean(3) && schemaVersion == SchemaVersion;
+        return new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), isComplete);
     }
 
     private static long CountResources(SqliteConnection connection)

@@ -70,7 +70,9 @@ public sealed partial class MainWindowViewModel
         {
             if (!SetProperty(ref trayRoot, value)) return;
             OnPropertiesChanged(nameof(TrayRootDisplay), nameof(HasTrayRoot),
-                nameof(TrayRootActionText), nameof(HasTrayRootAvailabilityWarning));
+                nameof(TrayRootActionText), nameof(HasTrayRootAvailabilityWarning),
+                nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
+            RaiseCanExecuteChanged(StartHealthScanCommand);
             RefreshApplicationLocationWarning();
         }
     }

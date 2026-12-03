@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Duplicates;
@@ -24,6 +25,43 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class SettingsPageTests
 {
+    [TestMethod]
+    public Task GameIndexCardPromptsToReadAnOlderSnapshotAgain() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var game = files.Folder("Game");
+        var data = files.Folder("Game", "Data");
+        File.WriteAllBytes(Path.Combine(data, "base.package"), new DbpfFixtureBuilder().AddResource().Build());
+        files.Store.Update(settings => settings with { GameRoot = game });
+        var snapshot = new GameResourceIndex(files.Store.DataDirectory);
+        await snapshot.RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
+        using (var connection = new SqliteConnection($"Data Source={Path.Combine(files.Store.DataDirectory, "cache", "game-index.sqlite3")};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DROP INDEX resource_keys_instance; PRAGMA user_version = 3;";
+            command.ExecuteNonQuery();
+        }
+
+        var model = files.Model();
+        var window = new MainWindow(model);
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            var status = (Button)Descendants<SettingsPage>(window).Single().FindName("GameSnapshotInfo");
+            StringAssert.Contains((string)status.ToolTip, "快照不完整");
+            StringAssert.Contains((string)status.ToolTip, "可重新读取游戏本体");
+            Assert.IsTrue(model.ReadGameIndexCommand.CanExecute(null));
+
+            await model.ReadGameIndexCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(((string)status.ToolTip).Contains("快照不完整", StringComparison.Ordinal));
+        }
+        finally { window.Close(); }
+    });
+
     [TestMethod]
     public Task GameIndexCardBuildsOnRequestAndShowsTheSavedSnapshotWhenOffline() => WpfTestHost.RunAsync(async () =>
     {

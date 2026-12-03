@@ -127,6 +127,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
         HealthDiscoveryCollector? health = null)
     {
         var files = new Dictionary<string, DiscoveredFile>(PathRules.Comparer);
+        var healthDetails = health is { CollectDetails: true } ? health : null;
         var explicitRoots = sources.Select(source => source.Path).ToHashSet(PathRules.Comparer);
         var roots = sources
             .GroupBy(source => source.Path, PathRules.Comparer)
@@ -149,7 +150,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                 if (applicationGuard.Contains(directory)) { health?.Skip(directory); continue; }
                 IReadOnlyList<string> entries;
                 FileIdentity? directoryIdentity = null;
-                if (health is not null)
+                if (healthDetails is not null)
                 {
                     try { directoryIdentity = fileSystem.GetDirectoryIdentity(directory); }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
@@ -171,7 +172,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                 }
 
                 coverage?.Observe(directory, entries);
-                if (health is not null)
+                if (healthDetails is not null)
                 {
                     try
                     {
@@ -179,7 +180,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
                     { directoryIdentity = null; }
-                    health.ObserveDirectory(directory, entries, directoryIdentity);
+                    healthDetails.ObserveDirectory(directory, entries, directoryIdentity);
                 }
                 foreach (var entry in entries.OrderBy(path => path, PathRules.OrderComparer))
                 {
@@ -225,7 +226,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     }
 
                     observeFile?.Invoke(path);
-                    health?.ObserveFile(path);
+                    healthDetails?.ObserveFile(path);
                     if (extensions is not null && !extensions.Contains(Path.GetExtension(path)))
                     {
                         continue;
@@ -240,7 +241,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     {
                         var stamp = fileSystem.GetFileStamp(path);
                         files.Add(path, new DiscoveredFile(path, stamp, source.Path));
-                        health?.ObserveFile(path, stamp);
+                        healthDetails?.ObserveFile(path, stamp);
                         if (files.Count % 100 == 0)
                         {
                             reportProgress?.Invoke($"已找到 {files.Count:N0} 个文件…", files.Count);

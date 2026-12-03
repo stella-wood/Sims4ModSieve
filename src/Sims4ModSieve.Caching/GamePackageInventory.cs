@@ -104,7 +104,8 @@ public sealed record GamePackageInventory(IReadOnlyList<GamePackageFile> Package
     private static bool IsGameDataFolder(string name) => name.ToUpperInvariant() switch
     {
         "DATA" or "DELTA" => true,
-        ['E' or 'G' or 'S' or 'F', 'P', >= '0' and <= '9', >= '0' and <= '9'] => true,
+        ['E' or 'G' or 'S' or 'F', 'P', >= '0' and <= '9', >= '0' and <= '9', .. var digits]
+            => digits.All(char.IsAsciiDigit),
         _ => false,
     };
 }
