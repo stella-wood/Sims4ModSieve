@@ -71,10 +71,17 @@ internal static class CliGameLogCommands
             // A missing version or default Mods folder should not prevent reading the specified logs.
         }
         var adjacentMods = Path.Combine(logsRoot, "Mods");
-        modsRoot ??= Directory.Exists(adjacentMods) ? adjacentMods :
-            Directory.Exists(settings?.ModsRoot) ? Path.GetFullPath(settings!.ModsRoot!) : null;
+        if (modsRoot is null && Directory.Exists(adjacentMods))
+            modsRoot = adjacentMods;
 
-        var report = GameLogAnalyzer.Analyze(logsRoot, modsRoot, gameVersion);
+        string? notice = null;
+        if (modsRoot is null && settings?.ModsRoot is { } savedMods && Directory.Exists(savedMods))
+        {
+            modsRoot = Path.GetFullPath(savedMods);
+            notice = CliCommands.SettingsNotice;
+            await error.WriteLineAsync(notice);
+        }
+        var report = GameLogAnalyzer.Analyze(logsRoot, modsRoot, gameVersion) with { Notice = notice };
         await WriteSummaryAsync(json ? error : output, report);
         if (json)
             await output.WriteLineAsync(JsonSerializer.Serialize(report, JsonOptions));
@@ -156,7 +163,7 @@ internal static class CliGameLogCommands
                     await output.WriteLineAsync($"    {note}");
                 await output.WriteLineAsync($"    {clue.FirstLine}");
 
-                var frames = clue.Occurrences.SelectMany(item => item.Frames).GroupBy(frame => frame.Path, StringComparer.Ordinal);
+                var frames = clue.Occurrences.SelectMany(item => item.Frames).GroupBy(frame => frame.Path, StringComparer.OrdinalIgnoreCase);
                 foreach (var occurrences in frames.OrderByDescending(group => group.Any(frame => frame.IsClosest)))
                 {
                     var frame = occurrences.First();

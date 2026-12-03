@@ -10,6 +10,8 @@ public sealed class GameLogAnalyzerTests
 {
     [TestMethod]
     [DataRow("Exception in Sim Timeline: Exception running Element (ValueError: invalid value)", GameLogKind.Timeline, null, null, null, "ValueError", "invalid value")]
+    [DataRow("Exception in Sim Timeline: prior (KeyError: previous) (ValueError: nested (TypeError: detail))", GameLogKind.Timeline, null, null, null, "ValueError", "nested (TypeError: detail)")]
+    [DataRow("Exception in Sim Timeline: prior (KeyError: previous) (SyntaxError: unexpected '(')", GameLogKind.Timeline, null, null, null, "SyntaxError", "unexpected '('")]
     [DataRow("Exception when applying action <Sample> for loot loot_Sample(actions=(<A>,)) (ValueError: invalid value)", GameLogKind.Loot, "loot_Sample", null, null, "ValueError", "invalid value")]
     [DataRow("[sample] Error occurred within the tag named 'walkstyle' (value: V) (UnavailablePackSafeResourceError)", GameLogKind.TuningTag, "walkstyle", "V", null, "UnavailablePackSafeResourceError", null)]
     [DataRow("[sample] Exception while finalizing tuning for Buff_Sample. (ValueError: invalid value)", GameLogKind.Tuning, "Buff_Sample", null, null, "ValueError", "invalid value")]
@@ -30,6 +32,7 @@ public sealed class GameLogAnalyzerTests
         Assert.AreEqual(id, clue.Occurrences.Single().InteractionId);
         Assert.AreEqual(exceptionType, clue.ExceptionType);
         Assert.AreEqual(exceptionMessage, clue.ExceptionMessage);
+        Assert.IsNull(clue.Note);
         Assert.AreEqual(firstLine.Replace("[sample] ", "", StringComparison.Ordinal), clue.FirstLine);
     }
 
@@ -79,11 +82,37 @@ public sealed class GameLogAnalyzerTests
         var truncated = report.Files.Single(file => file.Name == "lastException_2.txt");
         Assert.AreEqual(GameLogFileStatus.IncompleteFormat, truncated.Status);
         Assert.AreEqual(1, truncated.ReportCount);
-        var unknown = report.Clues.Single(item => item.Kind == GameLogKind.Unknown);
-        Assert.AreEqual(2, unknown.Count);
-        Assert.AreEqual("没认出出事的调参，原文如下", unknown.Note);
+        var unknown = report.Clues.Where(item => item.Kind == GameLogKind.Unknown).ToArray();
+        Assert.HasCount(2, unknown);
+        Assert.IsTrue(unknown.All(item => item.Count == 1 && item.Note == "报错首行如下"));
         CollectionAssert.AreEqual(new[] { "Unsupported wording", "Other unrecognized text" },
-            unknown.Occurrences.Select(item => item.OriginalText).ToArray());
+            unknown.Select(item => item.Occurrences.Single().OriginalText).ToArray());
+    }
+
+    [TestMethod]
+    public void TakesExceptionFromLastTracebackBeforeGameMetadata()
+    {
+        using var temp = new TempDirectory();
+        WriteLog(temp, "lastException.txt", Report("""
+            Traceback (most recent call last):
+              File "./addon/loader.py", line 1
+            KeyError: earlier problem
+
+            During handling of the above exception, another exception occurred:
+
+            Traceback (most recent call last):
+              File "./addon/loader.py", line 2
+            AttributeError: missing attribute
+            rtim=0
+            Client Session Time: 123
+            Origin Version: 0
+            SystemInfo: sample
+            """));
+
+        var clue = GameLogAnalyzer.Analyze(temp.Path).Clues.Single();
+
+        Assert.AreEqual("AttributeError", clue.ExceptionType);
+        Assert.AreEqual("missing attribute", clue.ExceptionMessage);
     }
 
     [TestMethod]
@@ -123,6 +152,32 @@ public sealed class GameLogAnalyzerTests
     }
 
     [TestMethod]
+    public void RequiresWholeArchivePathAndAFrameLineNumber()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        WriteScript(mods, "first.ts4script", "mymod/buffs/__init__.pyc", "mymod/shared/utils.pyc");
+        WriteScript(mods, "second.ts4script", "other/shared/utils.pyc");
+        WriteScript(mods, "mc_cmd_center.ts4script", "mc_utils.pyc");
+        WriteLog(temp, "lastException.txt", Report("""
+            ValueError: invalid value
+              File "E:\Builds\example\mc_cmd_center\mc_utils.py", line 1
+              File ".\build\mymod\shared\utils.py", line 2
+              File ".\build\prefixmymod\shared\utils.py", line 3
+              File "T:\InGame\Gameplay\Scripts\Server\buffs\__init__.py", line 4
+              File "mymod/shared/utils.py" mentioned in the error description
+            """));
+
+        var frames = GameLogAnalyzer.Analyze(temp.Path, mods).Clues.Single().Occurrences.Single().Frames;
+
+        Assert.HasCount(3, frames);
+        StringAssert.EndsWith(frames[0].ScriptMods.Single(), "mc_cmd_center.ts4script");
+        StringAssert.EndsWith(frames[1].ScriptMods.Single(), "first.ts4script");
+        Assert.IsTrue(frames[1].IsClosest);
+        Assert.IsEmpty(frames[2].ScriptMods);
+    }
+
+    [TestMethod]
     public void GroupsUiExceptionsByCategoryAndSkipsStackMatching()
     {
         using var temp = new TempDirectory();
@@ -130,13 +185,15 @@ public sealed class GameLogAnalyzerTests
         WriteScript(mods, "script.ts4script", "addon/utils.pyc");
         const string data = "TypeError: Error #1009: missing widget\n  File \"addon/utils.py\", line 1";
         WriteLog(temp, "lastUIException_1.txt", Report(data, category: "(AS)example::Widget"),
-            Report(data, category: "(AS)example::Widget"), Report(data, category: "(AS)other::Widget"));
+            Report(data, category: " (AS)example::Widget "), Report(data, category: "(AS)other::Widget"),
+            Report(data), Report(data, category: ""), Report(data, category: "  "));
 
         var report = GameLogAnalyzer.Analyze(temp.Path, mods);
 
         Assert.IsEmpty(report.Clues);
-        Assert.AreEqual(3, report.UiReportCount);
-        Assert.HasCount(2, report.UiClues);
+        Assert.AreEqual(6, report.UiReportCount);
+        Assert.HasCount(3, report.UiClues);
+        Assert.AreEqual(3, report.UiClues.Single(item => item.CategoryId is null).Count);
         var clue = report.UiClues.Single(item => item.Count == 2);
         Assert.AreEqual("(AS)example::Widget", clue.CategoryId);
         Assert.AreEqual("TypeError", clue.ExceptionType);
@@ -164,10 +221,30 @@ public sealed class GameLogAnalyzerTests
         Assert.IsFalse(occurrence.OriginalText.Contains("Another Person", StringComparison.Ordinal));
     }
 
+    [TestMethod]
+    [DataRow(@"C:\Users\Alice", "%USERPROFILE%")]
+    [DataRow(@"'C:\Users\Alice' does not match 'D:\Mods\a.package'", @"'%USERPROFILE%' does not match 'D:\Mods\a.package'")]
+    [DataRow(@"C:\Users\Sample Person: denied", "%USERPROFILE%: denied")]
+    [DataRow(@"C:\\Users\\Sample Person\\Mods\\a.package", @"%USERPROFILE%\Mods\\a.package")]
+    public void RedactsProfileRootsWithoutEatingFollowingText(string text, string expected)
+    {
+        Assert.AreEqual(expected, GameLogAnalyzer.RedactUserPaths(text));
+    }
+
+    [TestMethod]
+    public void RedactsCurrentProfileWithAndWithoutTrailingSeparator()
+    {
+        var profile = Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var archive = Path.Combine(profile, "Mods", "sample.ts4script");
+
+        Assert.AreEqual(@"'%USERPROFILE%' or '%USERPROFILE%\Mods" + Path.DirectorySeparatorChar + "sample.ts4script'",
+            GameLogAnalyzer.RedactUserPaths($"'{profile}' or '{archive}'"));
+    }
+
     private static XElement Report(string data, string time = "2026-01-01 13:00:00", string? category = null) =>
         new("report", new XElement("createtime", time),
             new XElement("buildsignature", "Local.Sample.Sample.1.126.73.1030-1.200.000.714.Release"),
-            new XElement("categoryid", category), new XElement("desyncdata", data));
+            category is null ? null : new XElement("categoryid", category), new XElement("desyncdata", data));
 
     private static void WriteLog(TempDirectory temp, string fileName, params XElement[] children) =>
         temp.WriteFile(fileName, new XElement("root", children).ToString());

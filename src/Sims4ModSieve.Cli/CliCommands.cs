@@ -11,7 +11,7 @@ namespace Sims4ModSieve.Cli;
 
 internal static class CliCommands
 {
-    private const string SettingsNotice =
+    internal const string SettingsNotice =
         "本次目录来自已保存的设置。告诉玩家查的是哪里，玩家说不对再换。";
 
     internal static async Task<int> RunAsync(string[] args, DuplicateSettingsStore settings,

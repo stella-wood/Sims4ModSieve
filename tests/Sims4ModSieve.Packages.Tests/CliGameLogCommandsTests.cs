@@ -39,6 +39,7 @@ public sealed class CliGameLogCommandsTests
         Assert.AreEqual(expectedMods, report.GetProperty("modsRoot").GetString());
         Assert.AreEqual(1, report.GetProperty("gameReportCount").GetInt32());
         Assert.AreEqual(1, report.GetProperty("incompleteFileCount").GetInt32());
+        Assert.AreEqual(JsonValueKind.Null, report.GetProperty("notice").ValueKind);
         Assert.AreEqual(JsonValueKind.Null, report.GetProperty("currentGameVersion").ValueKind);
         var clue = report.GetProperty("clues")[0];
         StringAssert.StartsWith(clue.GetProperty("firstLine").GetString(), "Exception in Sim Timeline");
@@ -59,6 +60,62 @@ public sealed class CliGameLogCommandsTests
         StringAssert.Contains(output.ToString(), "analyze-logs --logs-root");
         Assert.AreEqual(2, await CliCommands.RunAsync(["analyze-logs"], settings, output, error));
         StringAssert.Contains(error.ToString(), "请用 --logs-root");
+    }
+
+    [TestMethod]
+    public async Task ShowsSavedModsNoticeInJsonAndStandardError()
+    {
+        using var temp = new TempDirectory();
+        var logs = temp.CreateDirectory("game");
+        var mods = temp.CreateDirectory("saved", "Mods");
+        var settings = new DuplicateSettingsStore(temp.Path);
+        settings.Save(new DuplicateSettings(mods, []));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await CliCommands.RunAsync(["analyze-logs", "--logs-root", logs, "--json", "-"], settings, output, error);
+
+        Assert.AreEqual(0, exit);
+        using var document = JsonDocument.Parse(output.ToString());
+        var report = document.RootElement;
+        StringAssert.Contains(report.GetProperty("notice").GetString(), "已保存的设置");
+        StringAssert.Contains(error.ToString(), report.GetProperty("notice").GetString());
+        Assert.AreEqual(GameLogAnalyzer.RedactUserPaths(mods), report.GetProperty("modsRoot").GetString());
+    }
+
+    [TestMethod]
+    public async Task ShowsBothUnrecognizedMessagesAndCombinesCaseVariantsOfFrames()
+    {
+        using var temp = new TempDirectory();
+        var logs = temp.CreateDirectory("game");
+        temp.WriteFile("game/lastException.txt", """
+            <root>
+            <report><desyncdata>First unrecognized message</desyncdata></report>
+            <report><desyncdata>Second unrecognized message</desyncdata></report>
+            <report><desyncdata>Exception in Sim Timeline: (ValueError: sample)
+              File "addon/Utils.py", line 1
+            </desyncdata></report>
+            <report><desyncdata>Exception in Sim Timeline: (ValueError: sample)
+              File "ADDON/utils.py", line 1
+            </desyncdata></report>
+            </root>
+            """);
+        temp.WriteFile("game/lastUIException.txt", """
+            <root><report><categoryid> </categoryid><desyncdata>TypeError: sample</desyncdata></report></root>
+            """);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = await CliCommands.RunAsync(["analyze-logs", "--logs-root", logs],
+            new DuplicateSettingsStore(temp.Path), output, error);
+
+        Assert.AreEqual(0, exit);
+        var text = output.ToString();
+        StringAssert.Contains(text, "First unrecognized message");
+        StringAssert.Contains(text, "Second unrecognized message");
+        Assert.AreEqual(1, text.Split('\n').Count(line => line.Contains("addon/utils.py", StringComparison.OrdinalIgnoreCase)));
+        Assert.IsFalse(text.Contains("categoryid：", StringComparison.Ordinal));
+        Assert.IsFalse(text.Contains("没认出出事的调参", StringComparison.Ordinal));
     }
 
     [TestMethod]

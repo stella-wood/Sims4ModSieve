@@ -28,20 +28,16 @@ internal static partial class GameLogEntryParser
         var (kind, name, tagValue, interactionId) = isUi
             ? (GameLogKind.Ui, null, null, null)
             : Recognize(firstLine);
-        var exception = isUi ? UiException().Match(firstLine) : InlineException().Match(firstLine);
+        var exception = isUi ? UiException().Match(firstLine) : FindInlineException(firstLine);
         if (!isUi && !exception.Success)
         {
             exception = TracebackException().Match(firstLine);
-            if (!exception.Success && original.Contains("Traceback (most recent call last):", StringComparison.Ordinal))
-            {
-                var trimmed = original.AsSpan().TrimEnd();
-                var lastNewline = trimmed.LastIndexOfAny('\r', '\n');
-                exception = TracebackException().Match(trimmed[(lastNewline + 1)..].Trim().ToString());
-            }
+            if (!exception.Success)
+                exception = FindTracebackException(original);
         }
         var exceptionType = GetGroup(exception, "type");
         var exceptionMessage = GetGroup(exception, "message");
-        if (isUi && exceptionType is null && !string.IsNullOrEmpty(firstLine))
+        if (kind is GameLogKind.Unknown or GameLogKind.Ui && exceptionType is null && firstLine.Length > 0)
             exceptionMessage = firstLine;
 
         var key = new GameLogKey(kind, name, tagValue, isUi ? categoryId : null, exceptionType, exceptionMessage);
@@ -52,6 +48,52 @@ internal static partial class GameLogEntryParser
             preview = firstLine[..length] + "…";
         }
         return (key, preview, interactionId);
+    }
+
+    private static Match FindInlineException(string line)
+    {
+        if (!line.EndsWith(')'))
+            return Match.Empty;
+
+        var depth = 1;
+        for (var index = line.Length - 2; index >= 0; index--)
+        {
+            if (line[index] == ')')
+                depth++;
+            else if (line[index] == '(' && --depth == 0)
+            {
+                var match = TracebackException().Match(line[(index + 1)..^1].TrimStart());
+                if (match.Success)
+                    return match;
+                break;
+            }
+        }
+        // Python exception messages can contain literal, unmatched parentheses.
+        var exceptionStart = -1;
+        foreach (var candidate in InlineExceptionStart().EnumerateMatches(line))
+            exceptionStart = candidate.Index;
+        return exceptionStart >= 0
+            ? TracebackException().Match(line[(exceptionStart + 1)..^1].TrimStart()) : Match.Empty;
+    }
+
+    private static Match FindTracebackException(string original)
+    {
+        var foundTraceback = false;
+        var exception = Match.Empty;
+        foreach (var line in original.AsSpan().EnumerateLines())
+        {
+            var trimmed = line.Trim();
+            if (trimmed.SequenceEqual("Traceback (most recent call last):"))
+            {
+                foundTraceback = true;
+                exception = Match.Empty;
+            }
+            else if (foundTraceback && !exception.Success && !trimmed.IsEmpty)
+            {
+                exception = TracebackException().Match(trimmed.ToString());
+            }
+        }
+        return exception;
     }
 
     private static (GameLogKind Kind, string? Name, string? TagValue, string? InteractionId) Recognize(string line)
@@ -97,8 +139,8 @@ internal static partial class GameLogEntryParser
 
     private const string PythonType = @"(?<type>(?:\w+\.)*(?:\w*(?:Error|Exception|Warning|Interrupt|Exit)|Stop(?:Async)?Iteration))";
 
-    [GeneratedRegex(@"\(\s*" + PythonType + @"(?::\s*(?<message>.*))?\)$", RegexOptions.NonBacktracking)]
-    private static partial Regex InlineException();
+    [GeneratedRegex(@"\(\s*" + PythonType + @"(?::|\s*\))", RegexOptions.NonBacktracking)]
+    private static partial Regex InlineExceptionStart();
 
     [GeneratedRegex("^" + PythonType + @"(?::\s*(?<message>.*))?$", RegexOptions.NonBacktracking)]
     private static partial Regex TracebackException();

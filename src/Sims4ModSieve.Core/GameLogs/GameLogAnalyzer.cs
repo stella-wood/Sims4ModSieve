@@ -8,6 +8,9 @@ namespace Sims4ModSieve.Core.GameLogs;
 
 public static partial class GameLogAnalyzer
 {
+    private const string PathSeparator = @"(?:\\+|/+)";
+    private static readonly Regex? LocalUserPath = BuildLocalUserPath();
+
     private static readonly XmlReaderSettings ReaderSettings = new()
     {
         DtdProcessing = DtdProcessing.Prohibit,
@@ -39,8 +42,28 @@ public static partial class GameLogAnalyzer
             clues.Where(clue => clue.Kind == GameLogKind.Ui).ToArray());
     }
 
-    public static string RedactUserPaths(string text) =>
-        UserPath().Replace(text, @"%USERPROFILE%\");
+    public static string RedactUserPaths(string text)
+    {
+        var redacted = LocalUserPath?.Replace(text, ReplaceUserPath) ?? text;
+        return UserPath().Replace(redacted, ReplaceUserPath);
+    }
+
+    private static string ReplaceUserPath(Match match) => match.Groups["separator"].Success
+        ? @"%USERPROFILE%\"
+        : "%USERPROFILE%" + match.Value[match.Value.TrimEnd().Length..];
+
+    private static Regex? BuildLocalUserPath()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrEmpty(profile))
+            return null;
+
+        var path = Path.TrimEndingDirectorySeparator(profile).Replace('\\', '/');
+        var escaped = Regex.Escape(path).Replace("/", PathSeparator, StringComparison.Ordinal);
+        const string boundary = """(?=[ \t]*(?:$|[\r\n"'():<>,;|·]))""";
+        return new Regex($@"(?<!\w){escaped}(?:(?<separator>{PathSeparator})|{boundary})",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
 
     private static GameLogFileStatus ReadFile(string path, string name, bool isUi, ScriptStackIndex scripts,
         Version? currentGameVersion, List<(GameLogKey, GameLogOccurrence)> occurrences)
@@ -60,12 +83,15 @@ public static partial class GameLogAnalyzer
                 // Add each complete report so an interrupted write only loses the unfinished tail.
                 using var subtree = reader.ReadSubtree();
                 var report = XElement.Load(subtree, LoadOptions.PreserveWhitespace);
-                var original = ReadField(report, "desyncdata") ?? "";
-                var (key, firstLine, interactionId) = GameLogEntryParser.Parse(original, isUi, ReadField(report, "categoryid"));
+                var raw = report.Element("desyncdata")?.Value ?? "";
+                var original = RedactUserPaths(raw);
+                var categoryId = ReadField(report, "categoryid")?.Trim();
+                var (key, firstLine, interactionId) = GameLogEntryParser.Parse(original, isUi,
+                    string.IsNullOrEmpty(categoryId) ? null : categoryId);
                 var version = ReadVersion(ReadField(report, "buildsignature"));
                 occurrences.Add((key, new GameLogOccurrence(name, ReadField(report, "createtime")?.Trim(),
                     version?.ToString(), version is not null && currentGameVersion is not null && version < currentGameVersion,
-                    interactionId, firstLine, original, isUi ? [] : scripts.MatchFrames(original))));
+                    interactionId, firstLine, original, isUi ? [] : scripts.MatchFrames(raw))));
             }
             return GameLogFileStatus.Read;
         }
@@ -111,7 +137,8 @@ public static partial class GameLogAnalyzer
     [GeneratedRegex(@"(?<![0-9])[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?![0-9]|\.[0-9])")]
     private static partial Regex BuildVersion();
 
-    [GeneratedRegex("""\b[A-Z]:(?:\\+|/+)Users(?:\\+|/+)[^\\/\r\n"<>]+(?:\\+|/+)""",
+    [GeneratedRegex("""\b[A-Z]:""" + PathSeparator + "Users" + PathSeparator +
+        """[^\\/\r\n"'():<>,;|·]+(?<separator>""" + PathSeparator + ")?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex UserPath();
 }

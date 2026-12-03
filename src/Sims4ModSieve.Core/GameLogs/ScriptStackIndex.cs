@@ -47,8 +47,7 @@ internal sealed partial class ScriptStackIndex
                         continue;
 
                     // A root entry can supply a second segment when the build folder and the archive agree.
-                    var parent = path.Length == 1 ? archiveName : path[^2];
-                    var suffix = parent + "/" + path[^1];
+                    var suffix = path.Contains('/') ? path : archiveName + "/" + path;
                     if (!index.archivesBySuffix.TryGetValue(suffix, out var archives))
                     {
                         archives = new HashSet<string>(PathComparer);
@@ -85,7 +84,7 @@ internal sealed partial class ScriptStackIndex
                 > 1 => "有多个候选",
                 _ => null
             };
-            frames.Add(new GameLogFrame(path, scripts, false, note));
+            frames.Add(new GameLogFrame(GameLogAnalyzer.RedactUserPaths(path), scripts, false, note));
         }
         if (closest >= 0)
             frames[closest] = frames[closest] with { IsClosest = true };
@@ -94,12 +93,22 @@ internal sealed partial class ScriptStackIndex
 
     private IReadOnlyList<string> FindScripts(string path)
     {
-        var segments = GetPythonPath(path);
-        return segments.Length >= 2 && archivesBySuffix.TryGetValue(segments[^2] + "/" + segments[^1], out var archives)
-            ? archives.Order(PathComparer).ToArray() : [];
+        var suffix = GetPythonPath(path).AsSpan();
+        var lookup = archivesBySuffix.GetAlternateLookup<ReadOnlySpan<char>>();
+        HashSet<string>? matches = null;
+        for (var slash = suffix.IndexOf('/'); slash >= 0; slash = suffix.IndexOf('/'))
+        {
+            if (lookup.TryGetValue(suffix, out var archives))
+            {
+                matches ??= new HashSet<string>(PathComparer);
+                matches.UnionWith(archives);
+            }
+            suffix = suffix[(slash + 1)..];
+        }
+        return matches is null ? [] : matches.Order(PathComparer).ToArray();
     }
 
-    private static string[] GetPythonPath(string path)
+    private static string GetPythonPath(string path)
     {
         var normalized = path.Replace('\\', '/');
         if (normalized.Length >= 2 && char.IsAsciiLetter(normalized[0]) && normalized[1] == ':')
@@ -107,10 +116,10 @@ internal sealed partial class ScriptStackIndex
         if (normalized.EndsWith(".pyc", StringComparison.OrdinalIgnoreCase))
             normalized = normalized[..^1];
         if (!normalized.EndsWith(".py", StringComparison.OrdinalIgnoreCase))
-            return [];
+            return "";
 
         var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return segments.Where(segment => segment != ".").ToArray();
+        return string.Join('/', segments.Where(segment => segment != "."));
     }
 
     private static bool IsEaFrame(string path)
@@ -120,6 +129,6 @@ internal sealed partial class ScriptStackIndex
             && !normalized.Contains("/masked/", StringComparison.OrdinalIgnoreCase);
     }
 
-    [GeneratedRegex("""^[ \t]*File[ \t]+"(?<path>[^"\r\n]+)" """, RegexOptions.Multiline | RegexOptions.IgnorePatternWhitespace | RegexOptions.NonBacktracking)]
+    [GeneratedRegex("""^[ \t]*File[ \t]+"(?<path>[^"\r\n]+)",[ \t]*line[ \t]+[0-9]+\b""", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
     private static partial Regex PythonFrame();
 }
