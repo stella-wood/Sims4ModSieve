@@ -42,7 +42,7 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 - 提醒勾选来源是否位于 OneDrive 同步范围，列出零资源 package、空脚本包；勾选 Mods 本身时显示缩略图缓存大小
 - 基础排查完成时同步生成健康结果，也可以单独检查；[范围与限制](docs/product/产品需求文档.md#41-健康性检查)
 
-报错日志分析、二分排查等功能还在开发中。
+桌面的报错日志分析和二分排查还在开发中。
 
 ## 下载与使用
 
@@ -145,6 +145,8 @@ pwsh -NoProfile -File .\eng\package-installer.ps1
 ### 命令行（CLI）
 
 CLI 提供扫描、报告和默认 Mods 目录设置，也支持查看已禁用文件、禁用、恢复、移入 Windows 回收站及撤回最近一批删除。文件操作默认预览，确认后加 `--apply`。命令用法和操作日志位置见 [AI 指南](AI-GUIDE.md#文件操作细节)。运行 `Sims4ModSieve.Cli.exe --help` 查看命令，运行 `guide` 查看随程序嵌入的 AI 指南。
+
+`analyze-logs` 可只读查看[游戏报错线索](docs/architecture/架构概览-v4.md#报错日志读取)，包括调用栈经过的脚本 mod。
 
 `Sims4ModSieve.Cli.exe game-index probe --game-root "E:\The Sims 4"` 只读统计游戏本体和资料包。省略 `--game-root` 时检查 Steam 和 EA App 的常见安装位置。统计口径见[架构概览](docs/architecture/架构概览-v4.md#7-命令行cli)。
 
