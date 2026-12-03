@@ -62,6 +62,56 @@ public sealed class HealthDiscoveryTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TrayModsIsIncompleteWhenProgramDirectoriesAreSkipped(bool selectMods)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var app = temp.CreateDirectory("Mods", "Sims4ModSieve");
+        var skipped = temp.CreateDirectory("Mods", "Sims4ModSieve", "Assets");
+        var first = temp.WriteFile("Mods/visible.package", "index fixture");
+        var hidden = temp.WriteFile("Mods/Sims4ModSieve/Assets/skipped.package", "index fixture");
+        var key = new ResourceKey(0x034AEECB, 0, 1);
+        var reader = new FakePackageIndexReader().WithIndex("visible.package", key).WithIndex("skipped.package", key);
+        var report = await new PackageConflictScanner(new ObservedFileSystem(), reader, app)
+            .ScanAsync(new(selectMods ? [new("mods", mods)] : [])
+            {
+                CollectHealthData = true,
+                TrayMods = (mods, new HashSet<ulong> { key.Instance }),
+            });
+
+        Assert.IsFalse(report.TrayMods!.IsComplete);
+        Assert.AreEqual(first, report.TrayMods.Resources[key.Instance].Single().PackagePath);
+        Assert.IsFalse(reader.ReadCounts.ContainsKey(hidden));
+        Assert.AreEqual(selectMods, report.HealthDiscovery!.SkippedPaths.Contains(skipped));
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow(" ")]
+    [DataRow("invalid\0Mods")]
+    public async Task InvalidTrayModsRootLeavesTrayIndexIncompleteWithoutInterruptingOtherSources(string? root)
+    {
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("selected/visible.package", "index fixture");
+        var key = new ResourceKey(0x034AEECB, 0, 1);
+        var reader = new FakePackageIndexReader().WithIndex("visible.package", key);
+        var report = await new PackageConflictScanner(new ObservedFileSystem(), reader)
+            .ScanAsync(new([new("selected", Path.GetDirectoryName(path)!)])
+            {
+                CollectHealthData = true,
+                TrayMods = (root, new HashSet<ulong> { key.Instance }),
+            });
+
+        Assert.IsFalse(report.TrayMods!.IsComplete);
+        Assert.IsEmpty(report.TrayMods.Resources);
+        Assert.AreEqual(path, report.ResourceInventories.Single().Path);
+        Assert.IsEmpty(report.Issues);
+    }
+
+    [TestMethod]
     public async Task CollectionKeepsNonModFilesWithoutExtraEnumerationOrContentReads()
     {
         using var temp = new TempDirectory();

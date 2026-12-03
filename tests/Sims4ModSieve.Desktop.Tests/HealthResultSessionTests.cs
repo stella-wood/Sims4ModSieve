@@ -1,6 +1,8 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Tray;
 using Sims4ModSieve.Desktop.ViewModels;
 
 namespace Sims4ModSieve.Desktop.Tests;
@@ -8,6 +10,79 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class HealthResultSessionTests
 {
+    [TestMethod]
+    [DataRow(null, true, true)]
+    [DataRow(HealthIssueSeverity.Risk, true, false)]
+    [DataRow(HealthIssueSeverity.Incomplete, false, true)]
+    [DataRow(HealthIssueSeverity.Abnormal, false, false)]
+    [DataRow(HealthIssueSeverity.NoEffect, false, false)]
+    public void TrayRowsFollowHealthSeverityFilter(HealthIssueSeverity? severity, bool showsEntry, bool showsNotice)
+    {
+        var tray = TrayCcCheck.Compare("Tray",
+            [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false)),
+                TrayEntry(2, TrayReadStatus.Failed)], new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = TraySession(tray);
+        session.SelectSeverity(severity);
+
+        Assert.AreEqual(showsEntry || showsNotice, session.Rows.OfType<HealthTrayHeader>().Any());
+        Assert.AreEqual(showsEntry, session.Rows.OfType<HealthTrayEntryRow>().Any());
+        Assert.AreEqual(showsNotice, session.Rows.OfType<HealthTrayNotice>().Any());
+    }
+
+    [TestMethod]
+    [DataRow(false, TrayGameInfo.Available, "Mods 读取不完整")]
+    [DataRow(true, TrayGameInfo.Disabled, "设置里已关闭游戏本体信息")]
+    [DataRow(true, TrayGameInfo.Unavailable, "没有游戏本体信息")]
+    [DataRow(true, TrayGameInfo.Incomplete, "游戏本体信息读取不完整")]
+    [DataRow(false, TrayGameInfo.Incomplete, "Mods 读取不完整、游戏本体信息读取不完整")]
+    public void TrayNoticesExplainWhatCouldNotBeChecked(bool modsComplete, TrayGameInfo gameInfo, string reason)
+    {
+        var tray = TrayCcCheck.Compare("Tray",
+            [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false))],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), modsComplete),
+            new HashSet<ResourceInstanceQuery>(), gameInfo);
+
+        Assert.AreEqual($"1 个条目暂时没法判断（{reason}）", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+    }
+
+    [TestMethod]
+    [DataRow(1, 0, "1 个读取失败")]
+    [DataRow(0, 1, "1 个暂不支持")]
+    [DataRow(1, 2, "1 个读取失败 · 2 个暂不支持")]
+    public void TrayNoticesCountEntryFailuresAndUnsupportedFormats(int failed, int unsupported, string expected)
+    {
+        var entries = Enumerable.Range(0, failed + unsupported).Select(i => new TrayCheckedEntry(
+            TrayEntry((ulong)i, i < failed ? TrayReadStatus.Failed : TrayReadStatus.Unsupported), [])).ToArray();
+        var tray = new TrayCcReport("Tray", entries, TrayGameInfo.Available, true, TimeSpan.Zero);
+
+        Assert.AreEqual(expected, TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+    }
+
+    [TestMethod]
+    public void TrayNoticeReportsAnUnreadableFolder()
+    {
+        var tray = new TrayCcReport("Tray", [], TrayGameInfo.Unavailable, false, TimeSpan.Zero, FolderReadFailed: true);
+
+        Assert.AreEqual("无法读取图库文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+    }
+
+    [TestMethod]
+    public void TrayLotDetailsListUncheckedMaterialsAndUnconfirmedFields()
+    {
+        var tray = TrayCcCheck.Compare("Tray",
+            [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false),
+                new TrayReference(TrayReferenceKind.Object, 43, 1, true))],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = TraySession(tray);
+
+        Assert.IsFalse(session.Rows.OfType<HealthTrayNotice>().Any());
+        var details = session.Rows.OfType<HealthTrayEntryRow>().Single().Details.ToArray();
+        CollectionAssert.Contains(details, "1 项引用的字段尚未确认");
+        CollectionAssert.Contains(details, "墙纸、地板等建筑材质暂不检查");
+    }
+
     [TestMethod]
     public void AllHealthGroupsCanBeIgnoredIncludingEmptyDirectoriesAndIncompleteCards()
     {
@@ -117,6 +192,16 @@ public sealed class HealthResultSessionTests
         session.ReplaceReport(new(issues, true), new HashSet<string>());
         return session;
     }
+
+    private static HealthResultSession TraySession(TrayCcReport tray)
+    {
+        var session = new HealthResultSession();
+        session.ReplaceReport(new([], true) { Tray = tray }, new HashSet<string>());
+        return session;
+    }
+
+    private static TrayEntry TrayEntry(ulong id, TrayReadStatus status, params TrayReference[] references) =>
+        new(id, $"地块 {id}", TrayEntryType.Lot, references, status, null);
 
     private static HealthIssue Finding(string name, HealthIssueKind kind, HealthIssueSeverity severity) =>
         new(HealthIssueGroup.Structure, kind.ToString(), Path.GetFullPath(name), "说明") { Kind = kind, Severity = severity };

@@ -37,6 +37,7 @@ public sealed partial class MainWindowViewModel
         set
         {
             if (!CanEditSources || !SetProperty(ref checkTrayInHealth, value)) return;
+            OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
             RaiseCanExecuteChanged(StartHealthScanCommand);
         }
     }
@@ -58,17 +59,19 @@ public sealed partial class MainWindowViewModel
     public bool IsNoEffectHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.NoEffect;
     public bool IsIncompleteHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Incomplete;
     public bool ShowHealthPlaceholder => HealthRows.Count == 0;
+    private bool IsTrayCheckPending => IsHealthComplete && CheckTrayInHealth && HasTrayRoot && HealthReport is { Tray: null };
     public string HealthPlaceholderText
     {
         get
         {
+            if (IsTrayCheckPending) return "尚未检查图库，点击开始扫描可检查图库";
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
             if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
             return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
                 ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
         }
     }
-    public string HealthStatus => healthSession.Status;
+    public string HealthStatus => IsTrayCheckPending ? "尚未检查图库" : healthSession.Status;
     public AsyncRelayCommand StartConflictWorkScanCommand => IsConflictHealth ? StartHealthScanCommand : StartConflictScanCommand;
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
     public bool IsConflictWorkScanning => IsConflictHealth ? IsHealthScanning : IsConflictScanning;
@@ -236,7 +239,7 @@ public sealed partial class MainWindowViewModel
                 var scripts = await scriptModuleScanner.ScanAsync(new(sources), cancellationToken: token);
                 token.ThrowIfCancellationRequested();
                 var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
-                if (trayRoot is null || trayEntries.Length == 0 && !trayReadFailed) return health;
+                if (trayRoot is null) return health;
 
                 var (gameMatches, gameInfo) = FindTrayGameMatches(queries, useGameInfo, configuredGameRoot, token);
                 var tray = TrayCcCheck.Compare(trayRoot, trayEntries, packages.TrayMods, gameMatches, gameInfo, token)

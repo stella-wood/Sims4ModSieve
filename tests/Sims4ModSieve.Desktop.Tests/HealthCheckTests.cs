@@ -63,7 +63,13 @@ public sealed class HealthCheckTests
             Assert.AreEqual(mod, trayReport.Entries.Single().References.Single().Match.ModPackages.Single());
             Assert.IsFalse(model.HealthRows.OfType<HealthTrayHeader>().Any());
 
+            model.ConflictSources[1].IsEnabled = false;
+            Assert.IsTrue(model.StartHealthScanCommand.CanExecute(null));
+            await model.StartHealthScanCommand.ExecuteAsync();
+            Assert.AreEqual(mod, model.HealthReport!.Tray!.Entries.Single().References.Single().Match.ModPackages.Single());
+
             File.Move(mod, mod + ".off");
+            model.ConflictSources[1].IsEnabled = true;
             await model.StartHealthScanCommand.ExecuteAsync();
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual(1, model.HealthReport!.Tray!.PossiblyMissingEntryCount);
@@ -72,10 +78,20 @@ public sealed class HealthCheckTests
             Assert.AreEqual(TrayEntryType.Household, row.CheckedEntry.Entry.Type);
             var expander = Descendants<Expander>(window).Single(control => ReferenceEquals(control.DataContext, row));
             Assert.IsNull(expander.ContextMenu);
+            var titleButton = Descendants<Button>(expander).Single(button => button.Name == "TrayEntryTitle");
+            var title = Descendants<TextBlock>(titleButton).Single(text => text.Text == row.Name);
+            var titleCenter = title.TranslatePoint(new Point(title.ActualWidth / 2, title.ActualHeight / 2), expander);
+            Assert.IsTrue(expander.InputHitTest(titleCenter) is DependencyObject hit &&
+                (ReferenceEquals(hit, titleButton) || titleButton.IsAncestorOf(hit)));
+            titleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, titleButton));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(row.IsExpanded);
+            Assert.IsTrue(Descendants<TextBlock>(expander).Any(text => text.IsVisible && text.Text == "肤色 · 0x000000000000002A · 1 次"));
+            titleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, titleButton));
+            Assert.IsFalse(row.IsExpanded);
             var expand = (IExpandCollapseProvider)new ExpanderAutomationPeer(expander).GetPattern(PatternInterface.ExpandCollapse)!;
             expand.Expand();
-            await WpfTestHost.LayoutAsync(window);
-            Assert.IsTrue(Descendants<TextBlock>(expander).Any(text => text.IsVisible && text.Text == "肤色 · 0x000000000000002A · 1 次"));
+            Assert.IsTrue(row.IsExpanded);
             var openFolder = Descendants<Button>(window).Single(button => button.IsVisible
                 && AutomationProperties.GetName(button) == "打开图库文件夹");
             openFolder.Command.Execute(openFolder.CommandParameter);
@@ -88,6 +104,44 @@ public sealed class HealthCheckTests
             await model.StartHealthScanCommand.ExecuteAsync();
             Assert.IsNull(model.HealthReport!.Tray);
             Assert.IsTrue(File.Exists(household) && File.Exists(mod + ".off"));
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task BasicScanSaysTrayIsUncheckedUntilAnEmptyTrayHasBeenScanned() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        using var temp = new TempDirectory();
+        var tray = temp.CreateDirectory("Tray");
+        var model = new MainWindowViewModel(fixture.Duplicates, new FolderPicker(),
+            new SettingsStore(new(fixture.Root, [], tray)), packageConflictScanner: fixture.Packages,
+            scriptModuleScanner: fixture.Scripts, resourceContentComparer: fixture.Comparer, readHealthEnvironment: (_, _) => new([]));
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("basic");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartConflictScanCommand.ExecuteAsync();
+            model.OpenConflictSectionCommand.Execute("health");
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.CheckTrayInHealth);
+            Assert.IsNull(model.HealthReport!.Tray);
+            Assert.AreEqual("尚未检查图库", model.HealthStatus);
+            StringAssert.Contains(model.HealthPlaceholderText, "点击开始扫描");
+            Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == model.HealthPlaceholderText));
+            Assert.IsFalse(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == "没有发现问题"));
+
+            model.CheckTrayInHealth = false;
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("没有发现问题", model.HealthPlaceholderText);
+            model.CheckTrayInHealth = true;
+            Assert.AreEqual("尚未检查图库", model.HealthStatus);
+
+            await model.StartHealthScanCommand.ExecuteAsync();
+            Assert.IsNotNull(model.HealthReport!.Tray);
+            Assert.IsEmpty(model.HealthReport.Tray.Entries);
+            Assert.AreEqual("没有发现问题", model.HealthPlaceholderText);
         }
         finally { window.Close(); }
     });

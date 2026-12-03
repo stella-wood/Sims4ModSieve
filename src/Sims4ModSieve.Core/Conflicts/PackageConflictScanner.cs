@@ -89,9 +89,12 @@ public sealed class PackageConflictScanner(
         var healthDiscovery = health?.Snapshot();
         Dictionary<string, DiscoveredFile> modsFiles = new(PathRules.Comparer);
         var modsComplete = false;
-        if (request.TrayMods is { ModsRoot: { } modsRoot })
+        var modsIssues = new List<ScanIssue>();
+        if (request.TrayMods is { ModsRoot: { } modsRoot }
+            && SourceFileDiscovery.NormalizeSources([new("tray-mods", modsRoot, Label: "Mods")], modsIssues)
+                .FirstOrDefault() is { } modsSource)
         {
-            var root = PathRules.Normalize(modsRoot);
+            var root = modsSource.Path;
             if (validSources.Any(source => PathRules.IsWithin(root, source.Path))
                 && healthDiscovery?.Directories.Any(directory => PathRules.Comparer.Equals(directory.Path, root)) == true)
             {
@@ -103,11 +106,12 @@ public sealed class PackageConflictScanner(
             else
             {
                 // 补齐整个 Mods 的发现范围。重叠的 package 在下面合并后只读一次。
-                var modsIssues = new List<ScanIssue>();
-                var modsSources = _discovery.ValidateSources(
-                    SourceFileDiscovery.NormalizeSources([new(root, root, true, 0, "Mods")], modsIssues), modsIssues);
-                modsFiles = _discovery.DiscoverFiles(modsSources, extensions, modsIssues, null, cancellationToken);
-                modsComplete = modsSources.Count != 0 && modsIssues.Count == 0;
+                var modsSources = _discovery.ValidateSources([modsSource], modsIssues);
+                var modsDiscovery = new HealthDiscoveryCollector(
+                    healthDiscovery?.ApplicationDirectory ?? PathRules.Normalize(applicationDirectory ?? AppContext.BaseDirectory),
+                    collectDetails: false);
+                modsFiles = _discovery.DiscoverFiles(modsSources, extensions, modsIssues, null, cancellationToken, health: modsDiscovery);
+                modsComplete = modsSources.Count != 0 && modsIssues.Count == 0 && !modsDiscovery.HasSkippedPaths;
             }
         }
         var allFiles = request.TrayMods is null ? discovered : discovered.Concat(modsFiles)
