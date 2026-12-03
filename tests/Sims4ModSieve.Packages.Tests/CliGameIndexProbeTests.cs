@@ -12,6 +12,20 @@ namespace Sims4ModSieve.Packages.Tests;
 public sealed class CliGameIndexProbeTests
 {
     [TestMethod]
+    public void GameInventoryAcceptsTwoOrMoreAsciiDigitsInPackFolders()
+    {
+        using var temp = new TempDirectory();
+        temp.CreateDirectory("Data");
+        foreach (var folder in new[] { "SP01", "SP100", "sp1000", "SP1", "SP10X", "SP10７" })
+            temp.WriteBytes($"{folder}/content.package", []);
+
+        var inventory = Sims4ModSieve.Caching.GamePackageInventory.Read(temp.Path);
+
+        CollectionAssert.AreEquivalent(new[] { "SP01", "SP100", "sp1000" },
+            inventory.Packages.Select(package => package.Folder).ToArray());
+    }
+
+    [TestMethod]
     public async Task GameIndexHelpDistinguishesProbeAndBuildDefaultLocationRules()
     {
         using var temp = new TempDirectory();
