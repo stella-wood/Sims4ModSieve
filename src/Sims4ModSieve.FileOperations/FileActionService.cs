@@ -454,16 +454,25 @@ public sealed class FileActionService(
         using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
             ?.ActivateInCurrentContext();
         var history = LoadHistory();
-        var entries = lastDeletedItems
-            .Select(item => (item, history.FirstOrDefault(entry => SameItem(item, entry.Item))))
-            .ToArray();
+        var historyByPidl = new Dictionary<string, DeletedFileRecord>(history.Count, StringComparer.Ordinal);
+        foreach (var entry in history)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            historyByPidl.TryAdd(PidlKey(entry.Item), entry);
+        }
+        var restoring = lastDeletedItems;
         var (paths, failures, restoredRecords, _) = await RestoreEntriesAsync(
-            entries, history, includeAllCompletedPaths: true, cancellationToken).ConfigureAwait(false);
+            restoring,
+            (_, item) => historyByPidl.TryGetValue(PidlKey(item), out var record) ? record : null,
+            history,
+            includeAllCompletedPaths: true,
+            cancellationToken).ConfigureAwait(false);
         return new FileActionBatchResult(paths, failures, CanUndoLastDelete, restoredRecords, paths);
     }
 
     private async Task<(List<string> Paths, List<FileActionFailure> Failures, List<DeletedFileRecord> Records, List<string> UndoPaths)> RestoreEntriesAsync(
-        IReadOnlyList<(RecycleBinItem Item, DeletedFileRecord? Record)> entries,
+        IReadOnlyList<RecycleBinItem> items,
+        Func<int, RecycleBinItem, DeletedFileRecord?> resolveRecord,
         List<DeletedFileRecord> history,
         bool includeAllCompletedPaths,
         CancellationToken cancellationToken)
@@ -472,14 +481,20 @@ public sealed class FileActionService(
         var failures = new List<FileActionFailure>();
         var restoredRecords = new List<DeletedFileRecord>();
         var restoredUndoPaths = new List<string>();
-        for (var index = 0; index < entries.Count; index++)
+        for (var index = 0; index < items.Count; index++)
         {
-            var (item, record) = entries[index];
+            var item = items[index];
+            DeletedFileRecord? record;
             FileActionBatchResult restored;
-            try { restored = await RestoreItemAsync(item, record?.DisabledMod, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                record = resolveRecord(index, item);
+                restored = await RestoreItemAsync(item, record?.DisabledMod, cancellationToken).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (paths.Count > 0)
             {
-                failures.AddRange(entries.Skip(index).Select(remaining => new FileActionFailure(remaining.Item.OriginalPath, "恢复已取消，文件仍在回收站")));
+                failures.AddRange(items.Skip(index).Select(remaining => new FileActionFailure(remaining.OriginalPath, "恢复已取消，文件仍在回收站")));
                 break;
             }
             catch (Exception exception) when (IsHistoryException(exception))
@@ -552,6 +567,8 @@ public sealed class FileActionService(
     private static bool SameItem(RecycleBinItem first, RecycleBinItem second) =>
         first.AbsolutePidl.AsSpan().SequenceEqual(second.AbsolutePidl);
 
+    private static string PidlKey(RecycleBinItem item) => Convert.ToBase64String(item.AbsolutePidl);
+
     private static bool IsHistoryException(Exception exception) => exception is IOException or InvalidDataException
         or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException;
 
@@ -622,12 +639,17 @@ public sealed class FileActionService(
         using var operation = (await historyStore.WriteLock.EnterAsync(cancellationToken).ConfigureAwait(false))
             ?.ActivateInCurrentContext();
         var history = LoadHistory();
-        var selected = history.Where(record => ids.Contains(record.Id, StringComparer.Ordinal)).ToArray();
+        var selectedIds = ids.ToHashSet(StringComparer.Ordinal);
+        var selected = history.Where(record => selectedIds.Contains(record.Id)).ToArray();
         var presence = await recycleBin.QueryAsync(selected.Select(record => record.Item).ToArray(), cancellationToken).ConfigureAwait(false);
-        var present = selected.Where(record => presence.PresentItems.Any(item => SameItem(item, record.Item)))
-            .Select(record => (record.Item, (DeletedFileRecord?)record)).ToArray();
+        var presentKeys = presence.PresentItems.Select(PidlKey).ToHashSet(StringComparer.Ordinal);
+        var present = selected.Where(record => presentKeys.Contains(PidlKey(record.Item))).ToArray();
         var (completed, failures, restoredRecords, restoredUndoPaths) = await RestoreEntriesAsync(
-            present, history, includeAllCompletedPaths: false, cancellationToken).ConfigureAwait(false);
+            present.Select(record => record.Item).ToArray(),
+            (index, _) => present[index],
+            history,
+            includeAllCompletedPaths: false,
+            cancellationToken).ConfigureAwait(false);
         var missing = presence.MissingItems.Select(item => new FileActionFailure(item.OriginalPath, "找不到回收站中的文件"));
         return new(completed, failures.Concat(presence.Failures).Concat(missing).ToArray(), CanUndoLastDelete, restoredRecords, restoredUndoPaths);
     }

@@ -234,15 +234,20 @@ public sealed partial class SqliteSha256Cache
             _connection = connection;
         }
 
-        private T RunLocked<T>(CancellationToken cancellationToken, Func<SqliteConnection, T> action, T fallback)
+        private T RunLocked<T>(CancellationToken cancellationToken, Func<SqliteConnection, T> action, T fallback) =>
+            RunLocked(cancellationToken, static () => 0, (connection, _) => action(connection), fallback);
+
+        private T RunLocked<TState, T>(CancellationToken cancellationToken, Func<TState> prepare,
+            Func<SqliteConnection, TState, T> action, T fallback)
         {
             lock (_gate)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!_owner._available || _connection is null) return fallback;
+                var state = prepare();
                 try
                 {
-                    return action(_connection);
+                    return action(_connection, state);
                 }
                 catch (Exception ex) when (IsStorageFailure(ex))
                 {

@@ -149,7 +149,7 @@
 | 主按钮 | `PrimaryButtonStyle` | 每个页面最主要的那一个操作 |
 | 次按钮 | `SecondaryButtonStyle` | 其余操作 |
 | Ghost 按钮 | `GhostButtonStyle` | 不抢眼的操作 |
-| 顶部返回 / 导航 | `HeaderBackButtonStyle`、`HeaderNavButtonStyle`、`ActiveHeaderNavButtonStyle` | 顶栏 |
+| 顶部返回 / 导航 | `HeaderBackButtonStyle`、`HeaderNavButtonStyle`（当前页设 `Tag="True"`） | 顶栏 |
 | 纯图标按钮 | `BareIconButtonStyle` | 展开收起、复制等小图标 |
 | 无框折叠 | `PlainExpanderStyle` | 结果组展开 |
 | 滚动条 | `ResultVerticalScrollBarStyle`、`PageVerticalScrollBarStyle` | 结果区、整页 |
