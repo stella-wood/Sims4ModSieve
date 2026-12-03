@@ -154,8 +154,6 @@ public sealed class GameResourceIndex(string dataDirectory)
         {
             using var connection = Open(databasePath, SqliteOpenMode.ReadOnly);
             if (ReadSnapshot(connection, out var version) is not { } snapshot) return null;
-            // 旧快照可能漏了三位数资料包。找到的键依然可信，未命中需要重读本体后才能确认。
-            if (version < SchemaVersion) snapshot = snapshot with { IsComplete = false };
             return new(snapshot, FindMatchingInstances(connection, queries, version, cancellationToken));
         }
         catch (SqliteException exception) when (IsInvalidSnapshot(exception))
@@ -384,7 +382,10 @@ public sealed class GameResourceIndex(string dataDirectory)
         if (schemaVersion is not (2 or 3 or SchemaVersion)) return null;
         command.CommandText = "SELECT game_root, game_version, package_fingerprint, is_complete FROM snapshot WHERE id = 1;";
         using var row = command.ExecuteReader();
-        return row.Read() ? new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), row.GetBoolean(3)) : null;
+        if (!row.Read()) return null;
+        // 旧快照可能漏了三位数资料包，只能确认已经命中的资源。
+        var isComplete = row.GetBoolean(3) && schemaVersion == SchemaVersion;
+        return new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), isComplete);
     }
 
     private static long CountResources(SqliteConnection connection)

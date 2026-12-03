@@ -15,24 +15,27 @@ namespace Sims4ModSieve.Packages.Tests;
 public sealed class GameResourceIndexTests
 {
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task FindPresentInstancesIgnoresGroupAndSupportsLegacySnapshots(bool legacy)
+    [DataRow(null)]
+    [DataRow(3)]
+    [DataRow(2)]
+    public async Task LegacySnapshotsKeepKnownMatchesButReportIncompleteForAllReads(int? legacyVersion)
     {
         using var temp = new TempDirectory();
         var root = temp.CreateDirectory("game");
         var data = temp.CreateDirectory("app-data");
         const ulong instance = 0xFF95D3B6ABEDEA38;
         const uint type = 0xC0DB5AE7;
-        WritePackage(temp, "game/Data/base.package", new(type, 8, instance), new(type, 20, instance));
+        var key = new ResourceKey(type, 8, instance);
+        WritePackage(temp, "game/Data/base.package", key, new(type, 20, instance));
         var index = new GameResourceIndex(data);
         await index.RefreshAsync(root, new ObservedReader());
-        if (legacy)
+        var currentSchema = legacyVersion is null;
+        if (legacyVersion is { } version)
         {
             using var connection = new SqliteConnection($"Data Source={Path.Combine(data, "cache", "game-index.sqlite3")};Pooling=False");
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "DROP INDEX resource_keys_instance; PRAGMA user_version = 3;";
+            command.CommandText = $"DROP INDEX resource_keys_instance; PRAGMA user_version = {version};";
             command.ExecuteNonQuery();
         }
 
@@ -41,12 +44,18 @@ public sealed class GameResourceIndexTests
         var matches = index.FindPresentInstances(queries);
 
         Assert.IsNotNull(matches);
-        Assert.AreEqual(!legacy, matches.Snapshot.IsComplete);
+        Assert.AreEqual(currentSchema, matches.Snapshot.IsComplete);
         Assert.IsTrue(matches.PresentQueries.SetEquals([new(instance, type), new(instance, null)]));
-        if (legacy)
+        Assert.AreEqual(currentSchema, index.Inspect(root).Snapshot!.IsComplete);
+        var exact = index.FindPresent([key, key with { Group = 3 }]);
+        Assert.IsNotNull(exact);
+        Assert.AreEqual(currentSchema, exact.Snapshot.IsComplete);
+        Assert.IsTrue(exact.PresentKeys.SetEquals([key]));
+        if (!currentSchema)
         {
             Assert.IsFalse((await index.RefreshAsync(root, new ObservedReader())).Reused);
             Assert.IsTrue(index.FindPresentInstances(queries)!.Snapshot.IsComplete);
+            Assert.IsTrue(index.Inspect(root).Snapshot!.IsComplete);
         }
     }
 
