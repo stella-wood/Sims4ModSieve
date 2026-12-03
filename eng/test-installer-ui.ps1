@@ -59,9 +59,9 @@ public static class InstallerReviewWindows {
     }
     public static string Text(IntPtr window) { var text = new StringBuilder(1024); GetWindowText(window,text,text.Capacity); return text.ToString(); }
     public static int[] ProcessIds = Array.Empty<int>();
-    public static IntPtr[] Windows() {
+    public static IntPtr[] Windows(bool includeDisabled = false) {
         var result = new List<IntPtr>();
-        EnumWindows((window, _) => { GetWindowThreadProcessId(window, out var process); if (IsWindowVisible(window) && IsWindowEnabled(window) && ProcessIds.Contains((int)process)) result.Add(window); return true; }, IntPtr.Zero);
+        EnumWindows((window, _) => { GetWindowThreadProcessId(window, out var process); if (IsWindowVisible(window) && (includeDisabled || IsWindowEnabled(window)) && ProcessIds.Contains((int)process)) result.Add(window); return true; }, IntPtr.Zero);
         return result.ToArray();
     }
     public static string WindowText(IntPtr window) {
@@ -112,7 +112,7 @@ function Update-ReviewProcesses {
 function Wait-ReviewExit {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     while (Update-ReviewProcesses) {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Installer process did not exit.' }
+        if ([DateTime]::UtcNow -gt $deadline) { Stop-ReviewOnTimeout 'Installer process did not exit.' }
         Start-Sleep -Milliseconds 100
     }
 }
@@ -136,13 +136,14 @@ function Find-Button([string]$Label, [int]$Seconds = 20, [switch]$AllowExit) {
         }
         Start-Sleep -Milliseconds 100
     }
-    $visible = @([InstallerReviewWindows]::Windows() | ForEach-Object { [InstallerReviewWindows]::WindowText($_) }) -join "`n"
-    throw "No Chinese installer button: $Label. Visible windows: $visible"
+    Stop-ReviewOnTimeout "No Chinese installer button: $Label."
 }
 
-function Save-Window([IntPtr]$Window, [string]$Name) {
-    [InstallerReviewWindows]::Activate($Window)
-    Start-Sleep -Milliseconds 300
+function Save-Window([IntPtr]$Window, [string]$Name, [switch]$NoActivate) {
+    if (-not $NoActivate) {
+        [InstallerReviewWindows]::Activate($Window)
+        Start-Sleep -Milliseconds 300
+    }
     $bounds = [InstallerReviewWindows+Bounds]::new()
     if (-not [InstallerReviewWindows]::GetWindowRect($Window, [ref]$bounds)) { throw 'Cannot read installer window.' }
     $bitmap = [Drawing.Bitmap]::new($bounds.Right - $bounds.Left, $bounds.Bottom - $bounds.Top)
@@ -151,6 +152,35 @@ function Save-Window([IntPtr]$Window, [string]$Name) {
         $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size)
         $bitmap.Save((Join-Path $screenshots $Name), [Drawing.Imaging.ImageFormat]::Png)
     } finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+
+function Stop-ReviewOnTimeout([string]$Message) {
+    $name = 'installer-ui-timeout-' + [Guid]::NewGuid().ToString('N')
+    $log = Join-Path $case "$name.log"
+    try {
+        $details = @(
+            $Message
+            Get-PSCallStack | Select-Object -Skip 1 | ForEach-Object { "$($_.FunctionName) $($_.Location)" }
+        )
+        $windows = [InstallerReviewWindows]::Windows($true)
+        if ($windows.Count -eq 0) { $details += 'No visible installer windows.' }
+        for ($i = 0; $i -lt $windows.Count; $i++) {
+            $window = $windows[$i]
+            $image = "$name-$($i + 1).png"
+            $details += "Window $($i + 1): $([InstallerReviewWindows]::Text($window))"
+            try {
+                Save-Window $window $image -NoActivate
+                $details += "Screenshot: $image"
+            } catch {
+                $details += "Could not save $image. $_"
+            }
+        }
+        Set-Content -LiteralPath $log -Value $details
+        $Message += " See $log"
+    } catch {
+        Write-Warning "Could not save installer UI timeout diagnostics. $_" -WarningAction Continue
+    }
+    throw $Message
 }
 
 function Click-Button($Target) {
@@ -188,7 +218,7 @@ function Advance-PathReview([string]$StopAt) {
         }
         Start-Sleep -Milliseconds 200
     }
-    throw "Installer did not show $StopAt."
+    Stop-ReviewOnTimeout "Installer did not show $StopAt."
 }
 
 function Read-PathWarning([IntPtr]$Window) {
@@ -263,7 +293,7 @@ function Find-RunningAppPrompt([switch]$AdvanceWizard) {
         }
         Start-Sleep -Milliseconds 200
     }
-    throw 'Running-app prompt was not shown.'
+    Stop-ReviewOnTimeout 'Running-app prompt was not shown.'
 }
 
 Install-TestFixture
@@ -326,7 +356,7 @@ function Select-DataCleanup([IntPtr]$Window, [bool]$Selected) {
     if ($checked -ne $Selected) { Click-Button @{ Button=$checkbox } }
     $deadline = [DateTime]::UtcNow.AddSeconds(3)
     while (([InstallerReviewWindows]::SendMessage($checkbox, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32() -eq 1) -ne $Selected) {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Uninstall data checkbox did not change.' }
+        if ([DateTime]::UtcNow -gt $deadline) { Stop-ReviewOnTimeout 'Uninstall data checkbox did not change.' }
         Start-Sleep -Milliseconds 50
     }
 }
@@ -349,7 +379,7 @@ function Start-CustomUninstall([bool]$ClearData = $false) {
 function Finish-Uninstall($Process, [switch]$AllowPartialCleanup) {
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     while (Update-ReviewProcesses) {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'Interactive uninstall timed out.' }
+        if ([DateTime]::UtcNow -gt $deadline) { Stop-ReviewOnTimeout 'Interactive uninstall timed out.' }
         Assert-NoRuntimeError
         foreach ($window in [InstallerReviewWindows]::Windows()) {
             if ([InstallerReviewWindows]::Button($window, '是') -ne [IntPtr]::Zero -and [InstallerReviewWindows]::DataCheckbox($window) -eq [IntPtr]::Zero) { throw 'A second Yes/No confirmation appeared.' }

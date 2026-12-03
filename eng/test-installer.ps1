@@ -239,6 +239,31 @@ try {
     if ($ReviewUi) { & "$PSScriptRoot/test-installer-ui.ps1" -TestDirectory $case }
     Write-Host "Installer test evidence: $case"
 } finally {
+    # Inno Setup 的临时进程会在命令行带上原始安装包或卸载器路径。
+    try {
+        $casePath = [regex]::Escape($case + '\')
+        $uninstaller = $casePath + '[^"]+\\unins\d{3}\.exe'
+        $setupChild = '/SL5="\$[0-9a-f]+,\d+,\d+,(?:' + [regex]::Escape('\\?\') + ')?' + [regex]::Escape($setup) + '"'
+        $uninstallChild = '/SECONDPHASE="' + $uninstaller + '"'
+        $remaining = Get-CimInstance Win32_Process | Where-Object {
+            $_.ExecutablePath -eq $setup -or $_.ExecutablePath -match "^$uninstaller$" -or
+                ($_.Name -like '*.tmp' -and ($_.CommandLine -match $setupChild -or $_.CommandLine -match $uninstallChild))
+        }
+        foreach ($entry in $remaining) {
+            $process = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
+            if (-not $process) { continue }
+            try { $process.Kill() } catch { if (-not $process.HasExited) { throw } }
+            if (-not $process.WaitForExit(5000)) { throw "Test installer process $($entry.ProcessId) did not exit." }
+        }
+        # 仅清理这个隔离 AppId；失败时保留文件与日志供排查。
+        if ((Test-Path -LiteralPath $registration) -and (Test-Path -LiteralPath (Join-Path $app 'unins000.exe'))) {
+            Set-Content -LiteralPath (Join-Path $data 'disabled-mods.json') -Value '[]'
+            Run-Uninstall 'CleanupTestInstallation'
+        }
+    } catch {
+        Write-Warning "Installer test cleanup failed in $case. $_" -WarningAction Continue
+    }
+
     $diagnostics = Join-Path $root 'artifacts/ci/installer'
     New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
     Get-ChildItem -LiteralPath $case -Filter '*.log' -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $diagnostics -Force }
@@ -248,10 +273,5 @@ try {
         $imageDiagnostics = Join-Path $diagnostics 'screenshots'
         New-Item -ItemType Directory -Path $imageDiagnostics -Force | Out-Null
         Get-ChildItem -LiteralPath $screenshots -Filter '*.png' -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $imageDiagnostics -Force }
-    }
-    # 仅清理这个隔离 AppId；失败时保留文件与日志供排查。
-    if ((Test-Path -LiteralPath $registration) -and (Test-Path -LiteralPath (Join-Path $app 'unins000.exe'))) {
-        Set-Content -LiteralPath (Join-Path $data 'disabled-mods.json') -Value '[]'
-        Run-Uninstall 'CleanupTestInstallation'
     }
 }
