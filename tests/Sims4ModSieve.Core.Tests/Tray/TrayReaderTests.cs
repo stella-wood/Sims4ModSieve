@@ -39,6 +39,27 @@ public sealed class TrayReaderTests
     }
 
     [TestMethod]
+    [DataRow(0, 0U, TrayReadStatus.Complete)]
+    [DataRow(-1, 0U, TrayReadStatus.Failed)]
+    [DataRow(0, 1U, TrayReadStatus.Failed)]
+    public void ReadsVersionTwoHouseholdsAndRejectsInvalidHeaders(int lengthAdjustment, uint reserved, TrayReadStatus expectedStatus)
+    {
+        using var temp = new TempDirectory();
+        var body = Field(1, Field(6, [.. Number(99, 17), .. Number(10, 42)]));
+        byte[] tail = [1, 0, 0, 0, 0];
+        var declaredLength = 3 * sizeof(uint) + body.Length + tail.Length + lengthAdjustment;
+        temp.WriteBytes("0x0!0x12.householdbinary",
+            [.. UInt32(2), .. UInt32((uint)declaredLength), .. UInt32(reserved), .. UInt32((uint)body.Length), .. body, .. tail]);
+
+        var entry = TrayReader.Read(temp.Path).Single();
+
+        Assert.AreEqual(expectedStatus, entry.Status, entry.Reason);
+        CollectionAssert.AreEqual(expectedStatus == TrayReadStatus.Complete
+            ? new[] { new TrayReference(TrayReferenceKind.SkinTone, 42, 1, false) } : [],
+            entry.References.ToArray());
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void ReadsBuildObjectCountsWithoutTrayitem(bool room)
