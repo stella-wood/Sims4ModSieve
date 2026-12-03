@@ -92,11 +92,8 @@ public sealed partial class MainWindowViewModel
 
     private void NotifyGameIndexStatus()
     {
-        OnPropertyChanged(nameof(GameInstallRoot));
-        OnPropertyChanged(nameof(HasGameInstallRoot));
-        OnPropertyChanged(nameof(GameInstallRootDisplay));
-        OnPropertyChanged(nameof(ChooseGameRootText));
-        OnPropertyChanged(nameof(GameIndexStatusText));
+        OnPropertiesChanged(nameof(GameInstallRoot), nameof(HasGameInstallRoot),
+            nameof(GameInstallRootDisplay), nameof(ChooseGameRootText), nameof(GameIndexStatusText));
         ReadGameIndexCommand?.RaiseCanExecuteChanged();
     }
 

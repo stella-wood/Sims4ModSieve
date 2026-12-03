@@ -26,25 +26,22 @@ public sealed class LlamaLogicPackageIndexReader(
     IFileSystemAccess fileSystem,
     PackageSafetyLimits? limits = null) : IPackageIndexReader
 {
-    private static readonly FrozenSet<uint> ToolingMetadataTypes = typeof(ResourceType)
+    private static FrozenSet<uint> ResourceTypesWhere(Func<FieldInfo, bool> predicate) => typeof(ResourceType)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.IsDefined(typeof(ResourceToolingMetadataAttribute), inherit: false))
+        .Where(predicate)
         .Select(field => (uint)(ResourceType)field.GetValue(null)!)
         .ToFrozenSet();
+
+    private static readonly FrozenSet<uint> ToolingMetadataTypes = ResourceTypesWhere(
+        static field => field.IsDefined(typeof(ResourceToolingMetadataAttribute), inherit: false));
 
     // 调参按用途分成上百种类型编号（buff、互动……），LlamaLogic 里的名字都以 Tuning 结尾。
-    private static readonly FrozenSet<uint> TuningTypes = typeof(ResourceType)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.Name.EndsWith("Tuning", StringComparison.Ordinal))
-        .Select(field => (uint)(ResourceType)field.GetValue(null)!)
-        .ToFrozenSet();
+    private static readonly FrozenSet<uint> TuningTypes = ResourceTypesWhere(
+        static field => field.Name.EndsWith("Tuning", StringComparison.Ordinal));
 
-    private static readonly FrozenSet<uint> XmlTuningTypes = typeof(ResourceType)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.Name.EndsWith("Tuning", StringComparison.Ordinal)
-            && field.GetCustomAttribute<ResourceFileTypeAttribute>()?.ResourceFileType == ResourceFileType.TuningMarkup)
-        .Select(field => (uint)(ResourceType)field.GetValue(null)!)
-        .ToFrozenSet();
+    private static readonly FrozenSet<uint> XmlTuningTypes = ResourceTypesWhere(
+        static field => field.Name.EndsWith("Tuning", StringComparison.Ordinal)
+            && field.GetCustomAttribute<ResourceFileTypeAttribute>()?.ResourceFileType == ResourceFileType.TuningMarkup);
 
     private readonly PackageSafetyLimits _limits = limits ?? PackageSafetyLimits.Default;
 

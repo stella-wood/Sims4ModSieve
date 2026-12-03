@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Tests;
 
@@ -461,6 +462,49 @@ public sealed class SqliteSha256CacheTests
             Assert.ThrowsExactly<ArgumentException>(() => scan.Stage(temp.Path, Stamp, invalid));
         Assert.IsTrue(scan.Commit());
         Assert.IsNull(cache.GetSha256(temp.Path, Stamp));
+    }
+
+    [TestMethod]
+    public async Task OverlongResourcePathDoesNotDisableScanOrDiscardStagedEntries()
+    {
+        using var temp = new TempDirectory();
+        var cache = CreateCache(temp);
+        var files = new PhysicalFileSystemAccess();
+        var first = temp.WriteFile("first.package", "first");
+        var second = temp.WriteFile("second.package", "second");
+        var overlong = Path.Combine(temp.Path, new string('a', 40000) + ".package");
+        var target = new ResourceContentTarget(new(1, 2, 3), 0);
+        var request = new ResourceContentBatchRequest(overlong, Stamp, [target], ResourceContentLimits.Default);
+
+        using var session = new CachingStableFileHasher(cache, files);
+        var (firstHash, secondHash) = await session.RunAsync(new UnusedResourceHasher(), async (fileHasher, resourceHasher) =>
+        {
+            var stagedFirst = await fileHasher.HashAsync(first);
+            try
+            {
+                await resourceHasher.HashAsync(request, new ResourceContentBudget(long.MaxValue));
+                Assert.Fail("Expected a path length exception.");
+            }
+            catch (Exception ex) when (ex is PathTooLongException or ArgumentException)
+            {
+            }
+
+            Assert.IsTrue(cache.IsAvailable);
+            var stagedSecond = await fileHasher.HashAsync(second);
+            return (stagedFirst, stagedSecond);
+        });
+
+        Assert.IsTrue(cache.IsAvailable);
+        Assert.IsTrue(session.Commit());
+        Assert.AreEqual(firstHash.Sha256, cache.GetSha256(first, firstHash.Stamp));
+        Assert.AreEqual(secondHash.Sha256, cache.GetSha256(second, secondHash.Stamp));
+    }
+
+    private sealed class UnusedResourceHasher : IResourceContentHasher
+    {
+        public Task<ResourceContentBatchResult> HashAsync(ResourceContentBatchRequest request,
+            ResourceContentBudget budget, CancellationToken cancellationToken = default) =>
+            throw new AssertFailedException("Live hasher should not be called when resource key creation fails.");
     }
 
     private static SqliteSha256Cache CreateCache(TempDirectory temp) =>

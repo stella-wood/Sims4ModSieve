@@ -86,6 +86,30 @@
             <Setter Property="local:AutoHideScrollBar.IsEnabled" Value="True" />
         </Style>
 
+        <Style x:Key="VirtualListBoxStyle" TargetType="ListBox">
+            <Style.Resources>
+                <Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" />
+            </Style.Resources>
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Template">
+                            <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DrawingImage x:Key="BrandMarkImage">
             <DrawingImage.Drawing>
                 <DrawingGroup>
@@ -242,6 +266,9 @@
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{StaticResource HoverTextBrush}" />
                 </Trigger>
@@ -251,10 +278,6 @@
                     <Setter Property="Cursor" Value="Arrow" />
                 </Trigger>
             </Style.Triggers>
-        </Style>
-
-        <Style x:Key="ActiveHeaderNavButtonStyle" TargetType="Button" BasedOn="{StaticResource HeaderNavButtonStyle}">
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
         </Style>
 
         <Style x:Key="BareIconButtonStyle" TargetType="Button">

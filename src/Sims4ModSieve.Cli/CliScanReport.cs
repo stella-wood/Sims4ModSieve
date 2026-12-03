@@ -38,21 +38,20 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     private readonly IStableFileHasher hasher = fileHasher ?? new StableFileHasher(new PhysicalFileSystemAccess());
     private IReadOnlyList<ScanSourceSnapshot> sources = [];
     private DuplicateReport? duplicates;
-    public ConflictGroupingSize? GroupingSize { get; private set; }
+    private bool groupingTooLarge;
     private DateTime startedAtUtc;
     private DateTime completedAtUtc;
     private int groupCount;
-    private int abnormalGroupCount;
     private int discoveredFileCount;
     private int? hashedFileCount;
     private int IgnoredCount => files.Values.Count(file => file.Ignored);
     private int IncompleteCount => issues.Count(issue => issue.Severity == "incomplete");
-    private int AbnormalCount => abnormalGroupCount + issues.Count(issue => issue.Severity == "abnormal");
+    private int AbnormalCount => SeverityCount("abnormal");
     private bool Visible(string path) => !options.HideIgnored || !ignoredPaths.Contains(path);
     public int ExitCode => groupCount == 0 && issues.Count == 0 ? 0 : 1;
     public IReadOnlyList<ScanSourceSnapshot> Sources => sources;
 
-    private bool Complete => GroupingSize?.ExceedsLimit != true && !options.HasOutputFilters && !options.HideIgnored;
+    private bool Complete => !groupingTooLarge && !options.HasOutputFilters && !options.HideIgnored;
     private bool Matches(string kind, string severity) =>
         (options.Kinds.Count == 0 || options.Kinds.Contains(kind))
         && (options.Severities.Count == 0 || options.Severities.Contains(severity));
@@ -180,7 +179,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             ConflictResultGrouping.BuildPackages(packages, contents, scripts, report,
                 memoryBudgetBytes: memoryBudgetBytes, sizeObserved: size =>
                 {
-                    GroupingSize = size;
+                    groupingTooLarge = size.ExceedsLimit;
                     sizeObserved?.Invoke(size);
                 });
         foreach (var file in stampMismatches)
@@ -210,7 +209,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         foreach (var group in grouping.Groups)
         {
             if (group.Kind == PackageConflictRelationKind.SuspectedSameMod && duplicateGroups.Any(duplicate =>
-                group.Members.All(member => duplicate.Files.Any(copy => SamePath(copy.Path, member.Path)))))
+                group.Members.All(member => duplicate.Files.Any(copy => StringComparer.OrdinalIgnoreCase.Equals(copy.Path, member.Path)))))
                 continue;
 
             var (kind, severity, certainty) = group.Kind switch
@@ -338,7 +337,6 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     {
         groupCount++;
         groupSeverityCounts[severity]++;
-        if (severity == "abnormal") abnormalGroupCount++;
     }
 
     private ReportFile AddFile(string path, string? sha256, FileStamp? stamp)
@@ -380,8 +378,6 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         issues.Add(new(path, code, message, stage, entry, isFile, damaged ? "damaged_file" : "read_incomplete",
             damaged ? "abnormal" : "incomplete"));
     }
-
-    private static bool SamePath(string first, string second) => StringComparer.OrdinalIgnoreCase.Equals(first, second);
 
     public string ToJson()
     {

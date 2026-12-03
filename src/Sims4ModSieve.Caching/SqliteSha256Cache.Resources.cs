@@ -38,17 +38,13 @@ public sealed partial class SqliteSha256Cache
 
     public sealed partial class Scan
     {
-        internal ResourceContentResult?[]? GetResourceHashes(ResourceContentBatchRequest request, CancellationToken token)
-        {
-            lock (_gate)
-            {
-                token.ThrowIfCancellationRequested();
-                if (!_owner._available || _connection is null) return null;
-                var key = FileKey.Create(request.PackagePath, request.ExpectedStamp);
-                var limits = EncodeLimits(request.Limits);
-                try
+        internal ResourceContentResult?[]? GetResourceHashes(ResourceContentBatchRequest request, CancellationToken token) =>
+            RunLocked(token,
+                () => (Key: FileKey.Create(request.PackagePath, request.ExpectedStamp), Limits: EncodeLimits(request.Limits)),
+                (connection, prepared) =>
                 {
-                    using var command = _connection.CreateCommand();
+                    var (key, limits) = prepared;
+                    using var command = connection.CreateCommand();
                     command.CommandText = """
                         SELECT CASE WHEN length(path) <= 32768 THEN path END, output_length,
                                CASE WHEN typeof(sha256) = 'blob' AND length(sha256) = 32 THEN sha256 END,
@@ -86,31 +82,20 @@ public sealed partial class SqliteSha256Cache
                         results[i] = ResourceContentResult.Success(target, Convert.ToHexString(hash), outputLength);
                     }
                     return results;
-                }
-                catch (Exception ex) when (IsStorageFailure(ex))
-                {
-                    _owner._available = false;
-                    Dispose();
-                    return null;
-                }
-            }
-        }
+                }, null);
 
         internal void StageResourceHashes(ResourceContentBatchRequest request,
             IReadOnlyList<ResourceContentResult> results, CancellationToken token)
         {
             if (!results.Any(result => result.IsSuccess)) return;
-            lock (_gate)
-            {
-                token.ThrowIfCancellationRequested();
-                if (!_owner._available || _connection is null) return;
-                var key = FileKey.Create(request.PackagePath, request.ExpectedStamp);
-                var limits = EncodeLimits(request.Limits);
-                try
+            RunLocked(token,
+                () => (Key: FileKey.Create(request.PackagePath, request.ExpectedStamp), Limits: EncodeLimits(request.Limits)),
+                (connection, prepared) =>
                 {
+                    var (key, limits) = prepared;
                     // A transaction groups this package's TEMP writes without locking the main database for writing.
-                    using var transaction = _connection.BeginTransaction(deferred: true);
-                    using var command = _connection.CreateCommand();
+                    using var transaction = connection.BeginTransaction(deferred: true);
+                    using var command = connection.CreateCommand();
                     command.Transaction = transaction;
                     _owner.BindKey(command, key);
                     command.Parameters.AddWithValue("$path", key.Path);
@@ -147,13 +132,8 @@ public sealed partial class SqliteSha256Cache
                     }
                     transaction.Commit();
                     _hasStagedRows = true;
-                }
-                catch (Exception ex) when (IsStorageFailure(ex))
-                {
-                    _owner._available = false;
-                    Dispose();
-                }
-            }
+                    return true;
+                }, false);
         }
     }
 }

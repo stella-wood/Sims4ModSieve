@@ -17,8 +17,7 @@ public static class ConflictIgnoreKeyBuilder
                 throw new ArgumentException("忽略键需要相对路径。", nameof(relativePaths));
             return path.Replace('/', '\\').ToUpperInvariant();
         }).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        var keys = resourceKeys.Distinct().OrderBy(key => key.Type).ThenBy(key => key.Group)
-            .ThenBy(key => key.Instance).ToArray();
+        var keys = resourceKeys.Distinct().Order().ToArray();
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
         {

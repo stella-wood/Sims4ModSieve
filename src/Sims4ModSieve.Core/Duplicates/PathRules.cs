@@ -4,6 +4,14 @@ internal static class PathRules
 {
     public static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
 
+    public static IComparer<string> OrderComparer { get; } = Comparer<string>.Create(Compare);
+
+    public static int Compare(string? left, string? right)
+    {
+        var ignoreCase = Comparer.Compare(left, right);
+        return ignoreCase != 0 ? ignoreCase : StringComparer.Ordinal.Compare(left, right);
+    }
+
     public static string Normalize(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

@@ -88,7 +88,6 @@ internal sealed class HealthResultSession
     }
 
     public bool IsIgnored(HealthIssue issue) => ignoredFiles.Contains(issue.Path) || ignoredFindings.Contains(FindingKey(issue));
-    public bool IsGroupIgnored(HealthGroupHeader header) => ignoredGroups.Contains(header.Key);
     public string CurrentPath(HealthIssue issue) => disabledPaths.GetValueOrDefault(issue.Path, issue.Path);
 
     public void ApplyDeletedPaths(IEnumerable<string> paths) { removedPaths.UnionWith(paths); RebuildRows(); }

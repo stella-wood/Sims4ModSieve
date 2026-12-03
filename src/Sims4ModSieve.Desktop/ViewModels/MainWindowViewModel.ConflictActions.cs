@@ -10,7 +10,6 @@ namespace Sims4ModSieve.Desktop.ViewModels;
 public sealed partial class MainWindowViewModel
 {
     private string? lastDeleteOwner;
-    private readonly HashSet<string> lastDeletePendingPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Action<string> conflictDetailsCopy;
     private ConflictResultSession? lastDeleteConflictSession;
     private ConflictRelationshipsViewModel? conflictRelationships;
@@ -46,10 +45,8 @@ public sealed partial class MainWindowViewModel
     {
         CopyConflictPathCommand = new RelayCommand(value =>
         {
-            if (value is not ConflictResultRow { File: not null } row) return;
-            try { conflictDetailsCopy(CurrentConflictPath(row)); }
-            catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
-            { ConflictFileActionStatusText = "复制未完成"; }
+            if (value is ConflictResultRow { File: not null } row)
+                TryCopyText(CurrentConflictPath(row), () => ConflictFileActionStatusText = "复制未完成");
         });
         ToggleConflictFileEnabledCommand = new RelayCommand(value =>
         {
@@ -98,10 +95,8 @@ public sealed partial class MainWindowViewModel
         });
         CopyConflictDetailsCommand = new RelayCommand(value =>
         {
-            if (value is not ConflictResultRow row || row.CopyText.Length == 0) return;
-            try { conflictDetailsCopy(row.CopyText); }
-            catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
-            { ConflictFileActionStatusText = "复制未完成"; }
+            if (value is ConflictResultRow { CopyText.Length: > 0 } row)
+                TryCopyText(row.CopyText, () => ConflictFileActionStatusText = "复制未完成");
         });
         DeleteConflictFileCommand = new RelayCommand(value =>
         {
@@ -115,9 +110,7 @@ public sealed partial class MainWindowViewModel
         && (ConflictActionAppliesToSelection(row) || row.File is { Stamp: not null });
 
     private DisabledModRecord? DisabledRecordFor(ConflictResultRow row) => row.File is { Stamp: { } stamp } file
-        ? SieveDisabledRecords.FirstOrDefault(record => PathRulesEqual(record.OriginalPath, file.Path)
-            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc
-            && record.Identity is not null && record.Identity == stamp.Identity) : null;
+        ? FindSieveDisabledRecord(file.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity) : null;
 
     private string CurrentConflictPath(ConflictResultRow row) => DisabledRecordFor(row)?.DisabledPath ?? row.File?.Path ?? "";
 
@@ -136,9 +129,8 @@ public sealed partial class MainWindowViewModel
         ConflictFileActionStatusText = FileManagementFeedback;
         if (record is null)
         {
-            var disabledCount = SieveDisabledRecords.Count(item => PathRulesEqual(item.OriginalPath, row.File.Path)
-                && item.Size == stamp.Length && item.LastWriteTimeUtc == stamp.LastWriteTimeUtc
-                && item.Identity is not null && item.Identity == stamp.Identity);
+            var disabledCount = SieveDisabledRecords.Count(item =>
+                MatchesDisabledRecord(item, row.File.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity));
             if (disabledCount > 0)
             {
                 ConflictFileActionStatusText = $"已禁用 {disabledCount} 个文件，";
@@ -154,12 +146,12 @@ public sealed partial class MainWindowViewModel
         conflictView = "all";
         conflictFilter = "all";
         showSelectedConflicts = false;
-        conflictTypes.UnionWith(["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"]);
+        conflictTypes.UnionWith(ConflictResultSession.AllConflictTypes);
         if (conflictSession.IsGroupIgnored(link.Key)) showIgnoredConflicts = true;
         if (!conflictSession.GetExpandedKeysSnapshot().Contains(link.Key)) conflictSession.ToggleExpanded(link.Key);
         RefreshConflictFilterChoices();
-        foreach (var property in new[] { nameof(ConflictView), nameof(ConflictFilter), nameof(IsAllFilterSelected), nameof(IsDifferentFilterSelected),
-            nameof(IsSameFilterSelected), nameof(IsIncompleteFilterSelected) }) OnPropertyChanged(property);
+        OnPropertyChanged(nameof(ConflictView));
+        NotifyConflictFilterChanged();
         await RefreshConflictRowsAsync();
         ConflictGroupLocationRequested?.Invoke(link.Key);
     }
@@ -200,7 +192,7 @@ public sealed partial class MainWindowViewModel
             if (!IsCurrent()) return;
             if (!preflight.CanExecute)
             {
-                if (owner == "health") ShowHealthActionError(string.Join("\n", preflight.Problems.Select(problem => problem.Message).Distinct()));
+                if (owner == "health") ShowHealthActionError(DistinctFailureMessages(preflight.Problems));
                 else fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
                 return;
             }
@@ -224,8 +216,6 @@ public sealed partial class MainWindowViewModel
                     lastDeleteHealthSession = health;
                     lastDeleteConflictSession = null;
                     lastDeleteSnapshot = null;
-                    lastDeletePendingPaths.Clear();
-                    lastDeletePendingPaths.UnionWith(result.CompletedPaths);
                     health!.ApplyDeletedDirectoryRecords(result.DeletedRecords ?? []);
                 }
                 else RememberDeletion(owner, session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
@@ -246,7 +236,7 @@ public sealed partial class MainWindowViewModel
             if (owner == "health")
             {
                 if (!isDirectory) SynchronizeHealthDeletedPaths(result.CompletedPaths);
-                if (result.Failures.Count > 0) ShowHealthActionError(string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct()));
+                if (result.Failures.Count > 0) ShowHealthActionError(DistinctFailureMessages(result.Failures));
                 if (candidate.DisabledMod is not null && result.CompletedPaths.Count > 0) await RefreshFileManagementAsync();
             }
             else ShowFileActionFailures(result, "删除");
@@ -262,8 +252,6 @@ public sealed partial class MainWindowViewModel
     private void RememberDeletion(string owner, ConflictResultSession session, IReadOnlyList<DuplicateGroup> snapshot, int generation, IReadOnlyList<string> completedPaths)
     {
         TrackDuplicateHistory(snapshot, generation, completedPaths);
-        lastDeletePendingPaths.Clear();
-        lastDeletePendingPaths.UnionWith(completedPaths);
         lastDeleteOwner = owner;
         lastDeleteHealthSession = healthSession;
         lastDeleteConflictSession = session;

@@ -25,6 +25,7 @@ internal sealed class ResultListTransitions
             if (!applyingSearch) CancelSwitch();
         };
         list.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(ReleaseSpace));
+        list.Unloaded += (_, _) => ClearSpace();
         surface.IsVisibleChanged += (_, _) =>
         {
             if (surface.IsVisible) return;

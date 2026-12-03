@@ -80,8 +80,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
         }
         // 每个结果写回自己在数组里的位置，并发完成顺序不影响结果。
         var archivePaths = discovered.Keys
-            .OrderBy(path => path, PathRules.Comparer)
-            .ThenBy(path => path, StringComparer.Ordinal)
+            .OrderBy(path => path, PathRules.OrderComparer)
             .ToArray();
         var budget = new ResourceContentBudget(limits.MaxTotalProcessedBytes);
         var outcomes = new ArchiveOutcome[archivePaths.Length];
@@ -148,7 +147,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                 continue;
             }
 
-            var sourceIds = SourceIdsFor(path, validSources);
+            var sourceIds = SourceFileDiscovery.SourceIdsFor(path, validSources);
             inventories.Add(new(path, outcome.Stamp,
                 ReadOnlyLists.Freeze(outcome.Modules.Select(module => module.Entry.ModuleName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)))
                 { EntryCount = outcome.EntryCount });
@@ -368,8 +367,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var ordered = group
-                    .OrderBy(occurrence => occurrence.ArchivePath, PathRules.Comparer)
-                    .ThenBy(occurrence => occurrence.ArchivePath, StringComparer.Ordinal)
+                    .OrderBy(occurrence => occurrence.ArchivePath, PathRules.OrderComparer)
                     .ToArray();
                 var contentGroups = ordered
                     .Where(occurrence => occurrence.IsSuccess)
@@ -383,13 +381,6 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                     ReadOnlyLists.Freeze(contentGroups),
                     ReadOnlyLists.Freeze(ordered.Where(occurrence => !occurrence.IsSuccess)));
             }));
-
-    private static IReadOnlyList<string> SourceIdsFor(string path, IReadOnlyList<NormalizedSource> sources) =>
-        ReadOnlyLists.Freeze(sources
-            .Where(source => PathRules.IsWithin(path, source.Path))
-            .OrderBy(source => source.Order)
-            .ThenBy(source => source.InputIndex)
-            .Select(source => source.Id));
 
     private static ScriptArchiveIssue FromScanIssue(ScanIssue issue) => new(
         issue.Code,
@@ -407,17 +398,9 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
     private static IReadOnlyList<ScriptArchiveIssue> OrderIssues(IEnumerable<ScriptArchiveIssue> issues) =>
         ReadOnlyLists.Freeze(issues
             .OrderBy(issue => issue.Stage)
-            .ThenBy(issue => issue.Path, PathRules.Comparer)
-            .ThenBy(issue => issue.Path, StringComparer.Ordinal)
+            .ThenBy(issue => issue.Path, PathRules.OrderComparer)
             .ThenBy(issue => issue.EntryName, StringComparer.Ordinal)
             .ThenBy(issue => issue.Code, StringComparer.Ordinal));
-
-    private static ScriptArchiveIssue NotZip(string path, string detail) => Issue(
-        ScriptArchiveIssueCode.NotZip,
-        ScriptArchiveIssueStage.Structure,
-        path,
-        "这个文件不是 zip，不像正常的脚本 mod。",
-        detail: detail);
 
     private static ScriptArchiveIssue Issue(
         string code,

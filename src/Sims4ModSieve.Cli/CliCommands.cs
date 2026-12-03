@@ -87,7 +87,7 @@ internal static class CliCommands
                     return await CliGameIndexCommands.RunAsync(operands[0], gameRoot, settings, output, cancellationToken);
                 case "scan-conflicts" or "scan-scripts" or "scan-duplicates":
                     return await ScanAsync(command, operands, settings, output, error, documentsDirectory, conflictGroupingMemoryBudgetBytes, storageProfile, applicationDirectory);
-                case "list-disabled" or "disable" or "restore" or "recycle" or "undo":
+                case var fileCommand when CliFileCommands.IsFileCommand(fileCommand):
                     return await new CliFileCommands(settings.DataDirectory, recycleBin ?? new WindowsRecycleBinAdapter(),
                         applicationDirectory).RunAsync(command, operands, output, error);
                 default:
@@ -166,9 +166,9 @@ internal static class CliCommands
     }
 
     // 用 --source 时只是借已保存的 Mods 来判断保留哪份；设置读不出来就当没有，不让扫描失败。
-    private static string? TryLoadSavedModsRoot(DuplicateSettingsStore settings)
+    private static DuplicateSettings? TryLoadSettings(DuplicateSettingsStore settings)
     {
-        try { return settings.Load()?.ModsRoot; }
+        try { return settings.Load(); }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
             or System.Security.SecurityException)
         { return null; }
@@ -180,14 +180,14 @@ internal static class CliCommands
     {
         var options = ParseScanOptions(command, args);
         var explicitSources = options.Sources.Count > 0;
+        var savedSettings = explicitSources ? TryLoadSettings(settings) : settings.Load();
         string? modsRoot = options.ModsRoot;
         if (explicitSources && modsRoot is null && command != "scan-scripts"
-            && TryLoadSavedModsRoot(settings) is { } savedRoot && Directory.Exists(savedRoot))
+            && savedSettings?.ModsRoot is { } savedRoot && Directory.Exists(savedRoot))
             modsRoot = NormalizePath(savedRoot);
         if (!explicitSources)
         {
-            var savedMods = settings.Load()?.ModsRoot;
-            var configured = savedMods ?? DuplicateSettingsStore.FindDefaultFolder("Mods", documentsDirectory);
+            var configured = savedSettings?.ModsRoot ?? DuplicateSettingsStore.FindDefaultFolder("Mods", documentsDirectory);
             if (!Directory.Exists(configured))
                 throw new ArgumentException("没有可用的 Mods 目录。请运行 find-mods 或 config set-mods <路径>。");
             modsRoot ??= NormalizePath(configured!);
@@ -196,7 +196,7 @@ internal static class CliCommands
 
         var paths = options.Sources.Select(NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (!paths.Any(Directory.Exists)) throw new ArgumentException("没有可用的 --source 目录。");
-        var registrationRoot = modsRoot ?? TryLoadSavedModsRoot(settings) ?? DuplicateSettingsStore.FindDefaultFolder("Mods", documentsDirectory);
+        var registrationRoot = modsRoot ?? savedSettings?.ModsRoot ?? DuplicateSettingsStore.FindDefaultFolder("Mods", documentsDirectory);
         var externalDisabledPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         Action<string>? observeFile = registrationRoot is null ? null : path =>
         {
@@ -221,7 +221,9 @@ internal static class CliCommands
         if (!explicitSources) await error.WriteLineAsync(SettingsNotice);
         await error.WriteLineAsync("正在扫描…");
         using var cache = options.NoCache ? null : CachingStableFileHasher.Open(settings.DataDirectory);
-        var scanOptions = new ConflictScanOptions(LoadConcurrency(settings), storageProfile ?? new WindowsStorageProfile())
+        var concurrency = savedSettings?.HashConcurrency is { } value && Enum.IsDefined(value)
+            ? value : DuplicateHashConcurrency.Auto;
+        var scanOptions = new ConflictScanOptions(concurrency, storageProfile ?? new WindowsStorageProfile())
         {
             ConcurrencyDecided = decision => error.WriteLine(decision.DiagnosticText),
         };
@@ -278,19 +280,6 @@ internal static class CliCommands
             }
         }
         return hasSources ? scan.ExitCode : 2;
-    }
-
-    private static DuplicateHashConcurrency LoadConcurrency(DuplicateSettingsStore settings)
-    {
-        try
-        {
-            var value = settings.Load()?.HashConcurrency ?? DuplicateHashConcurrency.Auto;
-            return Enum.IsDefined(value) ? value : DuplicateHashConcurrency.Auto;
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return DuplicateHashConcurrency.Auto;
-        }
     }
 
     private static string NormalizePath(string path)

@@ -44,11 +44,14 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         try { options.Parse(args); }
         catch (ArgumentException exception) { errors.Add(exception.Message); parameterError = true; }
 
+        void AddFailedTargets() => targets.AddRange(options.Paths.Select(path => new Target(path) { Status = "failed" }));
+        bool HasFailures() => errors.Count > 0 || targets.Any(target => target.Status == "failed" || target.Messages.Count > 0);
+
         async Task ExecuteAsync()
         {
             if (parameterError)
             {
-                targets.AddRange(options.Paths.Select(path => new Target(path) { Status = "failed" }));
+                AddFailedTargets();
                 return;
             }
             try { await ProcessAsync(command, options, targets, errors); }
@@ -76,7 +79,7 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
                 catch (Exception exception) when (IsFileError(exception))
                 {
                     errors.Add(exception.Message);
-                    targets.AddRange(options.Paths.Select(path => new Target(path) { Status = "failed" }));
+                    AddFailedTargets();
                 }
 
                 await using var log = new StreamWriter(OpenLog());
@@ -84,34 +87,29 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
                 await log.WriteLineAsync(JsonSerializer.Serialize(new
                 {
                     Time = DateTimeOffset.Now, Command = command, Files = files,
-                    Result = errors.Count > 0 || targets.Any(target => target.Status == "failed" || target.Messages.Count > 0)
-                        ? "failed" : "completed",
+                    Result = HasFailures() ? "failed" : "completed",
                 }, Json));
             }
             catch (Exception exception) when (IsFileError(exception))
             {
                 errors.Add("无法写入操作日志：" + exception.Message);
-                if (targets.Count == 0) targets.AddRange(options.Paths.Select(path => new Target(path) { Status = "failed" }));
+                if (targets.Count == 0) AddFailedTargets();
             }
         }
         else await ExecuteAsync();
 
-        var report = targets.Select(target => new
-        {
-            target.Path, target.Size, target.Destination, target.Status, target.Messages,
-        }).ToArray();
         if (options.JsonOutput)
         {
             object files = command == "list-disabled"
                 ? targets.Select(target => new { target.Path, target.Size, target.Destination, target.Status, target.Messages, target.Source }).ToArray()
-                : report;
+                : targets.Select(target => new { target.Path, target.Size, target.Destination, target.Status, target.Messages }).ToArray();
             await output.WriteLineAsync(JsonSerializer.Serialize(new { SchemaVersion = 1, Command = command, options.Apply, Files = files, Errors = errors }, Json));
         }
         else
         {
-            if (report.Length > 0 && command != "list-disabled")
+            if (targets.Count > 0 && command != "list-disabled")
                 await output.WriteLineAsync(Help.Single(item => item.Command == command).Description);
-            foreach (var file in report)
+            foreach (var file in targets)
             {
                 var label = file.Status switch { "listed" => "已禁用", "preview" => "预览", "completed" => "已完成", _ => "失败" };
                 var size = file.Size is { } bytes ? $" ({bytes} 字节)" : "";
@@ -119,12 +117,12 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
                 await output.WriteLineAsync($"{label} · {file.Path}{size}{destination}");
                 foreach (var message in file.Messages) await error.WriteLineAsync($"{file.Path} · {message}");
             }
-            if (report.Length == 0 && errors.Count == 0) await output.WriteLineAsync("没有待处理的文件");
+            if (targets.Count == 0 && errors.Count == 0) await output.WriteLineAsync("没有待处理的文件");
             foreach (var message in errors) await error.WriteLineAsync(message);
         }
 
         if (parameterError) return 2;
-        if (errors.Count == 0 && report.All(file => file.Status != "failed" && file.Messages.Count == 0)) return 0;
+        if (!HasFailures()) return 0;
         return command == "list-disabled" ? 1 : 3;
     }
 
@@ -261,9 +259,7 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         if (historicalDirectory && (guard.IsLocatedWithin(path)
             || path.StartsWith(Path.TrimEndingDirectorySeparator(guard.DirectoryPath) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
             throw new IOException("程序目录不能通过空文件夹历史恢复");
-        var tail = path[(Path.GetPathRoot(path)?.Length ?? 0)..];
-        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)
-            || tail.Contains(':') || tail.Split('\\').Any(part => part.EndsWith('.') || part.EndsWith(' ')))
+        if (!ModDisableService.IsExternalFilePath(path))
             throw new IOException("不支持设备路径、备用数据流或含有末尾空格或点的路径");
         if (!historicalDirectory && !ModDisableService.IsModPath(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
             throw new IOException("只能操作 .package 或 .ts4script 文件；.off 请用 restore");

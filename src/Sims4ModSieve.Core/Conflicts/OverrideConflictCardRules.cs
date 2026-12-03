@@ -25,10 +25,8 @@ public static class OverrideConflictCardRules
             cancellationToken.ThrowIfCancellationRequested();
             if (relation.Kind == PackageConflictRelationKind.OverrideConflict) units.Add(relation);
         }
-        units = units.OrderBy(edge => edge.Pair.FirstPath, PathRules.Comparer)
-            .ThenBy(edge => edge.Pair.FirstPath, StringComparer.Ordinal)
-            .ThenBy(edge => edge.Pair.SecondPath, PathRules.Comparer)
-            .ThenBy(edge => edge.Pair.SecondPath, StringComparer.Ordinal).ToList();
+        units = units.OrderBy(edge => edge.Pair.FirstPath, PathRules.OrderComparer)
+            .ThenBy(edge => edge.Pair.SecondPath, PathRules.OrderComparer).ToList();
         var cards = new List<IReadOnlyList<PackageConflictPairRelation>>();
         if (rule.Kind == OverrideConflictCardRuleKind.ByPair)
         {
@@ -45,7 +43,7 @@ public static class OverrideConflictCardRules
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var signature = string.Join(',', unit.Pair.Resources.Select(match => match.Key).Distinct()
-                    .OrderBy(key => key.Type).ThenBy(key => key.Group).ThenBy(key => key.Instance).Select(key => key.Tgi));
+                    .Order().Select(key => key.Tgi));
                 if (!sets.TryGetValue(signature, out var set)) sets.Add(signature, set = []);
                 set.Add(unit);
             }

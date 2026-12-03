@@ -35,7 +35,6 @@ public partial class CreditsPanel : UserControl
 
     internal sealed class Particle
     {
-        public required Drawing Drawing { get; init; }
         public required string Tag { get; init; }
         public required Size Size { get; init; }
         public MatrixTransform Transform { get; } = new();
@@ -179,7 +178,7 @@ public partial class CreditsPanel : UserControl
         var now = clock.Elapsed.TotalSeconds;
         var particle = new Particle
         {
-            Drawing = drawing, Tag = tag, Size = size, Origin = origin, Position = origin, Birth = now, LastUpdate = now,
+            Tag = tag, Size = size, Origin = origin, Position = origin, Birth = now, LastUpdate = now,
             Lifetime = lifetime, VelocityX = vx, VelocityY = vy, Gravity = gravity, Spin = spin,
             Phase = Random.Shared.NextDouble() * Math.Tau, Flutter = 3 + Random.Shared.NextDouble() * 5,
             InitialAngle = tag == "Petal" ? Random.Shared.Next(-38, -21)

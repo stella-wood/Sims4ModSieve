@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -39,10 +38,10 @@ public sealed class ModDisableService(string? directory = null, string? applicat
 {
     private readonly ApplicationDirectoryGuard applicationGuard = new(applicationDirectory,
         logProtectedPath);
-    private readonly FileManagementLock writeLock = new(directory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sims4ModSieve"));
-    private readonly string ledgerPath = Path.Combine(directory ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sims4ModSieve"), "disabled-mods.json");
+    private static string ResolveDataDirectory(string? directory) => directory ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sims4ModSieve");
+    private readonly FileManagementLock writeLock = new(ResolveDataDirectory(directory));
+    private readonly string ledgerPath = Path.Combine(ResolveDataDirectory(directory), "disabled-mods.json");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly string[] ExternalSuffixes = [".off", ".disabled", "OFF"];
 
@@ -194,7 +193,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                 if (!IsValidRecord(record)) throw new IOException("外部禁用路径无效，未登记");
                 if (TryReadStamp(candidate.Path) is not { } stamp) continue;
                 if (stamp.Identity is null) throw new IOException("无法取得可靠文件身份，未登记");
-                records.Add(record with { Size = stamp.Size, LastWriteTimeUtc = stamp.Modified, Identity = stamp.Identity });
+                records.Add(record with { Size = stamp.Length, LastWriteTimeUtc = stamp.LastWriteTimeUtc, Identity = stamp.Identity });
             }
             catch (Exception exception) when (IsFileException(exception)) { failures.Add(new(candidate.Path, exception.Message)); }
         }
@@ -345,15 +344,11 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                         throw new IOException("该文件已有禁用记录，请先处理原记录");
                     var stamp = ReadStamp(original);
                     if (stamp.Identity is null) throw new IOException("无法取得可靠文件身份，未禁用");
-                    if (expectedStamps is not null)
-                    {
-                        if (!expectedStamps.TryGetValue(original, out var expected)
-                            || expected.Identity is null || expected.Length != stamp.Size
-                            || expected.LastWriteTimeUtc != stamp.Modified || expected.Identity != stamp.Identity)
-                            throw new IOException("文件在扫描后发生变化，请重新扫描");
-                    }
+                    if (expectedStamps is not null && (!expectedStamps.TryGetValue(original, out var expected)
+                        || expected.Identity is null || expected != stamp))
+                        throw new IOException("文件在扫描后发生变化，请重新扫描");
                     if (TryReadStamp(original + ".off") is not null) throw new IOException("禁用目标已存在，未覆盖");
-                    var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), original, stamp.Size, stamp.Modified,
+                    var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), original, stamp.Length, stamp.LastWriteTimeUtc,
                         DateTime.UtcNow, Identity: stamp.Identity) { DisablePending = true };
                     pending.Add((path, record));
                 }
@@ -550,7 +545,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
             && record.RecycleEntry.Item is { AbsolutePidl.Length: >= 2 } item
             && StringComparer.OrdinalIgnoreCase.Equals(item.OriginalPath, record.DisabledPath));
 
-    private static bool IsExternalFilePath(string path) =>
+    internal static bool IsExternalFilePath(string path) =>
         !path.StartsWith(@"\\?\", StringComparison.Ordinal) && !path.StartsWith(@"\\.\", StringComparison.Ordinal)
         && !path[(Path.GetPathRoot(path)?.Length ?? 0)..].Contains(':')
         && !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
@@ -574,22 +569,22 @@ public sealed class ModDisableService(string? directory = null, string? applicat
 
     private static bool IsFileException(Exception exception) => exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
-    private static (long Size, DateTime Modified, FileIdentity? Identity) ReadStamp(string path)
+    private static FileStamp ReadStamp(string path)
     {
         if ((File.GetAttributes(path) & FileAttributes.Directory) != 0) throw new IOException("目标是文件夹，未改动");
         var info = new FileInfo(path);
-        return (info.Length, info.LastWriteTimeUtc, PhysicalFileIdentity.Read(path));
+        return new(info.Length, info.LastWriteTimeUtc, PhysicalFileIdentity.Read(path));
     }
 
-    private static (long Size, DateTime Modified, FileIdentity? Identity)? TryReadStamp(string path)
+    private static FileStamp? TryReadStamp(string path)
     {
         try { return ReadStamp(path); }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
-    private static bool Matches((long Size, DateTime Modified, FileIdentity? Identity) stamp, DisabledModRecord record) =>
-        record.Identity is not null && stamp.Identity is not null && stamp.Size == record.Size
-        && stamp.Modified == record.LastWriteTimeUtc && stamp.Identity == record.Identity;
+    private static bool Matches(FileStamp stamp, DisabledModRecord record) =>
+        record.Identity is not null && stamp.Identity is not null && stamp.Length == record.Size
+        && stamp.LastWriteTimeUtc == record.LastWriteTimeUtc && stamp.Identity == record.Identity;
 
     private void RequireStamp(string path, DisabledModRecord record)
     {

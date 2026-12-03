@@ -6,12 +6,20 @@ namespace Sims4ModSieve.Core.Packages;
 /// <summary>
 /// DBPF 资源键。Type 与 Group 为 uint32，Instance 为 uint64。
 /// </summary>
-public readonly record struct ResourceKey(uint Type, uint Group, ulong Instance)
+public readonly record struct ResourceKey(uint Type, uint Group, ulong Instance) : IComparable<ResourceKey>
 {
     /// <summary>
     /// s4pe 与社区工具通用的 TGI 文本形式，便于与外部工具逐项对拍。
     /// </summary>
     public string Tgi => $"{Type:X8}:{Group:X8}:{Instance:X16}";
+
+    public int CompareTo(ResourceKey other)
+    {
+        var type = Type.CompareTo(other.Type);
+        if (type != 0) return type;
+        var group = Group.CompareTo(other.Group);
+        return group != 0 ? group : Instance.CompareTo(other.Instance);
+    }
 
     public override string ToString() => Tgi;
 }

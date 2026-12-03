@@ -1,3 +1,4 @@
+using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Health;
 
 namespace Sims4ModSieve.Core.Duplicates;
@@ -180,7 +181,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     { directoryIdentity = null; }
                     health.ObserveDirectory(directory, entries, directoryIdentity);
                 }
-                foreach (var entry in entries.OrderBy(path => path, PathRules.Comparer).ThenBy(path => path, StringComparer.Ordinal))
+                foreach (var entry in entries.OrderBy(path => path, PathRules.OrderComparer))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     string path;
@@ -314,6 +315,13 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
             .Select(extension => extension.StartsWith('.') ? extension : $".{extension}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
+
+    public static IReadOnlyList<string> SourceIdsFor(string path, IReadOnlyList<NormalizedSource> sources) =>
+        ReadOnlyLists.Freeze(sources
+            .Where(source => PathRules.IsWithin(path, source.Path))
+            .OrderBy(source => source.Order)
+            .ThenBy(source => source.InputIndex)
+            .Select(source => source.Id));
 
     public static IReadOnlyList<ScanIssue> OrderIssues(IEnumerable<ScanIssue> issues) => issues
         .OrderBy(issue => issue.Stage)

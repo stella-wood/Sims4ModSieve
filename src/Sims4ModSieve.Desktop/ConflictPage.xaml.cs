@@ -26,7 +26,6 @@ public partial class ConflictPage : UserControl
     private double technicalScrollRemaining;
     private double technicalScrollVelocity;
     private Action? finishGroupAnimation;
-    private ListBoxItem? technicalBottomSpace;
     private readonly ResultListTransitions resultTransitions;
     private readonly HashSet<ListBoxItem> technicalFadedRows = [];
     private readonly LinearGradientBrush technicalEdge = new(Colors.Transparent, Colors.Black, new Point(0, 0), new Point(24, 0))
@@ -48,7 +47,6 @@ public partial class ConflictPage : UserControl
         {
             StopTechnicalScroll();
             CloseFileMenu();
-            ClearTechnicalBottomSpace();
         };
         ConflictRowsList.RequestBringIntoView += (_, _) => StopTechnicalScroll();
         ConflictRowsList.IsVisibleChanged += (_, _) => { if (!ConflictRowsList.IsVisible) StopTechnicalScroll(); };
@@ -263,8 +261,8 @@ public partial class ConflictPage : UserControl
             void PositionTitle()
             {
                 if (!ReferenceEquals(DataContext, model) || !model.ConflictRows.Contains(row) || !ConflictRowsList.IsVisible) return;
-                if (TechnicalVisuals<ScrollViewer>(ConflictRowsList).FirstOrDefault() is not { } scroll
-                    || TechnicalVisuals<ScrollContentPresenter>(scroll).FirstOrDefault() is not { } presenter) return;
+                if (ResultListViewport.FindChild<ScrollViewer>(ConflictRowsList) is not { } scroll
+                    || ResultListViewport.FindChild<ScrollContentPresenter>(scroll) is not { } presenter) return;
                 if (ConflictRowsList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem target) return;
                 var previousRow = model.ConflictRows.TakeWhile(candidate => candidate.Key != key).LastOrDefault(candidate => candidate.IsCardStart);
                 var previous = previousRow is null ? null : ConflictRowsList.ItemContainerGenerator.ContainerFromItem(previousRow) as ListBoxItem;
@@ -281,22 +279,20 @@ public partial class ConflictPage : UserControl
     private ConflictViewportCapture? CaptureConflictViewport(bool anchorToGroup)
     {
         if (anchorToGroup) return CaptureBulkGroupViewport() is { } restoreBulk ? new(restoreBulk) : null;
-        if (DataContext is not MainWindowViewModel model || !ConflictRowsList.IsVisible || technicalResultsScroll is not { } scroll) return null;
-        var presenter = TechnicalVisuals<ScrollContentPresenter>(scroll).FirstOrDefault();
-        var panel = TechnicalVisuals<VirtualizingStackPanel>(ConflictRowsList).FirstOrDefault();
-        if (presenter is null || panel is null) return null;
+        if (DataContext is not MainWindowViewModel model || technicalResultsScroll is null
+            || ResultListViewport.Capture(ConflictRowsList) is not { } viewport) return null;
         StopTechnicalScroll();
         var originalRows = model.ConflictRows;
         // 禁用当前有焦点的删除按钮可能触发 BringIntoView，必须在 IsBusy 改变前记录位置。
-        var candidates = panel.Children.OfType<ListBoxItem>()
+        var candidates = viewport.RealizedItems
             .Where(item => item.DataContext is ConflictResultRow)
-            .Select(item => (Row: (ConflictResultRow)item.DataContext, Top: item.TranslatePoint(new Point(), presenter).Y, Height: item.ActualHeight))
+            .Select(item => (Row: (ConflictResultRow)item.DataContext, Top: viewport.Top(item), Height: item.ActualHeight))
             .OrderBy(item => item.Top).ToArray();
         bool IsOriginal() => ReferenceEquals(DataContext, model) && ConflictRowsList.IsVisible && ReferenceEquals(model.ConflictRows, originalRows);
         (ConflictResultRow Row, double Top)? VisibleAnchor(IReadOnlySet<string> keys)
         {
             if (!IsOriginal()) return null;
-            var first = candidates.FirstOrDefault(item => keys.Contains(item.Row.Key) && item.Top + item.Height > 0 && item.Top < presenter.ActualHeight);
+            var first = candidates.FirstOrDefault(item => keys.Contains(item.Row.Key) && item.Top + item.Height > 0 && item.Top < viewport.Height);
             return first.Row is null ? null : (first.Row, first.Top);
         }
         void Restore(IReadOnlyList<ConflictResultRow> replacement)
@@ -306,28 +302,9 @@ public partial class ConflictPage : UserControl
             var fallback = candidates.Where(item => survivingKeys.Contains(item.Row.Key)).OrderBy(item => Math.Abs(item.Top)).FirstOrDefault();
             var anchor = VisibleAnchor(survivingKeys) ?? (fallback.Row, fallback.Top);
             var row = anchor.Row is null ? null : replacement.First(item => item.Key == anchor.Row.Key);
-            var anchorTop = anchor.Top;
-            if (row is null) return;
-            bool IsCurrent() => ReferenceEquals(DataContext, model) && ConflictRowsList.IsVisible
-                && ReferenceEquals(model.ConflictRows, replacement);
-            void RestoreAnchor()
-            {
-                if (!IsCurrent()) return;
-                if (ConflictRowsList.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem)
-                    ConflictRowsList.ScrollIntoView(row);
-                ConflictRowsList.UpdateLayout();
-                if (ConflictRowsList.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item)
-                {
-                    var delta = item.TranslatePoint(new Point(), presenter).Y - anchorTop;
-                    scroll.ScrollToVerticalOffset(scroll.VerticalOffset + delta);
-                    scroll.UpdateLayout();
-                }
-            }
-            Dispatcher.BeginInvoke(() =>
-            {
-                RestoreAnchor();
-                Dispatcher.BeginInvoke(RestoreAnchor, DispatcherPriority.ApplicationIdle);
-            }, DispatcherPriority.Loaded);
+            if (row is not null)
+                viewport.RestoreAfterLayout(row, anchor.Top, () => ReferenceEquals(DataContext, model)
+                    && ConflictRowsList.IsVisible && ReferenceEquals(model.ConflictRows, replacement));
         }
         return new(Restore, VisibleAnchor);
     }
@@ -432,36 +409,11 @@ public partial class ConflictPage : UserControl
             if (!IsCurrent() || replacement.FirstOrDefault(candidate => candidate.Key == row.Key) is not { } updated) return;
             if (row.IsCardStart && SystemParameters.ClientAreaAnimation && updated.IsExpanded != row.IsExpanded)
                 AnimateGroup(viewport, updated, row.IsExpanded ? original : replacement, replacement, top, IsCurrent);
-            else if (updated.IsTechnicalToggle)
-                RestoreTechnicalToggle(viewport, updated, top, replacement[^1]);
+            else if (updated.IsTechnicalToggle && !updated.IsExpanded)
+                resultTransitions.Position(viewport, updated, top);
             else
                 viewport.Restore(updated, top);
         });
-    }
-
-    private void RestoreTechnicalToggle(ResultListViewport viewport, ConflictResultRow toggle, double top, ConflictResultRow lastRow)
-    {
-        viewport.Restore(toggle, top);
-        if (toggle.IsExpanded || technicalResultsScroll is not { } scroll || scroll.ScrollableHeight - scroll.VerticalOffset > 0.5
-            || viewport.Container(toggle) is not { } anchor || viewport.Container(lastRow) is not { } last) return;
-        var missingSpace = viewport.Top(anchor) - top;
-        if (missingSpace <= 0.5) return;
-
-        // 收起末尾的技术详情后，滚动范围可能短到无法保持按钮位置。
-        technicalBottomSpace = last;
-        last.DataContextChanged += TechnicalBottomSpace_DataContextChanged;
-        last.Margin = new Thickness(0, 0, 0, missingSpace);
-        viewport.Restore(toggle, top);
-    }
-
-    private void TechnicalBottomSpace_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) => ClearTechnicalBottomSpace();
-
-    private void ClearTechnicalBottomSpace()
-    {
-        if (technicalBottomSpace is not { } last) return;
-        technicalBottomSpace = null;
-        last.DataContextChanged -= TechnicalBottomSpace_DataContextChanged;
-        last.ClearValue(MarginProperty);
     }
 
     private void AnimateGroup(ResultListViewport viewport, ConflictResultRow header, IReadOnlyList<ConflictResultRow> expandedRows,
@@ -587,12 +539,7 @@ public partial class ConflictPage : UserControl
         }
     }
 
-    private void TechnicalColumns_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        // 横向 ScrollViewer 也会吞掉上下滚轮；浮动表头同样转交结果列表。
-        TechnicalOverlay_PreviewMouseWheel(sender, e);
-    }
-
+    // 横向 ScrollViewer 也会吞掉上下滚轮；与浮动表头共用同一处理。
     private void TechnicalOverlay_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (technicalResultsScroll is null) return;
@@ -649,7 +596,7 @@ public partial class ConflictPage : UserControl
     {
         if (!ConflictRowsList.IsVisible) return;
         ConflictRowsList.ApplyTemplate();
-        technicalResultsScroll = TechnicalVisuals<ScrollViewer>(ConflictRowsList).FirstOrDefault();
+        technicalResultsScroll = ResultListViewport.FindChild<ScrollViewer>(ConflictRowsList);
         if (technicalResultsScroll is null) return;
         technicalResultsScroll.ScrollChanged += TechnicalResults_ScrollChanged;
         UpdateTechnicalOverlays();
@@ -658,7 +605,6 @@ public partial class ConflictPage : UserControl
     private void TechnicalResults_Unloaded(object sender, RoutedEventArgs e)
     {
         StopTechnicalScroll();
-        ClearTechnicalBottomSpace();
         if (technicalResultsScroll is not null) technicalResultsScroll.ScrollChanged -= TechnicalResults_ScrollChanged;
         technicalResultsScroll = null;
         HideTechnicalOverlays();
@@ -666,11 +612,7 @@ public partial class ConflictPage : UserControl
 
     private void TechnicalResults_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, technicalResultsScroll)) return;
-        if (technicalBottomSpace is { } last && e.VerticalChange < 0 && e.ExtentHeightChange == 0
-            && e.VerticalOffset + last.Margin.Bottom <= e.ExtentHeight - e.ViewportHeight + 0.5)
-            ClearTechnicalBottomSpace();
-        UpdateTechnicalOverlays();
+        if (ReferenceEquals(e.OriginalSource, technicalResultsScroll)) UpdateTechnicalOverlays();
     }
 
     private void TechnicalResults_LayoutUpdated(object? sender, EventArgs e)
@@ -683,8 +625,8 @@ public partial class ConflictPage : UserControl
     private void UpdateTechnicalOverlays()
     {
         if (technicalResultsScroll is null || !ConflictRowsList.IsVisible) { HideTechnicalOverlays(); return; }
-        var presenter = TechnicalVisuals<ScrollContentPresenter>(technicalResultsScroll).FirstOrDefault();
-        var panel = TechnicalVisuals<VirtualizingStackPanel>(ConflictRowsList).FirstOrDefault();
+        var presenter = ResultListViewport.FindChild<ScrollContentPresenter>(technicalResultsScroll);
+        var panel = ResultListViewport.FindChild<VirtualizingStackPanel>(ConflictRowsList);
         if (presenter is null || panel is null) { HideTechnicalOverlays(); return; }
         var viewport = new Rect(presenter.TranslatePoint(new Point(), TechnicalViewport), presenter.RenderSize);
         // 只检查已实现的行，滚动时不遍历或展开整份技术详情。
@@ -792,14 +734,4 @@ public partial class ConflictPage : UserControl
 
     private void TechnicalTableScrollBar_MouseOverChanged(object sender, MouseEventArgs e) => UpdateTechnicalScrollOpacity();
     private void TechnicalTableScrollBar_IsMouseCaptureWithinChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateTechnicalScrollOpacity();
-
-    private static IEnumerable<T> TechnicalVisuals<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
-        {
-            var child = VisualTreeHelper.GetChild(root, index);
-            if (child is T match) yield return match;
-            foreach (var nested in TechnicalVisuals<T>(child)) yield return nested;
-        }
-    }
 }

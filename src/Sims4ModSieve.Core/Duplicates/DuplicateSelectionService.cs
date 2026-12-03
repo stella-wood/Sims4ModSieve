@@ -14,8 +14,7 @@ public sealed class DuplicateSelectionService
         var ordered = files
             .OrderByDescending(file => file.IsInsideMods)
             .ThenByDescending(file => file.DirectoryDepth)
-            .ThenBy(file => file.Path, PathRules.Comparer)
-            .ThenBy(file => file.Path, StringComparer.Ordinal)
+            .ThenBy(file => file.Path, PathRules.OrderComparer)
             .ToArray();
 
         return (

@@ -35,7 +35,7 @@ public sealed partial class MainWindowViewModel
     private string conflictView = "all";
     private string conflictFilter = "all";
     private string conflictPathQuery = "";
-    private readonly HashSet<string> conflictTypes = new(["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"], StringComparer.Ordinal);
+    private readonly HashSet<string> conflictTypes = new(ConflictResultSession.AllConflictTypes, StringComparer.Ordinal);
     private bool showIgnoredConflicts;
     private bool showSelectedConflicts;
     public bool ShowIgnoredConflicts { get => showIgnoredConflicts; set { showIgnoredConflicts = value; OnPropertyChanged(); RefreshConflictFilterChoices(); if (IsConflictComplete) QueueConflictRowsRefresh(); } }
@@ -87,13 +87,12 @@ public sealed partial class MainWindowViewModel
     public string ConflictUnavailableTitle => conflictSection switch
     {
         "logs" => "报错日志分析",
-        "health" => "健康性检查",
         _ => "二分排查",
     };
     public string ConflictView => conflictView;
     public string ConflictFilter => conflictFilter;
     public bool IncludeAllConflictStates { get => conflictFilter == "all"; set => SelectConflictFilter(value ? "all" : string.Empty); }
-    public bool IncludeAllConflictTypes { get => conflictView == "all" && conflictTypes.Count == 6; set { conflictTypes.Clear(); if (value) conflictTypes.UnionWith(["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"]); SelectConflictView(value ? "all" : "none"); } }
+    public bool IncludeAllConflictTypes { get => conflictView == "all" && conflictTypes.Count == ConflictResultSession.AllConflictTypes.Length; set { conflictTypes.Clear(); if (value) conflictTypes.UnionWith(ConflictResultSession.AllConflictTypes); SelectConflictView(value ? "all" : "none"); } }
     public bool IncludeConflictResources
     {
         get => (conflictView is "all" or "resources") && conflictTypes.Any(type => type is "override" or "collection" or "suspected" or "duplicates");
@@ -114,10 +113,7 @@ public sealed partial class MainWindowViewModel
     public bool IncludeConflictNeedsReview { get => HasConflictFilter("different"); set => SetConflictFilterChoice("different", value); }
     public bool IncludeConflictCanOrganize { get => HasConflictFilter("same"); set => SetConflictFilterChoice("same", value); }
     public bool IncludeConflictIncomplete { get => HasConflictFilter("incomplete"); set => SetConflictFilterChoice("incomplete", value); }
-    public bool HasActiveConflictFilter => conflictView != "all" || conflictFilter != "all" || conflictTypes.Count != 6 || showIgnoredConflicts || showSelectedConflicts;
-    public bool IsResourceViewSelected => conflictView == "resources";
-    public bool IsScriptViewSelected => conflictView == "scripts";
-    public bool IsProblemViewSelected => conflictView == "problems";
+    public bool HasActiveConflictFilter => conflictView != "all" || conflictFilter != "all" || conflictTypes.Count != ConflictResultSession.AllConflictTypes.Length || showIgnoredConflicts || showSelectedConflicts;
     public bool IsAllFilterSelected => conflictFilter == "all";
     public bool IsDifferentFilterSelected => conflictFilter == "different";
     public bool IsSameFilterSelected => conflictFilter == "same";
@@ -128,7 +124,6 @@ public sealed partial class MainWindowViewModel
     public string ConflictRunState => conflictRunState;
     public bool IsConflictScanning => conflictRunState == "scanning";
     public bool IsConflictNotScanning => !IsConflictScanning;
-    public bool ShowConflictFilters => IsConflictBasic && conflictView != "problems";
     public bool IsConflictComplete => conflictRunState == "complete";
     public bool ShowConflictPlaceholder => IsConflictBasic && !IsConflictComplete;
     public bool HasConflictProblems => conflictSession.Problems.Count > 0 || conflictSession.RangeProblems.Count > 0;
@@ -180,9 +175,6 @@ public sealed partial class MainWindowViewModel
     public string EmptyConflictText => ConflictSearch.IsActive ? "没找到相关文件"
         : HasActiveConflictFilter ? "没有符合筛选条件的结果"
         : NoConflictModFiles ? "这个文件夹里没有找到 mod 文件" : "已分析范围未发现冲突";
-    public bool ShowConflictResources => IsConflictBasic && conflictView == "resources";
-    public bool ShowConflictScripts => IsConflictBasic && conflictView == "scripts";
-    public bool ShowConflictProblems => IsConflictBasic && conflictView == "problems";
     public int ConflictCompleted => conflictCompleted;
     public int ConflictProgressMaximum => conflictProgressMaximum;
     public bool ConflictIndeterminate => conflictIndeterminate;
@@ -231,20 +223,9 @@ public sealed partial class MainWindowViewModel
     private void RefreshConflictVisibility()
     {
         RefreshHealthResults();
-        OnPropertyChanged(nameof(IsConflictOverview));
-        OnPropertyChanged(nameof(IsConflictBasic));
-        OnPropertyChanged(nameof(IsConflictUnavailable));
-        OnPropertyChanged(nameof(ConflictUnavailableTitle));
-        OnPropertyChanged(nameof(ShowConflictResources));
-        OnPropertyChanged(nameof(ShowConflictScripts));
-        OnPropertyChanged(nameof(ShowConflictProblems));
-        OnPropertyChanged(nameof(ShowConflictFilters));
-        OnPropertyChanged(nameof(IsResourceViewSelected));
-        OnPropertyChanged(nameof(IsScriptViewSelected));
-        OnPropertyChanged(nameof(IsProblemViewSelected));
-        OnPropertyChanged(nameof(ShowEmptyConflictRows));
-        OnPropertyChanged(nameof(EmptyConflictText));
-        OnPropertyChanged(nameof(ShowConflictPlaceholder));
+        OnPropertiesChanged(nameof(IsConflictOverview), nameof(IsConflictBasic), nameof(IsConflictUnavailable),
+            nameof(ConflictUnavailableTitle), nameof(ShowEmptyConflictRows), nameof(EmptyConflictText),
+            nameof(ShowConflictPlaceholder));
     }
 
     private void SelectConflictView(string? view)
@@ -261,14 +242,14 @@ public sealed partial class MainWindowViewModel
     {
         if (filter is null) return;
         conflictFilter = filter;
-        OnPropertyChanged(nameof(ConflictFilter));
-        OnPropertyChanged(nameof(IsAllFilterSelected));
-        OnPropertyChanged(nameof(IsDifferentFilterSelected));
-        OnPropertyChanged(nameof(IsSameFilterSelected));
-        OnPropertyChanged(nameof(IsIncompleteFilterSelected));
+        NotifyConflictFilterChanged();
         RefreshConflictFilterChoices();
         if (IsConflictComplete) QueueConflictRowsRefresh();
     }
+
+    private void NotifyConflictFilterChanged() => OnPropertiesChanged(nameof(ConflictFilter),
+        nameof(IsAllFilterSelected), nameof(IsDifferentFilterSelected),
+        nameof(IsSameFilterSelected), nameof(IsIncompleteFilterSelected));
 
     private bool HasConflictFilter(string choice) => conflictFilter == "all" || conflictFilter.Split(',').Contains(choice, StringComparer.Ordinal);
 
@@ -280,12 +261,13 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshConflictFilterChoices()
     {
-        foreach (var name in new[] { nameof(IncludeConflictResources), nameof(IncludeConflictScripts),
+        OnPropertiesChanged(nameof(IncludeConflictResources), nameof(IncludeConflictScripts),
             nameof(IncludeConflictNeedsReview), nameof(IncludeConflictCanOrganize), nameof(IncludeConflictIncomplete),
             nameof(IncludeAllConflictStates), nameof(IncludeAllConflictTypes),
             nameof(IncludeConflictOverrides), nameof(IncludeConflictCollections), nameof(IncludeConflictSuspected),
-            nameof(IncludeConflictDuplicates), nameof(IncludeConflictScriptConflicts), nameof(IncludeConflictScriptDuplicates), nameof(ShowIgnoredConflicts), nameof(ShowSelectedConflicts), nameof(HasActiveConflictFilter) }) OnPropertyChanged(name);
-        OnPropertyChanged(nameof(EmptyConflictText));
+            nameof(IncludeConflictDuplicates), nameof(IncludeConflictScriptConflicts), nameof(IncludeConflictScriptDuplicates),
+            nameof(ShowIgnoredConflicts), nameof(ShowSelectedConflicts), nameof(HasActiveConflictFilter),
+            nameof(EmptyConflictText));
     }
 
     internal void ToggleConflictExpanded(ConflictResultRow row, Action<IReadOnlyList<ConflictResultRow>>? afterPublish = null)
@@ -358,8 +340,7 @@ public sealed partial class MainWindowViewModel
         var disabledByPath = SieveDisabledRecords.ToDictionary(record => record.OriginalPath, StringComparer.OrdinalIgnoreCase);
         bool IsDisabled(ConflictFile? file) => file?.Stamp is { } stamp
             && disabledByPath.TryGetValue(file.Path, out var record)
-            && record.Size == stamp.Length && record.LastWriteTimeUtc == stamp.LastWriteTimeUtc
-            && record.Identity is not null && record.Identity == stamp.Identity;
+            && MatchesDisabledStamp(record, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity);
         var countsByKey = conflictSession.Cards.Select(card => (Card: card, Disabled: card.Files.Count(IsDisabled)))
             .Where(item => item.Disabled > 0).ToDictionary(item => item.Card.Key, item =>
             {
@@ -381,14 +362,9 @@ public sealed partial class MainWindowViewModel
         restoreViewport?.Invoke(publishedRows);
         conflictRows = publishedRows;
         visibleConflictParentCount = parentCount;
-        OnPropertyChanged(nameof(ConflictRows));
-        OnPropertyChanged(nameof(VisibleConflictParentCount));
-        OnPropertyChanged(nameof(ConflictSearchStatus));
-        OnPropertyChanged(nameof(ShowEmptyConflictRows));
-        OnPropertyChanged(nameof(EmptyConflictText));
-        OnPropertyChanged(nameof(ShowCollapseAllConflictIcon));
-        OnPropertyChanged(nameof(ShowExpandAllConflictIcon));
-        OnPropertyChanged(nameof(ConflictExpandCollapseToolTip));
+        OnPropertiesChanged(nameof(ConflictRows), nameof(VisibleConflictParentCount), nameof(ConflictSearchStatus),
+            nameof(ShowEmptyConflictRows), nameof(EmptyConflictText), nameof(ShowCollapseAllConflictIcon),
+            nameof(ShowExpandAllConflictIcon), nameof(ConflictExpandCollapseToolTip));
         ToggleAllConflictGroupsCommand?.RaiseCanExecuteChanged();
         return publishedRows;
     }
@@ -399,7 +375,7 @@ public sealed partial class MainWindowViewModel
         ClearConflictFileActionHistory();
         ConflictRelationships = null;
         conflictTypes.Clear();
-        conflictTypes.UnionWith(["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"]);
+        conflictTypes.UnionWith(ConflictResultSession.AllConflictTypes);
         showIgnoredConflicts = false;
         showSelectedConflicts = false;
         conflictGeneration++;
@@ -412,24 +388,16 @@ public sealed partial class MainWindowViewModel
         IsConflictMultiSelect = false;
         conflictPathQuery = "";
         ConflictSearch = pendingConflictSearch = PathSearch.Empty;
-        OnPropertyChanged(nameof(ConflictPathQuery));
-        OnPropertyChanged(nameof(ConflictSearch));
+        OnPropertiesChanged(nameof(ConflictPathQuery), nameof(ConflictSearch));
         PublishConflictRows([], 0);
         conflictView = "all";
         conflictFilter = "all";
         conflictRunState = "initial";
         conflictStatus = "尚未扫描";
         conflictPhase = string.Empty;
-        conflictCompleted = 0;
-        conflictProgressMaximum = 1;
-        conflictProgressTotal = null;
-        conflictIndeterminate = true;
+        ResetConflictProgress();
         OnPropertyChanged(nameof(ConflictView));
-        OnPropertyChanged(nameof(ConflictFilter));
-        OnPropertyChanged(nameof(IsAllFilterSelected));
-        OnPropertyChanged(nameof(IsDifferentFilterSelected));
-        OnPropertyChanged(nameof(IsSameFilterSelected));
-        OnPropertyChanged(nameof(IsIncompleteFilterSelected));
+        NotifyConflictFilterChanged();
         RefreshConflictFilterChoices();
         RefreshConflictVisibility();
         RefreshConflictResults();
@@ -438,19 +406,27 @@ public sealed partial class MainWindowViewModel
     private void RefreshConflictResults()
     {
         RefreshHealthResults();
-        foreach (var name in new[] { nameof(ConflictRunState), nameof(ConflictStatus), nameof(ConflictPhase),
+        OnPropertiesChanged(nameof(ConflictRunState), nameof(ConflictStatus), nameof(ConflictPhase),
             nameof(IsConflictScanning), nameof(IsConflictComplete), nameof(HasConflictProblems),
-            nameof(ShowConflictWarning),
-            nameof(IsConflictNotScanning),
+            nameof(ShowConflictWarning), nameof(IsConflictNotScanning),
             nameof(HasConflictMatches), nameof(ConflictResources), nameof(ConflictScripts),
             nameof(ConflictProblems), nameof(ConflictRangeProblems), nameof(ConflictRows),
             nameof(VisibleConflictParentCount), nameof(ConflictCompleted), nameof(ConflictProgressMaximum),
-            nameof(ConflictProgressText), nameof(ConflictIndeterminate) }) OnPropertyChanged(name);
-        OnPropertyChanged(nameof(ShowEmptyConflictRows));
-        OnPropertyChanged(nameof(EmptyConflictText));
-        OnPropertyChanged(nameof(ShowConflictPlaceholder));
-        StartConflictScanCommand?.RaiseCanExecuteChanged();
-        CancelConflictScanCommand?.RaiseCanExecuteChanged();
+            nameof(ConflictProgressText), nameof(ConflictIndeterminate),
+            nameof(ShowEmptyConflictRows), nameof(EmptyConflictText), nameof(ShowConflictPlaceholder));
+        RaiseCanExecuteChanged(StartConflictScanCommand);
+        RaiseCanExecuteChanged(CancelConflictScanCommand);
+    }
+
+    private void ResetConflictProgress(bool notify = false)
+    {
+        conflictCompleted = 0;
+        conflictProgressMaximum = 1;
+        conflictProgressTotal = null;
+        conflictIndeterminate = true;
+        if (notify) OnPropertiesChanged(nameof(ConflictCompleted), nameof(ConflictProgressMaximum),
+            nameof(ConflictProgressText), nameof(ConflictIndeterminate),
+            nameof(ConflictWorkProgressText), nameof(ConflictWorkIndeterminate));
     }
 
     private async Task StartConflictScanAsync()
@@ -477,20 +453,6 @@ public sealed partial class MainWindowViewModel
         var activeStage = 0;
         var reportedStage = -1;
 
-        void ClearProgress()
-        {
-            conflictCompleted = 0;
-            conflictProgressMaximum = 1;
-            conflictProgressTotal = null;
-            conflictIndeterminate = true;
-            OnPropertyChanged(nameof(ConflictCompleted));
-            OnPropertyChanged(nameof(ConflictProgressMaximum));
-            OnPropertyChanged(nameof(ConflictProgressText));
-            OnPropertyChanged(nameof(ConflictIndeterminate));
-            OnPropertyChanged(nameof(ConflictWorkProgressText));
-            OnPropertyChanged(nameof(ConflictWorkIndeterminate));
-        }
-
         void Report(int stage, string phase, int completed, int? total)
         {
             void Apply()
@@ -501,7 +463,7 @@ public sealed partial class MainWindowViewModel
                 if (stage != reportedStage)
                 {
                     reportedStage = stage;
-                    ClearProgress();
+                    ResetConflictProgress(notify: true);
                 }
                 conflictStatus = phase;
                 var safeTotal = total is > 0 ? total.Value : 0;
@@ -509,14 +471,9 @@ public sealed partial class MainWindowViewModel
                 conflictProgressMaximum = Math.Max(1, safeTotal);
                 conflictCompleted = Math.Min(completed, safeTotal);
                 conflictIndeterminate = total is null or <= 0;
-                OnPropertyChanged(nameof(ConflictStatus));
-                OnPropertyChanged(nameof(ConflictWorkStatus));
-                OnPropertyChanged(nameof(ConflictCompleted));
-                OnPropertyChanged(nameof(ConflictProgressMaximum));
-                OnPropertyChanged(nameof(ConflictProgressText));
-                OnPropertyChanged(nameof(ConflictIndeterminate));
-                OnPropertyChanged(nameof(ConflictWorkProgressText));
-                OnPropertyChanged(nameof(ConflictWorkIndeterminate));
+                OnPropertiesChanged(nameof(ConflictStatus), nameof(ConflictWorkStatus), nameof(ConflictCompleted),
+                    nameof(ConflictProgressMaximum), nameof(ConflictProgressText), nameof(ConflictIndeterminate),
+                    nameof(ConflictWorkProgressText), nameof(ConflictWorkIndeterminate));
             }
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher is not null && !dispatcher.CheckAccess()) dispatcher.BeginInvoke(Apply);
@@ -639,7 +596,7 @@ public sealed partial class MainWindowViewModel
             PublishHealthReport(healthForScan, results.Health);
             conflictStatus = NoConflictModFiles ? "这个文件夹里没有找到 mod 文件"
                 : HasConflictMatches ? "扫描完成" : HasConflictProblems ? "扫描完成，部分项目未完成分析" : "已分析范围未发现冲突";
-            ClearProgress();
+            ResetConflictProgress(notify: true);
             conflictPhase = HasConflictProblems
                 ? $"{conflictSession.Problems.Count} 个文件未完成分析 · {conflictSession.RangeProblems.Count} 项范围问题"
                 : string.Empty;
@@ -654,7 +611,7 @@ public sealed partial class MainWindowViewModel
             if (generation != conflictGeneration) return;
             conflictRunState = "cancelled";
             conflictStatus = "扫描已取消";
-            ClearProgress();
+            ResetConflictProgress(notify: true);
             conflictPhase = "本次分析未完成";
         }
         catch (ConflictGroupingTooLargeException exception)
@@ -700,10 +657,7 @@ public sealed partial class MainWindowViewModel
             UnauthorizedAccessException or System.IO.IOException => "无法读取：" + exception.Message,
             _ => "请重试扫描"
         };
-        conflictCompleted = 0;
-        conflictProgressMaximum = 1;
-        conflictProgressTotal = null;
-        conflictIndeterminate = true;
+        ResetConflictProgress();
         RefreshConflictResults();
     }
 }

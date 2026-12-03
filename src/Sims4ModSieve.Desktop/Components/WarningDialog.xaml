@@ -104,26 +104,10 @@
                        LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" VerticalAlignment="Center" />
         </Grid>
 
-        <ListBox x:Name="FailureList" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Padding="0"
+        <ListBox x:Name="FailureList" Visibility="Collapsed" Padding="0" Style="{StaticResource VirtualListBoxStyle}"
                  AutomationProperties.Name="文件操作失败明细" FontFamily="Microsoft YaHei UI"
-                 ItemTemplate="{StaticResource FileActionWarningFailureTemplate}" HorizontalContentAlignment="Stretch"
-                 ScrollViewer.CanContentScroll="True" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True"
-                 VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
-            <ListBox.Resources>
-                <Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" />
-            </ListBox.Resources>
-            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Focusable" Value="False" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Template">
-                        <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value>
-                    </Setter>
-                </Style>
-            </ListBox.ItemContainerStyle>
-        </ListBox>
+                 ItemTemplate="{StaticResource FileActionWarningFailureTemplate}"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" />
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
             <Button x:Name="CloseButton" Width="56" Height="28" Content="关闭" IsCancel="True"

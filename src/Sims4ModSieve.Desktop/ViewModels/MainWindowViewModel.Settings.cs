@@ -69,17 +69,13 @@ public sealed partial class MainWindowViewModel
         private set
         {
             if (!SetProperty(ref trayRoot, value)) return;
-            OnPropertyChanged(nameof(TrayRootDisplay));
-            OnPropertyChanged(nameof(HasTrayRoot));
-            OnPropertyChanged(nameof(HasNoTrayRoot));
-            OnPropertyChanged(nameof(TrayRootActionText));
-            OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
+            OnPropertiesChanged(nameof(TrayRootDisplay), nameof(HasTrayRoot),
+                nameof(TrayRootActionText), nameof(HasTrayRootAvailabilityWarning));
             RefreshApplicationLocationWarning();
         }
     }
     public string TrayRootDisplay => TrayRoot ?? "未设置";
     public bool HasTrayRoot => TrayRoot is not null;
-    public bool HasNoTrayRoot => !HasTrayRoot;
     public string TrayRootActionText => HasTrayRoot ? "更改" : "选择文件夹";
     public bool HasTrayRootAvailabilityWarning => HasTrayRoot && !Directory.Exists(TrayRoot);
     public string ApplicationLocationWarning => settingsSupport.GetApplicationLocationWarning(ModsRoot, TrayRoot,
@@ -214,32 +210,25 @@ public sealed partial class MainWindowViewModel
         IsSettingsVisible = true;
         IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot);
         OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
-        if (IsDiagnosticsSettings) RefreshDiagnosticsCommand.Execute(null);
-        if (IsFileManagementSettings) StartFileManagementRefresh();
-        if (IsFoldersSettings)
-        {
-            RefreshCacheSize();
-            RefreshGameIndexStatus();
-        }
+        RefreshActiveSettingsSection();
     }
 
     private void SelectSettingsSection(string? section)
     {
         if (section is not ("folders" or "files" or "diagnostics" or "about" or "credits") || section == settingsSection) return;
         settingsSection = section;
-        OnPropertyChanged(nameof(SettingsSection));
-        OnPropertyChanged(nameof(IsFoldersSettings));
-        OnPropertyChanged(nameof(IsDiagnosticsSettings));
-        OnPropertyChanged(nameof(IsAboutSettings));
-        OnPropertyChanged(nameof(IsCreditsSettings));
-        OnPropertyChanged(nameof(IsFileManagementSettings));
+        OnPropertiesChanged(nameof(SettingsSection), nameof(IsFoldersSettings), nameof(IsDiagnosticsSettings),
+            nameof(IsAboutSettings), nameof(IsCreditsSettings), nameof(IsFileManagementSettings));
+        RefreshActiveSettingsSection();
+    }
+
+    private void RefreshActiveSettingsSection()
+    {
         if (IsDiagnosticsSettings) RefreshDiagnosticsCommand.Execute(null);
         if (IsFileManagementSettings) StartFileManagementRefresh();
-        if (IsFoldersSettings)
-        {
-            RefreshCacheSize();
-            RefreshGameIndexStatus();
-        }
+        if (!IsFoldersSettings) return;
+        RefreshCacheSize();
+        RefreshGameIndexStatus();
     }
 
     private void RefreshCacheSize()
@@ -333,21 +322,14 @@ public sealed partial class MainWindowViewModel
         NotifyFolderCandidate();
     }
 
-    private void NotifyFolderCandidate()
-    {
-        OnPropertyChanged(nameof(FolderCandidate));
-        OnPropertyChanged(nameof(HasModsFolderCandidate));
-        OnPropertyChanged(nameof(HasTrayFolderCandidate));
-        OnPropertyChanged(nameof(HasGameFolderCandidate));
-    }
+    private void NotifyFolderCandidate() => OnPropertiesChanged(nameof(FolderCandidate),
+        nameof(HasModsFolderCandidate), nameof(HasTrayFolderCandidate), nameof(HasGameFolderCandidate));
 
     public async Task RefreshDiagnosticsAsync()
     {
         diagnosticLogs = await settingsSupport.ReadDiagnosticsAsync();
         LatestScanTiming = await settingsSupport.ReadLatestScanTimingAsync();
-        OnPropertyChanged(nameof(DiagnosticLogs));
-        OnPropertyChanged(nameof(HasNoDiagnosticErrors));
-        OnPropertyChanged(nameof(DiagnosticText));
+        OnPropertiesChanged(nameof(DiagnosticLogs), nameof(HasNoDiagnosticErrors), nameof(DiagnosticText));
     }
 
     private bool HasVisibleResultWindow => Application.Current?.Dispatcher.CheckAccess() == true
@@ -390,16 +372,12 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshSettingsCommands()
     {
-        foreach (var command in new[] { OpenSettingsCommand, SelectSettingsSectionCommand, ChangeDefaultModsRootCommand,
+        RaiseCanExecuteChanged(OpenSettingsCommand, SelectSettingsSectionCommand, ChangeDefaultModsRootCommand,
             ChangeTrayRootCommand, ClearTrayRootCommand, FindDefaultFolderCommand, ApplyDefaultFolderCandidateCommand,
             CancelDefaultFolderCandidateCommand, OpenModsFolderCommand, OpenTrayFolderCommand, OpenLogFolderCommand,
-            OpenFeedbackCommand, OpenProjectCommand, OpenAfdianCommand, OpenLicenseCommand }) command?.RaiseCanExecuteChanged();
-        RefreshDiagnosticsCommand?.RaiseCanExecuteChanged();
-        CopyDiagnosticsCommand?.RaiseCanExecuteChanged();
-        CopyScanTimingCommand?.RaiseCanExecuteChanged();
-        ClearCacheCommand?.RaiseCanExecuteChanged();
-        ChooseGameRootCommand?.RaiseCanExecuteChanged();
-        OpenGameFolderCommand?.RaiseCanExecuteChanged();
-        ReadGameIndexCommand?.RaiseCanExecuteChanged();
+            OpenFeedbackCommand, OpenProjectCommand, OpenAfdianCommand, OpenLicenseCommand,
+            ChooseGameRootCommand, OpenGameFolderCommand);
+        RaiseCanExecuteChanged(RefreshDiagnosticsCommand, CopyDiagnosticsCommand, CopyScanTimingCommand,
+            ClearCacheCommand, ReadGameIndexCommand);
     }
 }

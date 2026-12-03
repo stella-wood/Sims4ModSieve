@@ -628,9 +628,7 @@
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock Text="文件夹不可访问" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasTrayRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <WrapPanel HorizontalAlignment="Right" Margin="0,10,0,0">
-                                        <Button x:Name="FindTrayButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}" Command="{Binding FindDefaultFolderCommand}" CommandParameter="Tray" />
-                                    </WrapPanel>
+                                    <Button x:Name="FindTrayButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Margin="0,10,0,0" Command="{Binding FindDefaultFolderCommand}" CommandParameter="Tray" />
                                     <TextBlock Text="{Binding TrayFolderFeedback}" Style="{StaticResource SettingsFeedback}" />
                                     <ContentControl Content="{Binding FolderCandidate}" ContentTemplate="{StaticResource FolderCandidateTemplate}" Visibility="{Binding HasTrayFolderCandidate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </StackPanel>
@@ -692,24 +690,22 @@
                         <StackPanel>
                             <Grid Margin="0,16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,18,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="HashConcurrencyLabel" Text="扫描并发" Style="{StaticResource SettingsLabel}"
-                                                   VerticalAlignment="Center" />
-                                        <Button x:Name="ScanConcurrencyInfo" Style="{StaticResource BareIconButtonStyle}"
-                                                Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}"
-                                                Margin="{StaticResource ScanConcurrencyInfoGap}" VerticalAlignment="Center"
-                                                Background="Transparent" Foreground="{StaticResource MutedBrush}"
-                                                AutomationProperties.Name="扫描并发说明" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
-                                                ToolTip="固态硬盘默认4（package 索引和资源比较最高 8），机械硬盘默认1，未知默认2">
-                                            <Grid Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}">
-                                                <Path Width="{StaticResource ScanConcurrencyInfoSize}" Height="{StaticResource ScanConcurrencyInfoSize}"
-                                                      HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0"
-                                                      Fill="{StaticResource MutedBrush}" Stretch="Uniform" IsHitTestVisible="False"
-                                                      Data="{StaticResource SettingsInfoGlyph}" />
-                                            </Grid>
-                                        </Button>
-                                    </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Top">
+                                    <TextBlock x:Name="HashConcurrencyLabel" Text="扫描并发" Style="{StaticResource SettingsLabel}"
+                                               VerticalAlignment="Center" />
+                                    <Button x:Name="ScanConcurrencyInfo" Style="{StaticResource BareIconButtonStyle}"
+                                            Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}"
+                                            Margin="{StaticResource ScanConcurrencyInfoGap}" VerticalAlignment="Center"
+                                            Background="Transparent" Foreground="{StaticResource MutedBrush}"
+                                            AutomationProperties.Name="扫描并发说明" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
+                                            ToolTip="固态硬盘默认4（package 索引和资源比较最高 8），机械硬盘默认1，未知默认2">
+                                        <Grid Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}">
+                                            <Path Width="{StaticResource ScanConcurrencyInfoSize}" Height="{StaticResource ScanConcurrencyInfoSize}"
+                                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0"
+                                                  Fill="{StaticResource MutedBrush}" Stretch="Uniform" IsHitTestVisible="False"
+                                                  Data="{StaticResource SettingsInfoGlyph}" />
+                                        </Grid>
+                                    </Button>
                                 </StackPanel>
                                 <ComboBox x:Name="HashConcurrencyPicker" Grid.Column="1" Width="104" VerticalAlignment="Center"
                                           AutomationProperties.LabeledBy="{Binding ElementName=HashConcurrencyLabel}"

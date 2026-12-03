@@ -9,7 +9,7 @@ using Sims4ModSieve.Packages;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
-public enum ConflictRowKind { PackagePair, ScriptPair, Resource, Module, Content, File, Technical, Explanation, Problem, RangeProblem, TechnicalHeader, CopyDetails, Duplicate, GroupReference, TechnicalListHeader, TechnicalListFile, TechnicalScroll }
+public enum ConflictRowKind { Resource, Module, Content, File, Technical, Explanation, Problem, RangeProblem, TechnicalHeader, CopyDetails, Duplicate, GroupReference, TechnicalListHeader, TechnicalListFile, TechnicalScroll }
 
 public sealed class ConflictSelectionCell : INotifyPropertyChanged
 {
@@ -61,8 +61,6 @@ public sealed record ConflictResultRow(
         _ => string.Empty,
     };
     public bool HasState => Priority is not null;
-    public bool HasSecondTitle => SecondTitle.Length > 0;
-    public bool HasDetail => Detail.Length > 0;
     public bool IsCardStart => Depth == 0;
     public bool IsProblemFileContent => OwnerKey.StartsWith("problem/", StringComparison.Ordinal)
         && Kind is ConflictRowKind.Problem or ConflictRowKind.Explanation or ConflictRowKind.File;
@@ -81,10 +79,7 @@ public enum ConflictProblemCategory { Corrupt, Unsupported, EntryTooLarge, Chang
 
 // ResourceType 只由收集失败资源时传入，不从错误文字推断。
 public sealed record ConflictProblemReason(string Code, string? EntryName, string? Detail, ConflictProblemCategory Category,
-    uint? ResourceType = null)
-{
-    public string Summary => ConflictResultSession.GetProblemSummary(Category);
-}
+    uint? ResourceType = null);
 
 public sealed record ConflictProblemRow(
     string Path, bool IsWholeFile, int? IncompleteCount, string Summary, IReadOnlyList<ConflictProblemReason> Reasons,
@@ -109,6 +104,8 @@ public sealed record ConflictRangeProblem(string Path, string Summary, string Co
 
 public sealed partial class ConflictResultSession
 {
+    internal static readonly string[] AllConflictTypes =
+        ["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"];
     private const string TechnicalDetailTitle = "技术详情";
     private readonly HashSet<string> expandedKeys = new(StringComparer.Ordinal);
     public IReadOnlyList<PackageConflictPairSummary> Resources { get; private set; } = [];
@@ -278,8 +275,7 @@ public sealed partial class ConflictResultSession
         search ??= PathSearch.Empty;
         var rows = new List<ConflictResultRow>();
         var matchingGroups = new List<(int Rank, int Start, int Count)>();
-        var includeUngroupedProblems = types is null
-            || new[] { "override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate" }.All(types.Contains);
+        var includeUngroupedProblems = types is null || AllConflictTypes.All(types.Contains);
         var cards = new List<(ConflictPairPriority Priority, string Key, bool Included, int Rank, Action Build)>();
         var currentOwnerKey = string.Empty;
         var ignoredProblemKeys = Problems.Where(problem => IsFileIgnored(problem.Path))

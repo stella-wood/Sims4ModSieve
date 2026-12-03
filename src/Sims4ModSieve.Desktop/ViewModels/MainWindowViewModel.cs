@@ -115,8 +115,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             exception => ReportUnexpectedError("扫描没有完成", exception),
             CanStartScan);
         CancelScanCommand = new RelayCommand(_ => scanCancellation?.Cancel(), _ => IsBusy);
-        ApplySuggestionsCommand = new RelayCommand(_ => ApplySuggestions(), _ => VisibleDuplicateGroups.Count > 0 && !IsBusy);
-        ClearSelectionCommand = new RelayCommand(_ => ClearSelection(), _ => SelectedFileCount > 0 && !IsBusy);
+        ApplySuggestionsCommand = new RelayCommand(_ => this.resultSession.ApplySuggestions(), _ => VisibleDuplicateGroups.Count > 0 && !IsBusy);
+        ClearSelectionCommand = new RelayCommand(_ => this.resultSession.ClearSelection(), _ => SelectedFileCount > 0 && !IsBusy);
         ToggleAllGroupsCommand = new RelayCommand(_ => ToggleAllGroups(), _ => VisibleDuplicateGroups.Count > 0 && !IsBusy);
         DeleteSelectedCommand = new AsyncRelayCommand(
             DeleteSelectedAsync,
@@ -322,8 +322,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool HasResults => resultSession.HasResults;
 
     public bool CanEditSources => !IsBusy;
-
-    public bool HasNoResults => resultSession.HasNoResults;
 
     public int DuplicateGroupCount => resultSession.DuplicateGroupCount;
 
@@ -658,10 +656,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         };
     }
 
-    private void ApplySuggestions() => resultSession.ApplySuggestions();
-
-    private void ClearSelection() => resultSession.ClearSelection();
-
     internal event Func<Action?>? DuplicateViewportCaptureRequested;
 
     private void ToggleAllGroups()
@@ -671,9 +665,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         restoreViewport?.Invoke();
     }
 
-    private Task DeleteSelectedAsync() => DeleteSelectedCoreAsync();
-
-    private async Task DeleteSelectedCoreAsync()
+    private async Task DeleteSelectedAsync()
     {
         if (IsBusy) return;
         var remaining = await RefreshMissingResultMembersAsync(
@@ -746,9 +738,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
-    private Task UndoLastDeleteAsync() => UndoLastDeleteCoreAsync();
-
-    private async Task UndoLastDeleteCoreAsync()
+    private async Task UndoLastDeleteAsync()
     {
         if (!fileActionService.CanUndoLastDelete)
         {
@@ -760,7 +750,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var relatedSession = lastDeleteConflictSession;
         var relatedHealthSession = lastDeleteHealthSession;
         var owner = lastDeleteOwner;
-        var pending = new HashSet<string>(lastDeletePendingPaths, StringComparer.OrdinalIgnoreCase);
         var restoreViewport = ConflictViewportCaptureRequested?.Invoke(false);
         IsBusy = true;
         try
@@ -783,20 +772,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 if (owner == "ignored")
                 {
                     var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null).ToArray();
-                    duplicatePaths = records.Where(record => duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
-                        PathRulesEqual(file.Path, record.Item.OriginalPath) && file.Size == record.Size
-                            && file.LastWriteTimeUtc == record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
+                    duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
+                        .Select(record => record.Item.OriginalPath).ToArray();
                     conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
                         record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
                 }
-                pending.ExceptWith(result.CompletedPaths);
                 if (ReferenceEquals(relatedHealthSession, healthSession))
                 {
                     if (result.RestoredRecords is { Count: > 0 } records) SynchronizeHealthRestoredRecords(records);
                     else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue => issue.TargetKind == Sims4ModSieve.Core.Health.HealthTargetKind.File
                         && result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
                 }
-                if (ReferenceEquals(snapshot, lastDeleteSnapshot)) lastDeletePendingPaths.ExceptWith(result.CompletedPaths);
                 if (snapshot is not null && generation == resultGeneration)
                 {
                     RestoreDuplicateHistory(duplicatePaths);
@@ -820,7 +806,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 else if (owner is not ("conflict" or "health") && generation == resultGeneration) FileActionStatusText = restoredText;
             }
 
-            if (owner == "health" && result.Failures.Count > 0) ShowHealthActionError(string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct()));
+            if (owner == "health" && result.Failures.Count > 0) ShowHealthActionError(DistinctFailureMessages(result.Failures));
             else ShowFileActionFailures(result, "恢复");
 
             if (!fileActionService.CanUndoLastDelete)
@@ -1002,61 +988,73 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         fileActionService.ClearLastDelete();
         lastDeleteSnapshot = null;
-        lastDeletePendingPaths.Clear();
         lastDeleteOwner = null;
         lastDeleteConflictSession = null;
         lastDeleteHealthSession = null;
         FileActionStatusText = string.Empty;
-        OnPropertyChanged(nameof(CanUndoConflictDelete));
-        OnPropertyChanged(nameof(CanUndoLastDelete));
+        OnPropertiesChanged(nameof(CanUndoConflictDelete), nameof(CanUndoLastDelete));
         RefreshHealthResults();
         UndoLastDeleteCommand.RaiseCanExecuteChanged();
     }
 
     private void RefreshResultProperties()
     {
-        OnPropertyChanged(nameof(CanUndoConflictDelete));
-        OnPropertyChanged(nameof(CanUndoLastDelete));
+        OnPropertiesChanged(nameof(CanUndoConflictDelete), nameof(CanUndoLastDelete));
         RefreshHealthResults();
         RefreshResultCommands();
     }
 
     private void RefreshResultCommands()
     {
-        ApplySuggestionsCommand.RaiseCanExecuteChanged();
-        ClearSelectionCommand.RaiseCanExecuteChanged();
-        ToggleAllGroupsCommand.RaiseCanExecuteChanged();
-        ToggleAllConflictGroupsCommand?.RaiseCanExecuteChanged();
-        DeleteSelectedCommand.RaiseCanExecuteChanged();
-        UndoLastDeleteCommand.RaiseCanExecuteChanged();
+        RaiseCanExecuteChanged(ApplySuggestionsCommand, ClearSelectionCommand, ToggleAllGroupsCommand, ToggleAllConflictGroupsCommand);
+        RaiseCanExecuteChanged(DeleteSelectedCommand, UndoLastDeleteCommand);
     }
 
     private void RefreshCommands()
     {
-        GoHomeCommand.RaiseCanExecuteChanged();
-        OpenDuplicateScannerCommand.RaiseCanExecuteChanged();
-        OpenConflictCommand.RaiseCanExecuteChanged();
-        AddSourceCommand.RaiseCanExecuteChanged();
-        ScanLinkTargetCommand.RaiseCanExecuteChanged();
-        ChangeModsRootCommand.RaiseCanExecuteChanged();
-        RemoveSourceCommand.RaiseCanExecuteChanged();
-        StartScanCommand.RaiseCanExecuteChanged();
-        CancelScanCommand.RaiseCanExecuteChanged();
-        StartConflictScanCommand?.RaiseCanExecuteChanged();
-        CancelConflictScanCommand?.RaiseCanExecuteChanged();
+        RaiseCanExecuteChanged(GoHomeCommand, OpenDuplicateScannerCommand, OpenConflictCommand, AddSourceCommand,
+            ScanLinkTargetCommand, ChangeModsRootCommand, RemoveSourceCommand, CancelScanCommand,
+            CancelConflictScanCommand, ConflictBackCommand, OpenConflictSectionCommand, IgnoreConflictCommand,
+            OpenConflictRelationshipsCommand, JumpToConflictGroupCommand, OpenConflictDuplicatesCommand,
+            DeleteConflictFileCommand, ToggleConflictFileEnabledCommand);
+        RaiseCanExecuteChanged(StartScanCommand, StartConflictScanCommand,
+            DeleteSelectedConflictFilesCommand, DisableSelectedConflictFilesCommand);
         RefreshHealthResults();
-        ConflictBackCommand?.RaiseCanExecuteChanged();
-        OpenConflictSectionCommand?.RaiseCanExecuteChanged();
-        IgnoreConflictCommand?.RaiseCanExecuteChanged();
-        OpenConflictRelationshipsCommand?.RaiseCanExecuteChanged();
-        JumpToConflictGroupCommand?.RaiseCanExecuteChanged();
-        OpenConflictDuplicatesCommand?.RaiseCanExecuteChanged();
-        DeleteConflictFileCommand?.RaiseCanExecuteChanged();
-        ToggleConflictFileEnabledCommand?.RaiseCanExecuteChanged();
-        DeleteSelectedConflictFilesCommand?.RaiseCanExecuteChanged();
-        DisableSelectedConflictFilesCommand?.RaiseCanExecuteChanged();
         RefreshSettingsCommands();
         RefreshManagementCommands();
         RefreshResultCommands();
+    }
+
+    private static bool MatchesDisabledStamp(DisabledModRecord record, long? length, DateTime? lastWriteUtc, FileIdentity? identity) =>
+        record.Identity is not null && record.Size == length && record.LastWriteTimeUtc == lastWriteUtc && record.Identity == identity;
+
+    private static bool MatchesDisabledRecord(DisabledModRecord record, string path, long? length, DateTime? lastWriteUtc, FileIdentity? identity) =>
+        PathRulesEqual(record.OriginalPath, path) && MatchesDisabledStamp(record, length, lastWriteUtc, identity);
+
+    private DisabledModRecord? FindSieveDisabledRecord(string path, long? length, DateTime? lastWriteUtc, FileIdentity? identity) =>
+        SieveDisabledRecords.FirstOrDefault(record => MatchesDisabledRecord(record, path, length, lastWriteUtc, identity));
+
+    private bool MatchesDuplicateHistoryFile(string path, long size, DateTime? lastWriteUtc) =>
+        duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
+            PathRulesEqual(file.Path, path) && file.Size == size && file.LastWriteTimeUtc == lastWriteUtc);
+
+    private static string DistinctFailureMessages(IEnumerable<FileActionFailure> failures) =>
+        string.Join("\n", failures.Select(failure => failure.Message).Distinct());
+
+    private void TryCopyText(string text, Action onError)
+    {
+        try { conflictDetailsCopy(text); }
+        catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
+        { onError(); }
+    }
+
+    private static void RaiseCanExecuteChanged(params ReadOnlySpan<RelayCommand?> commands)
+    {
+        foreach (var command in commands) command?.RaiseCanExecuteChanged();
+    }
+
+    private static void RaiseCanExecuteChanged(params ReadOnlySpan<AsyncRelayCommand?> commands)
+    {
+        foreach (var command in commands) command?.RaiseCanExecuteChanged();
     }
 }

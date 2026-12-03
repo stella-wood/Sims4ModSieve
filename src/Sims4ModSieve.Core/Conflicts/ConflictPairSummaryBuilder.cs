@@ -144,47 +144,30 @@ public sealed class ConflictPairSummaryBuilder
                 if (!excluded.Contains(occurrence.PackagePath))
                     GetParticipant(participants, paths[occurrence.PackagePath]).HasIncomplete = true;
             }
-            var members = Order(participants.Values, (left, right) => ComparePaths(left.Path, right.Path), cancellationToken);
+            var members = Order(participants.Values, (left, right) => PathRules.Compare(left.Path, right.Path), cancellationToken);
             for (var first = 0; first < members.Count; first++)
             {
                 for (var second = first + 1; second < members.Count; second++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var key = (members[first].Path, members[second].Path);
-                    if (!pairs.TryGetValue(key, out var pair)) pairs.Add(key, pair = new PackagePairData());
-                    var facts = FactsFor(members[first], members[second]);
-                    var match = new PackagePairResourceMatch(comparison, facts.Different, facts.Identical, facts.Incomplete);
-                    if (pair.Resources.TryGetValue(comparison.Key, out var previous))
-                    {
-                        match = previous with
-                        {
-                            HasConfirmedDifference = previous.HasConfirmedDifference || match.HasConfirmedDifference,
-                            HasConfirmedIdentical = previous.HasConfirmedIdentical || match.HasConfirmedIdentical,
-                            HasIncomplete = previous.HasIncomplete || match.HasIncomplete,
-                        };
-                    }
-                    pair.Resources[comparison.Key] = match;
+                    AddPackageMatch(pairs, members[first].Path, members[second].Path, comparison,
+                        FactsFor(members[first], members[second]));
                 }
             }
         }
         var summaries = new List<PackageConflictPairSummary>();
         foreach (var (pathsPair, pair) in Walk(pairs, cancellationToken))
         {
-            var resources = Order(pair.Resources.Values, (left, right) =>
-            {
-                var result = left.Key.Type.CompareTo(right.Key.Type);
-                if (result == 0) result = left.Key.Group.CompareTo(right.Key.Group);
-                return result == 0 ? left.Key.Instance.CompareTo(right.Key.Instance) : result;
-            }, cancellationToken);
+            var resources = Order(pair.Resources.Values, (left, right) => left.Key.CompareTo(right.Key), cancellationToken);
+            var (different, identical, incomplete) = CountFacts(resources,
+                static r => (r.HasConfirmedDifference, r.HasConfirmedIdentical, r.HasIncomplete), cancellationToken);
             summaries.Add(new PackageConflictPairSummary(pathsPair.First, pathsPair.Second,
-                resources.Count(resource => resource.HasConfirmedDifference),
-                resources.Count(resource => resource.HasConfirmedIdentical),
-                resources.Count(resource => resource.HasIncomplete), false, false, resources));
+                different, identical, incomplete, false, false, resources));
         }
         return Order(summaries, (left, right) =>
         {
-            var result = ComparePaths(left.FirstPath, right.FirstPath);
-            return result == 0 ? ComparePaths(left.SecondPath, right.SecondPath) : result;
+            var result = PathRules.Compare(left.FirstPath, right.FirstPath);
+            return result == 0 ? PathRules.Compare(left.SecondPath, right.SecondPath) : result;
         }, cancellationToken);
     }
 
@@ -266,24 +249,7 @@ public sealed class ConflictPairSummaryBuilder
             var comparison = data.Comparison;
             foreach (var (first, second) in CandidatePairs(data.Participants, neighbors, cancellationToken))
             {
-                var key = (first.Path, second.Path);
-                if (!pairs.TryGetValue(key, out var pair))
-                {
-                    pair = new PackagePairData();
-                    pairs.Add(key, pair);
-                }
-                var facts = FactsFor(first, second);
-                var match = new PackagePairResourceMatch(comparison, facts.Different, facts.Identical, facts.Incomplete);
-                if (pair.Resources.TryGetValue(comparison.Key, out var previous))
-                {
-                    match = previous with
-                    {
-                        HasConfirmedDifference = previous.HasConfirmedDifference || match.HasConfirmedDifference,
-                        HasConfirmedIdentical = previous.HasConfirmedIdentical || match.HasConfirmedIdentical,
-                        HasIncomplete = previous.HasIncomplete || match.HasIncomplete,
-                    };
-                }
-                pair.Resources[comparison.Key] = match;
+                var pair = AddPackageMatch(pairs, first.Path, second.Path, comparison, FactsFor(first, second));
                 pair.HasStableStamps &= first.HasStableStamp && second.HasStableStamp;
             }
         }
@@ -294,19 +260,10 @@ public sealed class ConflictPairSummaryBuilder
             var resources = Order(pair.Resources.Values, (left, right) =>
             {
                 var result = left.Priority.CompareTo(right.Priority);
-                if (result == 0) result = left.Key.Type.CompareTo(right.Key.Type);
-                if (result == 0) result = left.Key.Group.CompareTo(right.Key.Group);
-                return result == 0 ? left.Key.Instance.CompareTo(right.Key.Instance) : result;
+                return result == 0 ? left.Key.CompareTo(right.Key) : result;
             }, cancellationToken);
-            var different = 0;
-            var identical = 0;
-            var incomplete = 0;
-            foreach (var resource in Walk(resources, cancellationToken))
-            {
-                if (resource.HasConfirmedDifference) different++;
-                if (resource.HasConfirmedIdentical) identical++;
-                if (resource.HasIncomplete) incomplete++;
-            }
+            var (different, identical, incomplete) = CountFacts(resources,
+                static r => (r.HasConfirmedDifference, r.HasConfirmedIdentical, r.HasIncomplete), cancellationToken);
             bool IsContained(string path) => pair.HasStableStamps && different == 0 && incomplete == 0
                 && stableStamps.ContainsKey(path)
                 && resourceCounts.TryGetValue(path, out var resourceCount)
@@ -392,15 +349,8 @@ public sealed class ConflictPairSummaryBuilder
                 var result = left.Priority.CompareTo(right.Priority);
                 return result == 0 ? StringComparer.Ordinal.Compare(left.ModuleName, right.ModuleName) : result;
             }, cancellationToken);
-            var different = 0;
-            var identical = 0;
-            var incomplete = 0;
-            foreach (var module in Walk(modules, cancellationToken))
-            {
-                if (module.HasConfirmedDifference) different++;
-                if (module.HasConfirmedIdentical) identical++;
-                if (module.HasIncomplete) incomplete++;
-            }
+            var (different, identical, incomplete) = CountFacts(modules,
+                static m => (m.HasConfirmedDifference, m.HasConfirmedIdentical, m.HasIncomplete), cancellationToken);
             if (different > 0 || incomplete > 0)
             {
                 summaries.Add(new ScriptConflictPairSummary(pathsPair.First, pathsPair.Second,
@@ -439,21 +389,14 @@ public sealed class ConflictPairSummaryBuilder
         {
             if (participant.HasIncomplete) failed.Add(participant);
             foreach (var group in Walk(participant.Groups, cancellationToken))
-            {
-                if (!groups.TryGetValue(group, out var members))
-                {
-                    members = [];
-                    groups.Add(group, members);
-                }
-                members.Add(participant);
-            }
+                GetOrAdd(groups, group).Add(participant);
         }
 
         foreach (var first in Walk(failed, cancellationToken))
         {
             foreach (var second in Walk(participants.Values, cancellationToken))
             {
-                if (first.Path != second.Path && (!second.HasIncomplete || ComparePaths(first.Path, second.Path) < 0))
+                if (first.Path != second.Path && (!second.HasIncomplete || PathRules.Compare(first.Path, second.Path) < 0))
                     yield return (first, second);
             }
         }
@@ -483,21 +426,11 @@ public sealed class ConflictPairSummaryBuilder
         var byKey = new Dictionary<ResourceKey, List<PackageComparisonData>>();
         foreach (var data in Walk(comparisons, cancellationToken))
         {
-            if (!byKey.TryGetValue(data.Comparison.Key, out var rows))
-            {
-                rows = [];
-                byKey.Add(data.Comparison.Key, rows);
-            }
-            rows.Add(data);
+            GetOrAdd(byKey, data.Comparison.Key).Add(data);
             foreach (var participant in Walk(data.Participants.Values, cancellationToken))
             {
                 if (!participant.HasStableStamp || participant.Groups.Count == 0) continue;
-                if (!coverage.TryGetValue(participant.Path, out var keys))
-                {
-                    keys = [];
-                    coverage.Add(participant.Path, keys);
-                }
-                keys.Add(data.Comparison.Key);
+                GetOrAdd(coverage, participant.Path).Add(data.Comparison.Key);
             }
         }
 
@@ -551,21 +484,14 @@ public sealed class ConflictPairSummaryBuilder
     }
 
     private static (string First, string Second) PairKey(string first, string second) =>
-        ComparePaths(first, second) < 0 ? (first, second) : (second, first);
+        PathRules.Compare(first, second) < 0 ? (first, second) : (second, first);
 
     private static Dictionary<string, List<string>> CandidateNeighbors(
         HashSet<(string First, string Second)> candidates, CancellationToken cancellationToken)
     {
         var neighbors = new Dictionary<string, List<string>>(PathRules.Comparer);
         foreach (var (first, second) in Walk(candidates, cancellationToken))
-        {
-            if (!neighbors.TryGetValue(first, out var peers))
-            {
-                peers = [];
-                neighbors.Add(first, peers);
-            }
-            peers.Add(second);
-        }
+            GetOrAdd(neighbors, first).Add(second);
         return neighbors;
     }
 
@@ -608,18 +534,62 @@ public sealed class ConflictPairSummaryBuilder
             .SelectMany(group => Walk(group.Occurrences, cancellationToken))
             .Concat(Walk(collision.Uncompared, cancellationToken));
 
-    private static int ComparePaths(string left, string right)
+    private static TValue GetOrAdd<TKey, TValue>(Dictionary<TKey, TValue> map, TKey key)
+        where TKey : notnull
+        where TValue : new()
     {
-        var result = PathRules.Comparer.Compare(left, right);
-        return result == 0 ? StringComparer.Ordinal.Compare(left, right) : result;
+        if (!map.TryGetValue(key, out var value))
+        {
+            value = new TValue();
+            map.Add(key, value);
+        }
+        return value;
+    }
+
+    private static PackagePairData AddPackageMatch(
+        Dictionary<(string First, string Second), PackagePairData> pairs,
+        string firstPath,
+        string secondPath,
+        ResourceContentComparison comparison,
+        (bool Different, bool Identical, bool Incomplete) facts)
+    {
+        var pair = GetOrAdd(pairs, (firstPath, secondPath));
+        var match = new PackagePairResourceMatch(comparison, facts.Different, facts.Identical, facts.Incomplete);
+        if (pair.Resources.TryGetValue(comparison.Key, out var previous))
+        {
+            match = previous with
+            {
+                HasConfirmedDifference = previous.HasConfirmedDifference || match.HasConfirmedDifference,
+                HasConfirmedIdentical = previous.HasConfirmedIdentical || match.HasConfirmedIdentical,
+                HasIncomplete = previous.HasIncomplete || match.HasIncomplete,
+            };
+        }
+        pair.Resources[comparison.Key] = match;
+        return pair;
+    }
+
+    private static (int Different, int Identical, int Incomplete) CountFacts<T>(
+        IEnumerable<T> items,
+        Func<T, (bool Diff, bool Same, bool Incomplete)> selector,
+        CancellationToken cancellationToken)
+    {
+        int different = 0, identical = 0, incomplete = 0;
+        foreach (var item in Walk(items, cancellationToken))
+        {
+            var (diff, same, inc) = selector(item);
+            if (diff) different++;
+            if (same) identical++;
+            if (inc) incomplete++;
+        }
+        return (different, identical, incomplete);
     }
 
     private static int ComparePairs(ConflictPairPriority leftPriority, string leftFirst, string leftSecond,
         ConflictPairPriority rightPriority, string rightFirst, string rightSecond)
     {
         var result = leftPriority.CompareTo(rightPriority);
-        if (result == 0) result = ComparePaths(leftFirst, rightFirst);
-        return result == 0 ? ComparePaths(leftSecond, rightSecond) : result;
+        if (result == 0) result = PathRules.Compare(leftFirst, rightFirst);
+        return result == 0 ? PathRules.Compare(leftSecond, rightSecond) : result;
     }
 
     private static IReadOnlyList<T> Order<T>(IEnumerable<T> items, Comparison<T> comparison,

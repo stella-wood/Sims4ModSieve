@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using Sims4ModSieve.Desktop.Infrastructure;
 
@@ -78,26 +79,25 @@ public sealed class FileManagementSectionViewModel : ObservableObject
         foreach (var row in rows)
         {
             row.IsSelected = selected.Contains(row.Id);
-            row.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName != nameof(ManagedFileRow.IsSelected)) return;
-                OnPropertyChanged(nameof(HasSelection));
-                OnPropertyChanged(nameof(SelectionText));
-                BulkRestoreCommand?.RaiseCanExecuteChanged();
-                BulkDeleteCommand?.RaiseCanExecuteChanged();
-                BulkRemoveCommand?.RaiseCanExecuteChanged();
-            };
+            row.PropertyChanged += OnRowPropertyChanged;
             Files.Add(row);
         }
+        if (!HasFiles) IsMultiSelect = false;
+        ToggleMultiSelectCommand.RaiseCanExecuteChanged();
+        OnPropertiesChanged(nameof(HasFiles), nameof(HasMultiSelect), nameof(IsEmpty));
+        NotifySelectionChanged();
+    }
+
+    private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ManagedFileRow.IsSelected)) NotifySelectionChanged();
+    }
+
+    private void NotifySelectionChanged()
+    {
+        OnPropertiesChanged(nameof(HasSelection), nameof(SelectionText));
         BulkRestoreCommand?.RaiseCanExecuteChanged();
         BulkDeleteCommand?.RaiseCanExecuteChanged();
         BulkRemoveCommand?.RaiseCanExecuteChanged();
-        if (!HasFiles) IsMultiSelect = false;
-        ToggleMultiSelectCommand.RaiseCanExecuteChanged();
-        OnPropertyChanged(nameof(HasFiles));
-        OnPropertyChanged(nameof(HasMultiSelect));
-        OnPropertyChanged(nameof(IsEmpty));
-        OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SelectionText));
     }
 }

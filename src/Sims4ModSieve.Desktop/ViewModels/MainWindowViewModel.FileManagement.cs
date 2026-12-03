@@ -275,7 +275,7 @@ public sealed partial class MainWindowViewModel
                 CanRestore = true, RestoreText = "启用", RestoreCommand = ModChangeCommand(() => RestoreDisabledFilesAsync([record.Id])),
                 CanDelete = true, DeleteCommand = ModChangeCommand(() => DeleteDisabledFileAsync(record.Id)),
             }));
-        if (result.Failures.Count > 0) FileManagementFeedback = string.Join("\n", result.Failures.Select(failure => failure.Message).Distinct());
+        if (result.Failures.Count > 0) FileManagementFeedback = DistinctFailureMessages(result.Failures);
         if (IsConflictComplete) QueueConflictRowsRefresh();
         RefreshHealthDisabledFiles();
     }
@@ -332,8 +332,6 @@ public sealed partial class MainWindowViewModel
                 lastDeleteSnapshot = null;
                 lastDeleteConflictSession = null;
                 lastDeleteResultGeneration = resultGeneration;
-                lastDeletePendingPaths.Clear();
-                lastDeletePendingPaths.UnionWith(result.CompletedPaths);
                 PublishDisabledMods(new(disabledRecords.Where(record => !result.CompletedPaths.Contains(
                     record.DisabledPath, StringComparer.OrdinalIgnoreCase)).ToArray(), []));
                 var removedPaths = records.Where(record => !record.IsExternal
@@ -363,8 +361,7 @@ public sealed partial class MainWindowViewModel
             var restored = records.Where(record => !record.IsExternal
                 && result.CompletedPaths.Contains(record.OriginalPath, StringComparer.OrdinalIgnoreCase)).ToArray();
             if (generation == resultGeneration)
-                RestoreDuplicateHistory(restored.Where(record => duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
-                    PathRulesEqual(file.Path, record.OriginalPath) && file.Size == record.Size && file.LastWriteTimeUtc == record.LastWriteTimeUtc))
+                RestoreDuplicateHistory(restored.Where(record => MatchesDuplicateHistoryFile(record.OriginalPath, record.Size, record.LastWriteTimeUtc))
                     .Select(record => record.OriginalPath).ToArray());
             if (ReferenceEquals(session, conflictSession) && IsConflictComplete && restored.Length > 0)
                 await UpdateConflictFilePathsAsync(session, restored.Where(record => session.MatchesOriginalFile(
@@ -399,7 +396,7 @@ public sealed partial class MainWindowViewModel
         FileManagementFeedback = string.Join("\n", new[] { completed }.Concat(failures.Select(failure => failure.Message))
             .Where(message => message.Length > 0).Distinct());
         if (failures.Count > 0 && showProblems) fileActionDialogs.ShowProblems($"{action}中有项目需要处理", failures);
-        if (failures.Count > 0 && !showProblems) ShowHealthActionError(string.Join("\n", failures.Select(failure => failure.Message).Distinct()));
+        if (failures.Count > 0 && !showProblems) ShowHealthActionError(DistinctFailureMessages(failures));
     }
 
     public async Task RefreshFileManagementAsync()
@@ -424,7 +421,7 @@ public sealed partial class MainWindowViewModel
                 TimeText = ManagementTime(record.DeletedAtUtc), TimeTooltip = record.DeletedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
                 CanRestore = true, RestoreCommand = ManagementCommand(() => RestoreManagedFilesAsync([record.Id])),
             }));
-            if (recent.Failures.Count > 0) FileManagementFeedback = string.Join("\n", recent.Failures.Select(failure => failure.Message).Distinct());
+            if (recent.Failures.Count > 0) FileManagementFeedback = DistinctFailureMessages(recent.Failures);
             RefreshResultProperties();
         }
         catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法刷新：" + exception.Message; }
@@ -451,11 +448,9 @@ public sealed partial class MainWindowViewModel
             var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null
                 && record.Item.TargetKind == FileActionTargetKind.File).ToArray();
             SynchronizeHealthRestoredRecords(result.RestoredRecords ?? []);
-            var duplicatePaths = records.Where(record => duplicateHistorySnapshot.SelectMany(group => group.Files).Any(file =>
-                StringComparer.OrdinalIgnoreCase.Equals(file.Path, record.Item.OriginalPath) && file.Size == record.Size
-                    && file.LastWriteTimeUtc == record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
+            var duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
+                .Select(record => record.Item.OriginalPath).ToArray();
             RestoreDuplicateHistory(duplicatePaths);
-            lastDeletePendingPaths.ExceptWith(result.RestoredUndoPaths ?? []);
             var conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
                 record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
             if (IsConflictComplete && conflictPaths.Length > 0) await UpdateConflictFilePathsAsync(conflictSession, conflictPaths, restore: true);
