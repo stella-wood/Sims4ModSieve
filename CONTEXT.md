@@ -48,6 +48,8 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 疑似同一 mod | 两个文件互相覆盖的资源多到超过门槛，多半是同一个 mod 的新旧版本 | `suspected_same_mod`、`SuspectedSameMod` |
 | 合集包含 | 一个大 package（合集）里完整包含了另一个文件的资源 | `bundle_containment`、`BundleContainment` |
 | 脚本撞名 | 两个 `.ts4script` 里有同名的 Python 模块 | `script_collision`、`script_duplicate`（内容相同时） |
+| 报错线索 | 按报错类别、认出的名称和异常合并的游戏日志记录 | `GameLogClue`、`analyze-logs` |
+| 调用栈经过的脚本 mod | 压缩包目录里的脚本路径与报错调用栈中的路径后缀相符的 mod | `GameLogFrame.ScriptMods` |
 | 未分析 | 文件读不了、结构坏了或压缩方式不支持，这次没法判断。不等于没问题 | `incomplete`、`read_incomplete` |
 | 健康检查 | 查看文件自身的读取状态、文件结构、未完成项及来源环境；扫描只读，文件操作由玩家手动发起 | `Core/Health/HealthCheckService`、`HealthResultSession` |
 | 没有资源的 package | 成功读取完整索引后，资源总数为 0 的 package | `HealthIssueKind.EmptyPackage` |
