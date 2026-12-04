@@ -54,7 +54,7 @@ Windows 本地的《模拟人生 4》Mod 整理工具，.NET 10 + WPF。SDK 版�
 - 写这个功能做什么、规则是什么、现在做到哪。
 - 不写全文摘要、不写给文档自己的验收标准、不写替自己免责的句子。
 - 同一条规则只在一个地方写，其他地方链接过去。
-- 链接用仓库内相对路径，不写本机绝对路径。
+- 链接用仓库内相对路径，不写本机绝对路径。由 `RepositoryGuardTests.B5_MarkdownLocalLinksExist` 检查保证，既有断链逐条记入基线。
 - 文档只写**现在**是什么样。「什么时候改了什么」写进根目录 [CHANGELOG.md](CHANGELOG.md) 的「未发布」，不在文档开头堆状态更新。
 - 用 [CONTEXT.md](CONTEXT.md) 里的叫法。需要新词先加进 CONTEXT.md，不自己另起名字。
 - 改了行为的 PR，在同一个 PR 里顺手更新：[架构概览 v4](docs/architecture/架构概览-v4.md) 里对应的那节、CONTEXT.md（有新词时）、CHANGELOG.md。
@@ -100,6 +100,8 @@ tests/
 └─ fixtures/
 ```
 
+依赖边界由 `RepositoryGuardTests.B1_DependencyBoundaries` 检查保证，包含项目引用、包引用和源码链接；唯一既有源码链接例外记录在检查白名单中。
+
 真实样本测试默认跳过。设置 `SIMS4_MOD_SIEVE_REAL_MODS=<Mods 路径>` 后用 `--filter TestCategory=RealCorpus` 运行。
 
 ## 7. 不能改动的业务规则
@@ -116,7 +118,7 @@ tests/
 ViewModel → IFileActionService → IRecycleBinAdapter → Windows Shell
 ```
 
-- UI 事件里不直接调用删除 API；只删用户明确指定的单个文件、当前勾选的真实文件，或健康页指定的空文件夹结果。不提供通用文件夹删除。
+- UI 事件里不直接调用删除 API；只删用户明确指定的单个文件、当前勾选的真实文件，或健康页指定的空文件夹结果。不提供通用文件夹删除。UI 不直接调用文件删除／改名 API 由 `RepositoryGuardTests.B2_UiFileOperationsUseServices` 检查保证。
 - 执行前按 [文件快照核对规则](docs/release/file-operation-safety.md) 复核；不支持回收站时不退化为永久删除。
 - 部分成功和部分失败分别报告。
 - 检测页撤回只针对最近一次删除批次（含单文件删除）；原路径已有同名文件时绝不覆盖。设置页长期删除历史的恢复与保留规则见 [删除与忽略](docs/design/设置页面方案-v1.md#删除与忽略)。
@@ -154,13 +156,13 @@ ViewModel → IFileActionService → IRecycleBinAdapter → Windows Shell
 - 首页随窗口舒展，字号和图标不放大；不用 Viewbox 整页缩放。
 - 图标自绘矢量，不用 emoji 或 Unicode 方块。图标视觉尺寸和点击热区分开：图标 `IsHitTestVisible=false`，矩形宿主负责命中（批量展开按钮：图标 16×16，热区 24×24）。改命中后运行 `BareIconButtonHitTests`。
 
-界面用到的颜色、字号、间距、圆角和组件样式以 [DESIGN.md](DESIGN.md) 为准：XAML 里只用令牌名，不直接写 `#` 色值和随手的数字；需要新值先加进 DESIGN.md。
+界面用到的颜色、字号、间距、圆角和组件样式以 [DESIGN.md](DESIGN.md) 为准：XAML 里只用令牌名，不直接写 `#` 色值和随手的数字；需要新值先加进 DESIGN.md。新增 `#` 色值由 `RepositoryGuardTests.B3_XamlColorsUseTokens` 检查保证，颜色／画刷令牌定义允许，既有违规逐条记入基线。
 
 ## 9. WPF 已知陷阱
 
 1. 改相似 Style 时补丁要带准确的 `x:Key`。曾经改到了 `HeaderNavButtonStyle`，要改的 `BareIconButtonStyle` 没变。
 2. 无背景的 `ContentPresenter` 只让 Path 参与命中，热区要用明确的矩形宿主。
-3. `Run.Text` 绑定只读属性必须 `Mode=OneWay`，否则确认窗布局时抛 `InvalidOperationException`。
+3. `Run.Text` 绑定只读属性必须 `Mode=OneWay`，否则确认窗布局时抛 `InvalidOperationException`。绑定是否显式指定 `Mode` 由 `RepositoryGuardTests.B4_RunTextBindingsHaveExplicitMode` 检查保证。
 4. WPF 测试要 STA；一个进程里不要反复创建 `Application`。
 5. 运行中的应用会锁 EXE／DLL，先关掉再构建。
 

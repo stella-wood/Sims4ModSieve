@@ -9,6 +9,12 @@
     <PackageReference Include="MSTest" Version="4.3.3" />
   </ItemGroup>
 
+  <!-- 使用当前 SDK 自带的编译器读取 C# 符号，不增加 NuGet 依赖。 -->
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sims4ModSieve.Core\Sims4ModSieve.Core.csproj" />
     <EmbeddedResource Include="Conflicts\GroupingBeforeGuard.json" LogicalName="GroupingBeforeGuard.json" />
