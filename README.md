@@ -105,7 +105,7 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 ## 反馈与联系
 
 - **Bug 和建议**：在 [Issues](https://github.com/stella-wood/Sims4ModSieve/issues) 里反馈。附上「设置 → 诊断与反馈」里复制的版本和系统信息会更好排查。
-- **小红书**：一滴海（小红书号 94581120819），日常账号，也可以在这里留言和反馈。
+- **小红书**：一滴海（小红书号 94581120819），日常宣传账号，可以反馈和留言。
 - **爱发电**：[afdian.com/a/stella063](https://afdian.com/a/stella063)。Sieve 永久免费，想支持作者可以来这里。
 
 > Sieve 只由作者本人通过 GitHub 和以上账号发布。其他账号自称「正在创作 Sims 4 Mod Sieve」、以作者名义收取赞助或售卖本工具，都与作者无关。
