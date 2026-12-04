@@ -102,6 +102,14 @@ Sims 4 Mod Sieve 是一个给《模拟人生 4》玩家用的 Windows 小工具�
 **提示链接没有跟进去检查？**
 可点击「改为扫描真实位置」把目标目录加入当前页的检查范围，再开始扫描。具体规则见[链接与真实位置](docs/design/冲突检测页面方案-v1.md#链接与真实位置)。
 
+## 反馈与联系
+
+- **Bug 和建议**：在 [Issues](https://github.com/stella-wood/Sims4ModSieve/issues) 里反馈。附上「设置 → 诊断与反馈」里复制的版本和系统信息会更好排查。
+- **小红书**：一滴海（小红书号 94581120819），日常宣传账号，可以反馈和留言。
+- **爱发电**：[afdian.com/a/stella063](https://afdian.com/a/stella063)。Sieve 永久免费，想支持作者可以来这里。
+
+> Sieve 只由作者本人通过 GitHub 和以上账号发布。其他账号自称「正在创作 Sims 4 Mod Sieve」、以作者名义收取赞助或售卖本工具，都与作者无关。
+
 ## 从源码构建
 
 需要 .NET SDK 10.0.403 或兼容的 .NET 10 SDK（版本由 `global.json` 固定）。`eng\dotnet.cmd` 会优先使用项目内的本地 SDK，找不到时使用系统的 `dotnet`。两处都没有 SDK 时会报 `A compatible .NET SDK was not found`，先从 [.NET 下载页](https://dotnet.microsoft.com/download/dotnet/10.0) 安装 .NET 10 SDK（不是 Runtime）。
