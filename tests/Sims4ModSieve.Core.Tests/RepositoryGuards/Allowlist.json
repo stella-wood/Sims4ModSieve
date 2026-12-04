@@ -1,0 +1,51 @@
+[
+  {
+    "Rule": "B1",
+    "File": "src/Sims4ModSieve.Cli/Sims4ModSieve.Cli.csproj",
+    "Line": 13,
+    "Key": "Compile=src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Reason": "用户确认的唯一源码复用：CLI_STORAGE_PROFILE 条件编译将此类放入 CLI 命名空间；它只依赖 BCL 与 Core 的存储探测契约，不引用 WPF。不得扩展到其他 Desktop 文件。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.Performance.cs",
+    "Line": 29,
+    "Key": "SettingsSupportService.WriteScanTimingAsync|System.IO.File.Move|File.Move(previous, Path.Combine(LogDirectory, \"application.2.log\"), overwrite: true)",
+    "Reason": "扫描计时日志达到大小上限时轮转 application.log 与 application.1.log；仅为工具诊断日志，不操作用户 Mods。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.Performance.cs",
+    "Line": 30,
+    "Key": "SettingsSupportService.WriteScanTimingAsync|System.IO.File.Move|File.Move(path, previous, overwrite: true)",
+    "Reason": "扫描计时日志达到大小上限时轮转 application.log 与 application.1.log；仅为工具诊断日志，不操作用户 Mods。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 141,
+    "Key": "UpdateCheckService.StartInstallerAsync|System.IO.File.Delete|File.Delete(handoff)",
+    "Reason": "更新器清理自身下载目录内的安装包、交接文件与空临时目录；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 153,
+    "Key": "UpdateCheckService.DiscardDownload|System.IO.File.Delete|File.Delete(path)",
+    "Reason": "更新器清理自身下载目录内的安装包、交接文件与空临时目录；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 155,
+    "Key": "UpdateCheckService.DiscardDownload|System.IO.File.Delete|File.Delete(file)",
+    "Reason": "更新器清理自身下载目录内的安装包、交接文件与空临时目录；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 156,
+    "Key": "UpdateCheckService.DiscardDownload|System.IO.Directory.Delete|Directory.Delete(directory)",
+    "Reason": "更新器清理自身下载目录内的安装包、交接文件与空临时目录；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  }
+]
