@@ -172,3 +172,5 @@
 4. 间距：不在迁移范围里。见「间距」一节，要改先给用户过一遍。
 
 迁移完后，页面 XAML 里不应再出现 `#` 开头的色值。
+
+健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathMaxWidth`（360）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。

@@ -100,41 +100,6 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 132,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictGroupCheckBoxStyle]/Setter/Setter.Value/ControlTemplate/Grid/Border[@Name=Box]/@BorderBrush=#8F8982",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 135,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictGroupCheckBoxStyle]/Setter/Setter.Value/ControlTemplate/Grid/Rectangle[@Name=Partial]/@Fill=#8B847C",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 333,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=FileMenuItemStyle]/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/Setter/@Value=#EEEAE4",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 341,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=FileContextMenuStyle]/Setter/Setter.Value/ControlTemplate/Border/Border.Effect/DropShadowEffect/@Color=#2B2927",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 348,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=FileMenuSeparatorStyle]/Setter/Setter.Value/ControlTemplate/Border/@Background=#E9E5DF",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
     "Line": 512,
     "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictFileTemplate]/Border[@Name=FileSurface]/Grid/Grid/StackPanel/WrapPanel/Border/@Background=#E4DFD7",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"

@@ -64,14 +64,13 @@ public sealed partial class MainWindowViewModel
     {
         get
         {
-            if (IsTrayCheckPending) return "尚未检查图库，点击开始扫描可检查图库";
+            if (IsTrayCheckPending) return "尚未检查Tray，点击开始扫描可检查Tray";
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
-            if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
             return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
-                ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
+                ? "当前没有可显示的结果，可在筛选里切换评级或显示已忽略" : healthSession.Status;
         }
     }
-    public string HealthStatus => IsTrayCheckPending ? "尚未检查图库" : healthSession.Status;
+    public string HealthStatus => IsTrayCheckPending ? "尚未检查Tray" : healthSession.Status;
     public AsyncRelayCommand StartConflictWorkScanCommand => IsConflictHealth ? StartHealthScanCommand : StartConflictScanCommand;
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
     public bool IsConflictWorkScanning => IsConflictHealth ? IsHealthScanning : IsConflictScanning;
@@ -80,6 +79,52 @@ public sealed partial class MainWindowViewModel
     public string ConflictWorkProgressText => IsConflictHealth ? "" : ConflictProgressText;
     public string ConflictWorkPhase => IsConflictHealth ? "" : ConflictPhase;
     public bool ConflictWorkIndeterminate => IsConflictHealth || ConflictIndeterminate;
+
+    internal HealthScopeDraft CreateHealthScopeDraft() => new(
+        new[]
+        {
+            new HealthScopeSource("Mods", ModsRoot, ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, ModsRoot ?? ""))?.IsEnabled ?? false),
+            new HealthScopeSource("Tray", TrayRoot, CheckTrayInHealth),
+        }.Concat(ConflictSources.Where(source => !PathRulesEqual(source.Path, ModsRoot ?? ""))
+            .Select(source => new HealthScopeSource("其他文件夹", source.Path, source.IsEnabled))), folderPicker);
+
+    internal bool ApplyHealthScope(HealthScopeDraft draft)
+    {
+        if (!CanEditSources) return false;
+        var mods = draft.Sources.Single(source => source.Kind == "Mods");
+        var tray = draft.Sources.Single(source => source.Kind == "Tray");
+        var normalizedMods = NormalizePathOrNull(mods.Path);
+        var normalizedTray = NormalizePathOrNull(tray.Path);
+        if (draft.Sources.Any(source => source.Path is not null && NormalizePathOrNull(source.Path) is null))
+        { ShowHealthActionError("文件夹路径无效"); return false; }
+        var changedMods = !PathRulesEqual(ModsRoot ?? "", normalizedMods ?? "");
+        if ((changedMods || !PathRulesEqual(TrayRoot ?? "", normalizedTray ?? ""))
+            && !TryUpdateSettings(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray, Sources = [] }))
+        { ShowHealthActionError(SettingsFeedback); return false; }
+
+        var desired = draft.Sources.Where(source => source.Kind != "Tray" && source.Path is not null)
+            .Select(source => (Path: NormalizePathOrNull(source.Path)!, Enabled: source.IsEnabled)).ToList();
+        if (changedMods && normalizedMods is not null)
+        {
+            // 检查页更改 Mods 会加入或启用新位置，旧来源仍保留。
+            var old = ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, mods.OriginalPath ?? ""));
+            if (old is not null) desired.Add((old.Path, old.IsEnabled));
+            desired = desired.Select(source => PathRulesEqual(source.Path, normalizedMods) ? (source.Path, true) : source).ToList();
+        }
+        var byPath = desired.GroupBy(source => source.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Any(source => source.Enabled), StringComparer.OrdinalIgnoreCase);
+        // 先加入新来源，再移除旧来源，避免路径替换途中短暂清空而重置结果。
+        foreach (var (path, enabled) in byPath)
+        {
+            var source = ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, path));
+            if (source is null) ConflictSources.Add(new(path, enabled));
+            else source.IsEnabled = enabled;
+        }
+        foreach (var source in ConflictSources.Where(source => !byPath.ContainsKey(source.Path)).ToArray()) ConflictSources.Remove(source);
+        CheckTrayInHealth = tray.IsEnabled;
+        RefreshAvailability();
+        return true;
+    }
 
     private void InitializeHealth()
     {
@@ -96,7 +141,7 @@ public sealed partial class MainWindowViewModel
             try { settingsSupport.OpenFolder(tray.TrayRoot); }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
                 or UnauthorizedAccessException or ArgumentException)
-            { ShowHealthActionError("无法打开图库文件夹，请确认该位置仍然存在"); }
+            { ShowHealthActionError("无法打开Tray文件夹，请确认该位置仍然存在"); }
         });
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>

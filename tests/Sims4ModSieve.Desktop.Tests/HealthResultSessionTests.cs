@@ -64,7 +64,7 @@ public sealed class HealthResultSessionTests
     {
         var tray = new TrayCcReport("Tray", [], TrayGameInfo.Unavailable, false, TimeSpan.Zero, FolderReadFailed: true);
 
-        Assert.AreEqual("无法读取图库文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+        Assert.AreEqual("无法读取Tray文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
     }
 
     [TestMethod]

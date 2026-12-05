@@ -180,12 +180,6 @@ internal sealed class HealthResultSession
                     IsDisabled = disabledPaths.ContainsKey(row.Issue.Path),
                     CurrentPath = CurrentPath(row.Issue),
                 }).ToArray();
-            if (header.Kind == HealthIssueKind.ScanScope && findings.Length > 0 && sourceWarnings.Contains(findings[0].Issue.Path))
-            {
-                var withoutWarnings = findings.Where(row => row.Issue.Code != "source-not-found").ToArray();
-                HasSourceWarningsInRange |= withoutWarnings.Length != findings.Length;
-                findings = withoutWarnings;
-            }
             var hasDuplicates = findings.Length != allFindings.Length;
             if (findings.Length == 0) continue;
             var currentHeader = header with { IsIgnored = groupIgnored, Count = findings.Length };
@@ -215,7 +209,7 @@ internal sealed class HealthResultSession
 
     private static IReadOnlyList<HealthTrayNotice> GetTrayNotices(TrayCcReport tray)
     {
-        if (tray.FolderReadFailed) return [new("无法读取图库文件夹")];
+        if (tray.FolderReadFailed) return [new("无法读取Tray文件夹")];
         var notices = new List<HealthTrayNotice>();
         if (tray.UnknownEntryCount > 0)
         {
