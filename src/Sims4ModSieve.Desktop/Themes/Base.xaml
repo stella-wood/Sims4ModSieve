@@ -719,7 +719,7 @@
         <sys:Double x:Key="HealthScopeWidth">620</sys:Double>
         <sys:Double x:Key="HealthScopeMaxHeight">520</sys:Double>
         <Thickness x:Key="HealthPageMargin">28,18,28,28</Thickness>
-        <Thickness x:Key="HealthToolbarMargin">0,0,18,16</Thickness>
+        <Thickness x:Key="HealthToolbarMargin">0,0,0,16</Thickness>
         <Thickness x:Key="HealthItemGap">8,0,0,0</Thickness>
         <Thickness x:Key="HealthPopupPadding">12</Thickness>
         <Thickness x:Key="HealthChoiceMargin">0,4</Thickness>

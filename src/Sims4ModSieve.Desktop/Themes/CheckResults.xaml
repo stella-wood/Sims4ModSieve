@@ -7,6 +7,7 @@
 <Thickness x:Key="CheckThickness0_0_11_0">0,0,11,0</Thickness>
 <Thickness x:Key="CheckThickness0_0_10_0">0,0,10,0</Thickness>
 <Thickness x:Key="CheckThickness8_1_0_0">8,1,0,0</Thickness>
+<Thickness x:Key="CheckThickness10_0_0_0">10,0,0,0</Thickness>
 <Thickness x:Key="CheckThickness10_3_0_0">10,3,0,0</Thickness>
 <Thickness x:Key="CheckThickness8_0_0_0">8,0,0,0</Thickness>
 <Thickness x:Key="CheckThickness18_0_0_0">18,0,0,0</Thickness>
@@ -66,7 +67,7 @@
     <Setter Property="FontWeight" Value="Normal" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
 </Style>
 <Style TargetType="local:CheckFileRow"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
-            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}"
+            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}"
                     AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                 <Grid>
@@ -79,7 +80,8 @@
                               Visibility="Collapsed"
 
                               AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" />
-                    <Grid Grid.Column="1" Margin="{StaticResource CheckThickness0_0_10_0}">
+                    <Grid Grid.Column="1" Background="Transparent" Margin="{StaticResource CheckThickness0_0_10_0}"
+                          ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}">
                         <Grid Width="{Binding ActualWidth, ElementName=Title}" HorizontalAlignment="Left">
                             <Button x:Name="FileDetailsButton" Style="{StaticResource ConflictNameButtonStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}"
                                     Command="{Binding RelationshipsCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}" />
@@ -92,7 +94,7 @@
                                            Style="{StaticResource CheckFileNameTextStyle}" />
                                 <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource ConflictNeedReviewBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="关系为本次扫描时的结果" /></Border>
                                 <Border x:Name="FileTag" Background="{StaticResource CheckBrushEEE9F3}" CornerRadius="{StaticResource CheckCornerRadius2}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" IsHitTestVisible="False" Visibility="{Binding HasTag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding TagText, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource CheckBrush8B769F}" FontSize="{StaticResource CheckSize10}" /></Border>
-                                <Border x:Name="AnnotationSurface" Background="Transparent" Margin="{StaticResource CheckThickness10_3_0_0}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{StaticResource CheckThickness10_0_0_0}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <TextBlock x:Name="AnnotationText" Text="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource CheckSize11}" IsHitTestVisible="False" />
                                 </Border>
                             </WrapPanel>
@@ -108,7 +110,7 @@
                         </StackPanel>
                     </Grid>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开所在文件夹" AutomationProperties.Name="打开所在文件夹" Command="{Binding FolderCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
+                        <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开文件夹" AutomationProperties.Name="打开文件夹" Command="{Binding FolderCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
                             <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
                         </Button>
                         <Button x:Name="FileIgnoreButton" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}"  Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
@@ -148,6 +150,7 @@
                 <Trigger Property="Annotation" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <Trigger Property="Annotation" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <Trigger Property="Annotation" Value="已被包含"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
+                <Trigger Property="IsAccentAnnotation" Value="True"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property="ExcludeUnselectable" Value="True" /><Condition Property="IsSelectable" Value="False" /></MultiTrigger.Conditions><Setter TargetName="FileSelection" Property="Visibility" Value="Collapsed" /></MultiTrigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
@@ -173,6 +176,7 @@
                         <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Normal" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
                         <WrapPanel Grid.Column="2" VerticalAlignment="Center">
                             <TextBlock x:Name="Title" Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="Normal" ToolTip="{Binding Tooltip, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="HeaderNote" Text="{Binding Note, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="{StaticResource CheckThickness8_0_0_0}" />
                             <TextBlock Text="{Binding CountText, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
                         </WrapPanel>
                     </Grid>
@@ -185,6 +189,8 @@
                 <Trigger Property="FolderAction" Value="True"><Setter TargetName="HeaderActionIcon" Property="Data" Value="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" /></Trigger>
                 <Trigger Property="ShowGroupLabel" Value="False"><Setter TargetName="GroupLabel" Property="Visibility" Value="Collapsed" /></Trigger>
                 <Trigger Property="ShowAction" Value="False"><Setter TargetName="HeaderAction" Property="Visibility" Value="Collapsed" /></Trigger>
+                <Trigger Property="Note" Value="{x:Null}"><Setter TargetName="HeaderNote" Property="Visibility" Value="Collapsed" /></Trigger>
+                <Trigger Property="Note" Value=""><Setter TargetName="HeaderNote" Property="Visibility" Value="Collapsed" /></Trigger>
                 <Trigger Property="State" Value="Abnormal"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></Trigger>
                 <Trigger Property="State" Value="Risk"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></Trigger>
                 <Trigger Property="State" Value="NoEffect"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource NoEffectBrush}" /></Trigger>
@@ -258,7 +264,6 @@
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness0_1_0_0}" />
     <Setter Property="Margin" Value="{StaticResource CheckFilterSeparatorMargin}" />
 </Style>
-<Thickness x:Key="CheckThickness10_0_0_0">10,0,0,0</Thickness>
 <Style x:Key="CheckSelectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DataTextStyle}">
     <Setter Property="Margin" Value="{StaticResource CheckThickness10_0_0_0}" /><Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="{StaticResource CheckSize10}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
@@ -268,13 +273,25 @@
 <Thickness x:Key="HealthSidebarPadding">0,9,0,0</Thickness>
 <Thickness x:Key="HealthGroupChevronInset">4,0,0,0</Thickness>
 <Thickness x:Key="HealthTitleInset">13,0,0,0</Thickness>
-<Thickness x:Key="HealthPathInset">0,0,16,0</Thickness>
-<Thickness x:Key="HealthRescanInset">26,0,0,0</Thickness>
+<Thickness x:Key="HealthPathInset">0,0,12,0</Thickness>
+<Thickness x:Key="HealthRescanInset">12,0,0,0</Thickness>
 <Thickness x:Key="HealthRescanPadding">16,10</Thickness>
-<TranslateTransform x:Key="HealthRescanOffset" X="16" />
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
 <Thickness x:Key="HealthResultsListPadding">20,6,0,12</Thickness>
 <Thickness x:Key="HealthSelectionBarPadding">20,10,17,10</Thickness>
+<Thickness x:Key="HealthEmptyDirSurfacePadding">12,6,10,6</Thickness>
+<Style x:Key="HealthStatusActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
+    <Setter Property="Padding" Value="{StaticResource CheckThickness0}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="Foreground" Value="{StaticResource CheckBrushA892C5}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+</Style>
+<Style x:Key="HealthInlineLinkStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
+    <Setter Property="Padding" Value="{StaticResource CheckThickness0}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+    <Setter Property="Foreground" Value="{StaticResource CheckBrushA892C5}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+</Style>
 <Style TargetType="local:TailPathText">
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="Focusable" Value="False" />
@@ -291,12 +308,17 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="Margin" Value="{StaticResource CheckThickness0_0_8_0}" />
 </Style>
-<sys:Double x:Key="CheckNavigationTargetSize">32</sys:Double>
+<sys:Double x:Key="CheckNavigationTargetSize">40</sys:Double>
+<sys:Double x:Key="CheckNavigationIconSize">20</sys:Double>
 <Thickness x:Key="CheckNavigationGap">0,4</Thickness>
 <Style x:Key="CheckLineIconStyle" TargetType="Path">
     <Setter Property="Width" Value="{StaticResource CheckSize16}" /><Setter Property="Height" Value="{StaticResource CheckSize16}" />
     <Setter Property="StrokeThickness" Value="{StaticResource CheckSize1_2}" /><Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+</Style>
+<Style x:Key="CheckNavigationIconBoxStyle" TargetType="Viewbox">
+    <Setter Property="Width" Value="{StaticResource CheckNavigationIconSize}" /><Setter Property="Height" Value="{StaticResource CheckNavigationIconSize}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
 </Style>
 <Style x:Key="CheckSectionNavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource ConflictRowActionStyle}">
     <Setter Property="Width" Value="{StaticResource CheckNavigationTargetSize}" /><Setter Property="Height" Value="{StaticResource CheckNavigationTargetSize}" />

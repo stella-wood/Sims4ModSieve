@@ -17,42 +17,67 @@
         <DataTemplate DataType="{x:Type vm:HealthGroupHeader}">
             <StackPanel Background="{StaticResource SurfaceBrush}" ContextMenuOpening="HealthGroupContextMenu_Opening">
                 <StackPanel.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></StackPanel.ContextMenu>
-                <local:CheckGroupHeader x:Name="HealthExpandableHeader" Title="{Binding Title}" CountText="{Binding ItemCountText}" State="{Binding Severity}"
+                <local:CheckGroupHeader x:Name="HealthExpandableHeader" Title="{Binding Title}" Note="{Binding Note}" Tooltip="{Binding Tooltip}" CountText="{Binding ItemCountText}" State="{Binding Severity}"
                     IsIgnored="{Binding IsIgnored}" ShowGroupLabel="False" Padding="{StaticResource HealthGroupChevronInset}" ExpandClick="HealthExpandToggle_Click"
                     ActionCommand="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                <Grid x:Name="HealthReadProblemHeader" Margin="{StaticResource ConflictProblemHeaderMargin}" Visibility="Collapsed">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding GroupLabel}" Style="{StaticResource ConflictProblemGroupLabelStyle}" />
-                    <TextBlock Grid.Column="2" Text="{Binding MainReason}" Style="{StaticResource ConflictProblemReasonStyle}" />
-                    <ItemsControl Grid.Row="1" Grid.Column="2" ItemsSource="{Binding AdditionalReasons}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource ConflictProblemReasonStyle}" /></DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Grid>
-
             </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
+            <Grid>
+                <local:CheckFileRow x:Name="RegularFileRow" Title="{Binding FileName}" FilePath="{Binding CurrentPath}" DisplayPath="{Binding DisplayPath}"
+                    Metadata="{Binding Issue.EntryName}" Annotation="{Binding AnnotationText}" HasAnnotation="{Binding HasSummary}" IsAccentAnnotation="{Binding IsAccentAnnotation}"
+                    IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}"
+                    IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}" ExcludeUnselectable="True" HasRelationships="False"
+                    CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="删除"
+                    IsMultiSelect="{Binding DataContext.IsHealthMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    FolderCommand="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    IgnoreCommand="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    DeleteCommand="{Binding DataContext.DeleteHealthFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    SelectionClick="HealthFileSelection_Click" FileClick="HealthFileSurface_MouseLeftButtonUp" RowContextMenuOpening="HealthContextMenu_Opening"
+                    AutomationProperties.Name="{Binding Issue.Summary}" />
+                <Border x:Name="EmptyDirectoryRow" Visibility="Collapsed" Style="{StaticResource ConflictFileSurfaceStyle}" Padding="{StaticResource HealthEmptyDirSurfacePadding}"
+                        ContextMenuOpening="HealthContextMenu_Opening" AutomationProperties.Name="{Binding FileName}">
+                    <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid Background="Transparent" Margin="{StaticResource CheckThickness0_0_10_0}" ToolTip="{Binding CurrentPath}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding FileName}" Style="{StaticResource CheckFileNameTextStyle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" Margin="{StaticResource CheckThickness8_0_0_0}"
+                                       FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开文件夹" AutomationProperties.Name="打开文件夹"
+                                    Command="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
+                            </Button>
+                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="删除到回收站" AutomationProperties.Name="删除"
+                                    Command="{Binding DataContext.DeleteHealthFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M2,4 L14,4 M6,4 L6,2 L10,2 L10,4 M4,4 L5,14 L11,14 L12,4 M7,6 L7,12 M9,6 L9,12" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
-                    <Setter TargetName="HealthExpandableHeader" Property="Visibility" Value="Collapsed" />
-                    <Setter TargetName="HealthReadProblemHeader" Property="Visibility" Value="Visible" />
+                <DataTrigger Binding="{Binding IsEmptyDirectory}" Value="True">
+                    <Setter TargetName="RegularFileRow" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="EmptyDirectoryRow" Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
-            <local:CheckFileRow Title="{Binding FileName}" FilePath="{Binding CurrentPath}" DisplayPath="{Binding DisplayPath}"
-                Metadata="{Binding Issue.EntryName}" Annotation="{Binding Issue.Summary}" HasAnnotation="{Binding HasSummary}"
-                IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}"
-                IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}" ExcludeUnselectable="True" HasRelationships="False"
-                CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="删除"
-                IsMultiSelect="{Binding DataContext.IsHealthMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                FolderCommand="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                IgnoreCommand="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                DeleteCommand="{Binding DataContext.DeleteHealthFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                SelectionClick="HealthFileSelection_Click" FileClick="HealthFileSurface_MouseLeftButtonUp" RowContextMenuOpening="HealthContextMenu_Opening"
-                AutomationProperties.Name="{Binding Issue.Summary}" />
+        <DataTemplate DataType="{x:Type vm:HealthStatusRow}">
+            <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource CheckColumn24}" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Grid Grid.Column="1" Margin="{StaticResource ConflictCardTitleMargin}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Ellipse Style="{StaticResource HealthCardDotStyle}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="Normal" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </Grid>
+                <Button Grid.Column="2" Content="{Binding ActionText}" Style="{StaticResource HealthStatusActionStyle}"
+                        AutomationProperties.Name="{Binding ActionText}" Click="HealthStatusAction_Click" />
+            </Grid>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayHeader}">
             <local:CheckGroupHeader Title="{Binding Title}" CountText="{Binding ItemCountText}" State="{Binding Severity}"
@@ -63,6 +88,17 @@
             <StackPanel Background="{StaticResource SurfaceBrush}">
                 <TextBlock Text="{Binding Text}" Margin="{StaticResource CheckNoticeInset}"
                            Style="{StaticResource ConflictProblemReasonStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayNoGameInfoNotice}">
+            <StackPanel Background="{StaticResource SurfaceBrush}" Orientation="Horizontal" Margin="{StaticResource CheckNoticeInset}">
+                <TextBlock Text="无游戏本体信息，暂无法判断，" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                <Button x:Name="TrayGoToSettingsButton" Style="{StaticResource HealthInlineLinkStyle}"
+                        Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="game"
+                        AutomationProperties.Name="去设置">
+                    <TextBlock Text="去设置" TextDecorations="Underline" />
+                </Button>
+                <TextBlock Text="→" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayEntryRow}">
@@ -96,7 +132,7 @@
     <Grid Margin="{StaticResource HealthPageMargin}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid Margin="{StaticResource HealthToolbarMargin}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource HealthSidebarColumn}" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource HealthSidebarColumn}" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Button Content="← 返回" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" AutomationProperties.Name="返回冲突检测" />
             <TextBlock x:Name="HealthTitle" Grid.Column="1" Text="健康性检查" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeLarge}" VerticalAlignment="Bottom" Margin="{StaticResource HealthTitleInset}" />
             <ToggleButton x:Name="HealthFilterButton" Grid.Column="2" VerticalAlignment="Bottom" Margin="{StaticResource HealthItemGap}" ToolTip="筛选结果" AutomationProperties.Name="健康检查筛选" IsEnabled="{Binding IsConflictWorkNotScanning}">
@@ -124,18 +160,20 @@
                     </StackPanel>
                 </Border>
             </local:CheckFilterPopup>
-            <Grid Grid.Column="3" Width="{StaticResource HealthToolbarPathWidth}" Margin="{StaticResource HealthPathInset}" VerticalAlignment="Center" HorizontalAlignment="Right">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <TextBlock Text="Mods" Style="{StaticResource CheckToolbarPathLabelStyle}" />
-                <local:TailPathText Grid.Column="1" FullPath="{Binding ModsRootDisplay}" />
-                <TextBlock Grid.Row="1" Text="Tray" Style="{StaticResource CheckToolbarPathLabelStyle}" />
-                <local:TailPathText Grid.Row="1" Grid.Column="1" FullPath="{Binding TrayRootDisplay}" />
-            </Grid>
-            <Button Grid.Column="4" Content="更改" Click="ChangeScope_Click" IsEnabled="{Binding CanEditSources}" Style="{StaticResource HeaderBackButtonStyle}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource FontSizeBody}" AutomationProperties.Name="更改检查范围" />
-            <Button x:Name="HealthRescanButton" Grid.Column="5" Content="重新检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthRescanInset}"
-                Padding="{StaticResource HealthRescanPadding}" RenderTransform="{StaticResource HealthRescanOffset}"
-                Visibility="{Binding ShowHealthRescan, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Grid MaxWidth="{StaticResource HealthToolbarPathWidth}" Margin="{StaticResource HealthPathInset}" VerticalAlignment="Center">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="Mods：" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
+                    <local:TailPathText Grid.Column="1" FullPath="{Binding ModsRootDisplay}" />
+                    <TextBlock Grid.Row="1" Text="Tray：" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
+                    <local:TailPathText Grid.Row="1" Grid.Column="1" FullPath="{Binding TrayRootDisplay}" />
+                </Grid>
+                <Button Content="更改" Click="ChangeScope_Click" IsEnabled="{Binding CanEditSources}" Style="{StaticResource HeaderBackButtonStyle}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" AutomationProperties.Name="更改检查范围" />
+                <Button x:Name="HealthRescanButton" Content="重新检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthRescanInset}"
+                    Padding="{StaticResource HealthRescanPadding}" VerticalAlignment="Center"
+                    Visibility="{Binding ShowHealthRescan, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
         </Grid>
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="{StaticResource HealthZeroInset}">
             <Grid>
@@ -152,7 +190,9 @@
                         <ListBox.ItemTemplate><DataTemplate>
                             <Button Style="{StaticResource CheckSectionNavigationButtonStyle}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding Title}"
                                 ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title}" Click="HealthSection_Click">
-                                <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                                <Viewbox Style="{StaticResource CheckNavigationIconBoxStyle}">
+                                    <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                                </Viewbox>
                             </Button>
                         </DataTemplate></ListBox.ItemTemplate>
                     </ListBox>

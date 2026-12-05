@@ -11,6 +11,10 @@ public class CheckGroupHeader : Control
         nameof(Title), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata(""));
     public string Title { get => (string)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
 
+    public static readonly DependencyProperty NoteProperty = DependencyProperty.Register(
+        nameof(Note), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata(null));
+    public string? Note { get => (string?)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+
     public static readonly DependencyProperty GroupLabelProperty = DependencyProperty.Register(
         nameof(GroupLabel), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata(""));
     public string GroupLabel { get => (string)GetValue(GroupLabelProperty); set => SetValue(GroupLabelProperty, value); }

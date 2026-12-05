@@ -84,7 +84,7 @@ public partial class ConflictPage : UserControl
         menu.Items.Clear();
         var batch = model.ConflictActionAppliesToSelection(row);
         void Add(string text, ICommand command) => menu.Items.Add(new MenuItem { Header = text, Command = command, CommandParameter = row, Style = (Style)FindResource("FileMenuItemStyle") });
-        Add("打开所在文件夹", model.OpenConflictFolderCommand);
+        Add("打开文件夹", model.OpenConflictFolderCommand);
         Add("复制路径", model.CopyConflictPathCommand);
         menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
         Add(batch ? "禁用所选" : row.DisableMenuText, model.ToggleConflictFileEnabledCommand);

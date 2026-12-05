@@ -45,7 +45,9 @@ public sealed class ConflictPageRenderTests
         await WpfTestHost.LayoutAsync(window);
         var row = model.ConflictRows.First(row => row.File is not null);
         var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, row));
-        Assert.AreEqual(row.FilePath, surface.ToolTip);
+        // 完整路径的悬停提示挂在文件名那一列，不挂整行，免得提示框盖住右侧按钮
+        Assert.IsNull(surface.ToolTip);
+        Assert.IsTrue(Descendants<FrameworkElement>(surface).Any(element => element is not Button && Equals(element.ToolTip, row.FilePath)));
         var actions = Descendants<Button>(surface).Where(button => button.Command == model.OpenConflictFolderCommand
             || button.Command == model.IgnoreConflictCommand || button.Command == model.DeleteConflictFileCommand).ToArray();
         Assert.AreEqual(3, actions.Length);
@@ -63,7 +65,7 @@ public sealed class ConflictPageRenderTests
         var menu = surface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
         var items = menu.Items.OfType<MenuItem>().ToArray();
-        CollectionAssert.AreEqual(new[] { "打开所在文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
+        CollectionAssert.AreEqual(new[] { "打开文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
             items.Select(item => item.Header.ToString()).ToArray());
         Assert.IsTrue(items.All(item => item.Icon is null && ReferenceEquals(item.CommandParameter, row)));
         Assert.AreEqual(0, Descendants<System.Windows.Shapes.Path>(menu).Count());

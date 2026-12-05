@@ -70,6 +70,23 @@ public partial class HealthPage : UserControl
         dialog.ShowDialog();
     }
 
+    private void HealthStatusAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: HealthStatusRow status } || DataContext is not MainWindowViewModel model) return;
+        switch (status.Action)
+        {
+            case HealthStatusAction.OpenFolder:
+                model.OpenHealthFolderCommand.Execute(status);
+                break;
+            case HealthStatusAction.ChangeScope:
+                ChangeScope_Click(sender, e);
+                break;
+            case HealthStatusAction.Rescan:
+                if (model.StartHealthScanCommand.CanExecute(null)) model.StartHealthScanCommand.Execute(null);
+                break;
+        }
+    }
+
     private void ResultAction_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
 
     private void HealthFileSelection_Click(object sender, RoutedEventArgs e)
@@ -106,7 +123,7 @@ public partial class HealthPage : UserControl
         menu.Items.Clear();
         void Add(string text, ICommand command) => menu.Items.Add(new MenuItem
             { Header = text, Command = command, CommandParameter = row.Issue, Style = (Style)FindResource("FileMenuItemStyle") });
-        Add("打开所在文件夹", model.OpenHealthFolderCommand);
+        Add("打开文件夹", model.OpenHealthFolderCommand);
         Add("复制路径", model.CopyHealthPathCommand);
         var batch = model.HealthActionAppliesToSelection(row);
         if (row.CanOfferDelete)

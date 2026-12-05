@@ -164,19 +164,26 @@ public sealed partial class MainWindowViewModel
             if (!TryHealthAction(value, out var issue)) return;
             try
             {
+                var path = healthSession.CurrentPath(issue);
+                if (value is HealthStatusRow && Directory.Exists(path))
+                {
+                    settingsSupport.OpenFolder(path);
+                    return;
+                }
                 var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
                 start.ArgumentList.Add("/select,");
-                start.ArgumentList.Add(healthSession.CurrentPath(issue));
+                start.ArgumentList.Add(path);
                 Process.Start(start);
             }
-            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException)
-            { ShowHealthActionError("无法打开所在文件夹，请确认该位置仍然存在"); }
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
+                or UnauthorizedAccessException or ArgumentException)
+            { ShowHealthActionError("无法打开文件夹，请确认该位置仍然存在"); }
         });
     }
 
     private bool TryHealthAction(object? value, out HealthIssue issue)
     {
-        issue = (value as HealthFindingRow)?.Issue ?? value as HealthIssue ?? null!;
+        issue = (value as HealthFindingRow)?.Issue ?? (value as HealthStatusRow)?.Issue ?? value as HealthIssue ?? null!;
         if (IsBusy) { ShowHealthActionError("正在处理其他任务，请稍后再试"); return false; }
         if (issue is null || issue.Path.Length == 0 || !healthSession.Contains(issue))
         { ShowHealthActionError("这条结果已过期，请重新检查后再操作"); return false; }
