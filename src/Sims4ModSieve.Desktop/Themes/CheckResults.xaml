@@ -291,12 +291,17 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="Margin" Value="{StaticResource CheckThickness0_0_8_0}" />
 </Style>
-<sys:Double x:Key="CheckNavigationTargetSize">32</sys:Double>
+<sys:Double x:Key="CheckNavigationTargetSize">40</sys:Double>
+<sys:Double x:Key="CheckNavigationIconSize">20</sys:Double>
 <Thickness x:Key="CheckNavigationGap">0,4</Thickness>
 <Style x:Key="CheckLineIconStyle" TargetType="Path">
     <Setter Property="Width" Value="{StaticResource CheckSize16}" /><Setter Property="Height" Value="{StaticResource CheckSize16}" />
     <Setter Property="StrokeThickness" Value="{StaticResource CheckSize1_2}" /><Setter Property="IsHitTestVisible" Value="False" />
     <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+</Style>
+<Style x:Key="CheckNavigationIconBoxStyle" TargetType="Viewbox">
+    <Setter Property="Width" Value="{StaticResource CheckNavigationIconSize}" /><Setter Property="Height" Value="{StaticResource CheckNavigationIconSize}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
 </Style>
 <Style x:Key="CheckSectionNavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource ConflictRowActionStyle}">
     <Setter Property="Width" Value="{StaticResource CheckNavigationTargetSize}" /><Setter Property="Height" Value="{StaticResource CheckNavigationTargetSize}" />

@@ -40,12 +40,12 @@ internal sealed class HealthResultSession
         var visible = rows.OfType<HealthSectionHeader>().Select(header => header.Title).ToHashSet(StringComparer.Ordinal);
         return new[]
         {
-            new HealthSectionLink("文件结构", "M3,2 H10 L13,5 V14 H3 Z M10,2 V5 H13 M6,8 H10 M6,11 H10", visible.Contains("文件结构")),
-            new HealthSectionLink("读取", "M2,3 H6 C7,3 8,4 8,5 C8,4 9,3 10,3 H14 V13 H10 C9,13 8,14 8,14 C8,14 7,13 6,13 H2 Z M8,5 V14", visible.Contains("读取")),
-            new HealthSectionLink("下载与压缩包", "M2,5 H14 V14 H2 Z M1,2 H15 V5 H1 Z M6,8 H10", visible.Contains("下载与压缩包")),
-            new HealthSectionLink("缓存", "M2,4 C2,1 14,1 14,4 V12 C14,15 2,15 2,12 Z M2,4 C2,7 14,7 14,4 M2,8 C2,11 14,11 14,8", visible.Contains("缓存")),
-            new HealthSectionLink("环境", "M1,2 H15 V11 H1 Z M8,11 V14 M4,14 H12", visible.Contains("环境")),
-            new HealthSectionLink("Tray", "M2,3 H14 V14 H2 Z M2,7 H14 M5,1 V5 M11,1 V5", visible.Contains("Tray")),
+            new HealthSectionLink("文件结构", "M3,2 V12 M3,5 H8 M3,12 H8 M9,3 H14 V7 H9 Z M9,10 H14 V14 H9 Z", visible.Contains("文件结构")),
+            new HealthSectionLink("无法读取", "M3,1 H10 L13,4 V15 H3 Z M10,1 V4 H13 M8,6.5 V10.5 M8,12.3 V13", visible.Contains("无法读取")),
+            new HealthSectionLink("下载与压缩包", "M2,6 H14 V14 H2 Z M1,3 H15 V6 H1 Z M8,8 V12 M6,10 L8,12 L10,10", visible.Contains("下载与压缩包")),
+            new HealthSectionLink("游戏缓存", "M1,4 H12 V14 H1 Z M4,4 V1 H15 V11 H12 M2,13 L5,9 L7,11 L9,8 L11,12", visible.Contains("游戏缓存")),
+            new HealthSectionLink("环境", "M1,2 H15 V11 H1 Z M8,11 V14 M4,14 H12 M5,6.5 L7,8.5 L11,4.5", visible.Contains("环境")),
+            new HealthSectionLink("Tray 检测", "M1.5,8 L8,2 L14.5,8 M3.5,6.5 V14 H12.5 V6.5 M6.5,14 V10 H9.5 V14", visible.Contains("Tray 检测")),
         };
     }
     public HealthIssueSeverity? SeverityFilter { get; private set; }
@@ -283,7 +283,7 @@ internal sealed class HealthResultSession
                 rows[^1] = findings[^1] with { IsCardEnd = true };
         }
         // 只重新安排显示顺序，组号、展开定位和忽略键继续指向原始组。
-        var sections = new[] { "读取", "文件结构", "下载与压缩包", "缓存", "环境" };
+        var sections = new[] { "无法读取", "文件结构", "下载与压缩包", "游戏缓存", "环境" };
         var projected = new List<object>();
         for (var section = 0; section < sections.Length; section++)
         {
@@ -302,7 +302,7 @@ internal sealed class HealthResultSession
         var showTrayNotices = trayNotices.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Incomplete;
         if (showTrayEntries || showTrayNotices)
         {
-            projected.Add(new HealthSectionHeader("Tray", 1, projected.Count > 0));
+            projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
             projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Count : 0, trayExpanded,
                 showTrayEntries ? HealthIssueSeverity.Risk : HealthIssueSeverity.Incomplete));
             if (showTrayEntries && trayExpanded) projected.AddRange(trayEntries);

@@ -14,7 +14,7 @@ public sealed class HealthResultSessionTests
     public void SectionNavigationKeepsEmptySectionsAndTracksVisibleResults()
     {
         var empty = new HealthResultSession();
-        CollectionAssert.AreEqual(new[] { "文件结构", "读取", "下载与压缩包", "缓存", "环境", "Tray" },
+        CollectionAssert.AreEqual(new[] { "文件结构", "无法读取", "下载与压缩包", "游戏缓存", "环境", "Tray 检测" },
             empty.Sections.Select(section => section.Title).ToArray());
         Assert.IsFalse(empty.Sections.Any(section => section.IsAvailable));
         var session = Session([
@@ -23,7 +23,7 @@ public sealed class HealthResultSessionTests
         ]);
         Assert.IsTrue(session.Sections.Single(section => section.Title == "文件结构").IsAvailable);
         Assert.IsTrue(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
-        Assert.IsFalse(session.Sections.Single(section => section.Title == "Tray").IsAvailable);
+        Assert.IsFalse(session.Sections.Single(section => section.Title == "Tray 检测").IsAvailable);
         session.SelectSeverity(HealthIssueSeverity.Risk);
         Assert.IsFalse(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
         Assert.AreEqual(6, session.Sections.Count);
@@ -217,14 +217,14 @@ public sealed class HealthResultSessionTests
         var issues = Enum.GetValues<HealthIssueKind>().Select((kind, index) => Finding($"file{index}.package", kind,
             kind == HealthIssueKind.ScanScope ? HealthIssueSeverity.Incomplete : HealthIssueSeverity.Risk)).ToArray();
         var session = Session(issues);
-        CollectionAssert.AreEqual(new[] { "读取", "文件结构", "下载与压缩包", "缓存", "环境" },
+        CollectionAssert.AreEqual(new[] { "无法读取", "文件结构", "下载与压缩包", "游戏缓存", "环境" },
             session.Rows.OfType<HealthSectionHeader>().Select(section => section.Title).ToArray());
         CollectionAssert.AreEqual(new[] { 3, 4, 2, 1, 1 }, session.Rows.OfType<HealthSectionHeader>().Select(section => section.Count).ToArray());
         var originalKeys = session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray();
         var structure = session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.ExcessiveDepth);
         session.ToggleExpanded(structure);
         session.SelectSeverity(HealthIssueSeverity.Incomplete);
-        Assert.AreEqual("读取", session.Rows.OfType<HealthSectionHeader>().Single().Title);
+        Assert.AreEqual("无法读取", session.Rows.OfType<HealthSectionHeader>().Single().Title);
         session.SelectSeverity(null);
         CollectionAssert.AreEqual(originalKeys, session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray());
         Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Key == structure.Key).IsExpanded);

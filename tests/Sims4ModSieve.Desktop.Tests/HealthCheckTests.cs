@@ -65,7 +65,7 @@ public sealed class HealthCheckTests
             viewport.Scroll.ScrollToTop();
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual(model.HealthRows.OfType<HealthSectionHeader>().First().Title, ((HealthSectionLink)nav.SelectedItem).Title);
-            Assert.IsFalse(Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "Tray" }).IsEnabled);
+            Assert.IsFalse(Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "Tray 检测" }).IsEnabled);
         }
         finally { window.Close(); }
     });

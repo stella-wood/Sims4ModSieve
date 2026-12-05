@@ -152,7 +152,9 @@
                         <ListBox.ItemTemplate><DataTemplate>
                             <Button Style="{StaticResource CheckSectionNavigationButtonStyle}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding Title}"
                                 ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title}" Click="HealthSection_Click">
-                                <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                                <Viewbox Style="{StaticResource CheckNavigationIconBoxStyle}">
+                                    <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                                </Viewbox>
                             </Button>
                         </DataTemplate></ListBox.ItemTemplate>
                     </ListBox>

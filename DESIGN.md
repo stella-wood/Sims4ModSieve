@@ -249,7 +249,7 @@
 
 健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径列靠右，`HealthPathInset` 在「更改」前留出 16 DIP，`HealthRescanInset` 为左 26 DIP，配合 `HealthRescanPadding`（左右 16、上下 10 DIP）保持顶栏列宽，`HealthRescanOffset` 将按钮右移 16 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
 
-板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（32 DIP）、`CheckNavigationGap`（上下 4 DIP）；图形复用 `CheckLineIconStyle`，16 DIP、1.2 DIP 描边。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
+板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（40 DIP）、`CheckNavigationGap`（上下 4 DIP）；图标外层用 `CheckNavigationIconBoxStyle`（`Viewbox`，尺寸 `CheckNavigationIconSize` = 20 DIP）等比放大内部 `CheckLineIconStyle`（16 DIP、1.2 DIP 描边）。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
 
 冲突总览的「进入排查」与「进入检查」共用 `ConflictOverviewActionStyle` 和 `ConflictOverviewActionInset`（-9,0,0,0），抵消按钮左内边距，使入口文字与各自卡片标题对齐。
 
