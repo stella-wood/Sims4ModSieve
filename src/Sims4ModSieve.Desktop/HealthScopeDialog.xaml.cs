@@ -16,6 +16,7 @@ public partial class HealthScopeDialog : Window
 
     private void Confirm_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is HealthScopeDraft draft && model.ApplyHealthScope(draft)) DialogResult = true;
+        // 调用方不读 DialogResult；直接关闭，非模态打开（测试）时也不会抛异常。
+        if (DataContext is HealthScopeDraft draft && model.ApplyHealthScope(draft)) Close();
     }
 }
