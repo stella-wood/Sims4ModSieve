@@ -60,7 +60,11 @@
 <GridLength x:Key="CheckColumn32">32</GridLength>
 <GridLength x:Key="CheckColumn48">48</GridLength>
 <GridLength x:Key="CheckColumn54">54</GridLength>
-<Style TargetType="local:CheckFileRow"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
+<Style x:Key="CheckFileNameTextStyle" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="等线" /><Setter Property="FontSize" Value="{StaticResource CheckSize14}" />
+    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
+</Style>
+<Style TargetType="local:CheckFileRow"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
             <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                 <Grid>
@@ -83,7 +87,7 @@
                                 <TextBlock x:Name="Title" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}}"
                                            local:SearchHighlight.Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" local:SearchHighlight.Brush="{StaticResource SearchFileNameHighlightBrush}"
                                            local:SearchHighlight.Query="{Binding SearchQuery, RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontFamily="等线" FontSize="{StaticResource CheckSize14}" FontWeight="SemiBold" TextWrapping="Wrap" IsHitTestVisible="False" />
+                                           Style="{StaticResource CheckFileNameTextStyle}" />
                                 <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource ConflictNeedReviewBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="关系为本次扫描时的结果" /></Border>
                                 <Border x:Name="FileTag" Background="{StaticResource CheckBrushEEE9F3}" CornerRadius="{StaticResource CheckCornerRadius2}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" IsHitTestVisible="False" Visibility="{Binding HasTag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding TagText, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource CheckBrush8B769F}" FontSize="{StaticResource CheckSize10}" /></Border>
                                 <Border x:Name="AnnotationSurface" Background="Transparent" Margin="{StaticResource CheckThickness10_3_0_0}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -142,7 +146,7 @@
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property="ExcludeUnselectable" Value="True" /><Condition Property="IsSelectable" Value="False" /></MultiTrigger.Conditions><Setter TargetName="FileSelection" Property="Visibility" Value="Collapsed" /></MultiTrigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="local:CheckGroupHeader"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckGroupHeader">
+<Style TargetType="local:CheckGroupHeader"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckGroupHeader">
             <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource CheckColumn24}" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="{StaticResource CheckColumn24}" /></Grid.ColumnDefinitions>
                 <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
@@ -188,7 +192,7 @@
                 </DataTrigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="local:CheckScopeCard"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckScopeCard">                <Border Style="{StaticResource CardStyle}" Padding="{StaticResource CheckThickness18}">
+<Style TargetType="local:CheckScopeCard"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckScopeCard">                <Border Style="{StaticResource CardStyle}" Padding="{StaticResource CheckThickness18}">
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -216,7 +220,7 @@
                     </Grid>
                 </Border>
 </ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="local:CheckSelectionBar"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckSelectionBar">                    <Border Padding="{StaticResource CheckThickness20_10_20_10}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{StaticResource CheckThickness0_1_0_0}">
+<Style TargetType="local:CheckSelectionBar"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckSelectionBar">                    <Border Padding="{StaticResource CheckThickness20_10_20_10}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{StaticResource CheckThickness0_1_0_0}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Height" Value="{StaticResource CheckSize48}" />
@@ -237,8 +241,8 @@
                         </Grid>
                     </Border></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="CheckFilterSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness1}" /><Setter Property="CornerRadius" Value="{StaticResource CheckCornerRadius4}" /><Setter Property="Padding" Value="{StaticResource CheckThickness12_10_16_10}" /></Style>
-<Thickness x:Key="CheckChildInset">20,6,0,6</Thickness>
-<Thickness x:Key="CheckNoticeInset">29,6,0,6</Thickness>
+<Thickness x:Key="CheckChildInset">33,6,0,6</Thickness>
+<Thickness x:Key="CheckNoticeInset">47,6,0,6</Thickness>
 <GridLength x:Key="CheckFilterColumn">72</GridLength>
 <Thickness x:Key="CheckFilterSeparatorMargin">0,8,0,4</Thickness>
 <Style x:Key="CheckFilterSeparatorStyle" TargetType="Border">
@@ -251,7 +255,7 @@
     <Setter Property="FontSize" Value="{StaticResource CheckSize10}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
 </Style>
 <GridLength x:Key="HealthSidebarColumn">56</GridLength>
-<Thickness x:Key="HealthTitleInset">20,0,0,0</Thickness>
+<Thickness x:Key="HealthTitleInset">21,0,0,0</Thickness>
 <Thickness x:Key="HealthPathInset">24,0,16,0</Thickness>
 <Thickness x:Key="HealthRescanInset">16,0,0,0</Thickness>
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
@@ -261,5 +265,30 @@
 </Style>
 <Style x:Key="CheckToolbarPathLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource CheckToolbarPathStyle}">
     <Setter Property="Margin" Value="{StaticResource CheckThickness0_0_8_0}" />
+</Style>
+<sys:Double x:Key="CheckNavigationTargetSize">32</sys:Double>
+<Thickness x:Key="CheckNavigationGap">0,4</Thickness>
+<Style x:Key="CheckLineIconStyle" TargetType="Path">
+    <Setter Property="Width" Value="{StaticResource CheckSize16}" /><Setter Property="Height" Value="{StaticResource CheckSize16}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource CheckSize1_2}" /><Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+</Style>
+<Style x:Key="CheckSectionNavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource ConflictRowActionStyle}">
+    <Setter Property="Width" Value="{StaticResource CheckNavigationTargetSize}" /><Setter Property="Height" Value="{StaticResource CheckNavigationTargetSize}" />
+    <Setter Property="Margin" Value="{StaticResource CheckNavigationGap}" /><Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusM}">
+            <ContentPresenter IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4" /></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Trigger>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+            </DataTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
 </Style>
 </ResourceDictionary>

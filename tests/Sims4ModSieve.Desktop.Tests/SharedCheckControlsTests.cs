@@ -23,6 +23,7 @@ public sealed class SharedCheckControlsTests
         try
         {
             await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(row.Focusable);
             var button = Descendants<Button>(row).Single(item => item.Command == command);
             button.Command.Execute(button.CommandParameter);
             Assert.AreSame(target, invoked);

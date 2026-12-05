@@ -33,6 +33,21 @@ internal sealed class HealthResultSession
     public string Status { get; set; } = "尚未检查";
     public HealthCheckReport? Report { get; private set; }
     public IReadOnlyList<object> Rows { get; private set; } = [];
+    public IReadOnlyList<HealthSectionLink> Sections { get; private set; } = CreateSections([]);
+
+    private static IReadOnlyList<HealthSectionLink> CreateSections(IReadOnlyList<object> rows)
+    {
+        var visible = rows.OfType<HealthSectionHeader>().Select(header => header.Title).ToHashSet(StringComparer.Ordinal);
+        return new[]
+        {
+            new HealthSectionLink("文件结构", "M3,2 H10 L13,5 V14 H3 Z M10,2 V5 H13 M6,8 H10 M6,11 H10", visible.Contains("文件结构")),
+            new HealthSectionLink("读取", "M2,3 H6 C7,3 8,4 8,5 C8,4 9,3 10,3 H14 V13 H10 C9,13 8,14 8,14 C8,14 7,13 6,13 H2 Z M8,5 V14", visible.Contains("读取")),
+            new HealthSectionLink("下载与压缩包", "M2,5 H14 V14 H2 Z M1,2 H15 V5 H1 Z M6,8 H10", visible.Contains("下载与压缩包")),
+            new HealthSectionLink("缓存", "M2,4 C2,1 14,1 14,4 V12 C14,15 2,15 2,12 Z M2,4 C2,7 14,7 14,4 M2,8 C2,11 14,11 14,8", visible.Contains("缓存")),
+            new HealthSectionLink("环境", "M1,2 H15 V11 H1 Z M8,11 V14 M4,14 H12", visible.Contains("环境")),
+            new HealthSectionLink("Tray", "M2,3 H14 V14 H2 Z M2,7 H14 M5,1 V5 M11,1 V5", visible.Contains("Tray")),
+        };
+    }
     public HealthIssueSeverity? SeverityFilter { get; private set; }
     public bool ShowIgnored { get; private set; }
     public string ActionStatus { get; set; } = "";
@@ -296,6 +311,7 @@ internal sealed class HealthResultSession
         selectedPaths.IntersectWith(selectablePaths);
         SyncSelectionRows();
         Rows = projected;
+        Sections = CreateSections(Rows);
     }
 
     private static IReadOnlyList<HealthTrayNotice> GetTrayNotices(TrayCcReport tray)
@@ -332,6 +348,8 @@ internal sealed class HealthResultSession
         .Select(row => string.IsNullOrEmpty(row.Issue.EntryName) ? row.Issue.Summary : $"{row.Issue.EntryName} · {row.Issue.Summary}")
         .Distinct(StringComparer.Ordinal).ToArray();
 }
+
+public sealed record HealthSectionLink(string Title, string Icon, bool IsAvailable);
 
 public sealed record HealthSectionHeader(string Title, int Count, bool HasDivider)
 {

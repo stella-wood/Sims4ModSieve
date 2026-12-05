@@ -56,6 +56,7 @@ public sealed partial class MainWindowViewModel
     public bool IsHealthComplete => healthSession.State == HealthRunState.Complete;
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
+    public IReadOnlyList<HealthSectionLink> HealthSections => healthSession.Sections;
     public bool IsAllHealthSeveritiesSelected => healthSession.SeverityFilter is null;
     public bool IsAbnormalHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Abnormal;
     public bool IsRiskHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Risk;
@@ -217,14 +218,14 @@ public sealed partial class MainWindowViewModel
     internal HealthGroupHeader? ToggleHealthGroup(HealthGroupHeader header)
     {
         var updated = healthSession.ToggleExpanded(header);
-        if (updated is not null) OnPropertyChanged(nameof(HealthRows));
+        if (updated is not null) OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
         return updated;
     }
 
     internal void ToggleHealthTray()
     {
         healthSession.ToggleTrayExpanded();
-        OnPropertyChanged(nameof(HealthRows));
+        OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
     }
 
     internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
@@ -246,6 +247,7 @@ public sealed partial class MainWindowViewModel
     {
         if (HealthReport is null || !healthSession.UpdateSourceWarnings(GetHealthSourceWarnings())) return;
         OnPropertyChanged(nameof(HealthRows));
+        OnPropertyChanged(nameof(HealthSections));
         OnPropertyChanged(nameof(ShowHealthPlaceholder));
         OnPropertyChanged(nameof(HealthPlaceholderText));
     }
@@ -360,7 +362,7 @@ public sealed partial class MainWindowViewModel
     {
         RefreshHealthSelection();
         OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
-            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
+            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),

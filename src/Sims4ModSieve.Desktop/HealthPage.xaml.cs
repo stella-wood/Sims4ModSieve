@@ -17,10 +17,37 @@ public partial class HealthPage : UserControl
     public HealthPage()
     {
         InitializeComponent();
+        HealthRowsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(HealthResults_ScrollChanged));
+        HealthRowsList.LayoutUpdated += (_, _) => UpdateCurrentSection();
         healthToastTimer.Tick += (_, _) => HideHealthActionToast();
         ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) => CloseFileMenu();
         IsVisibleChanged += (_, _) => { if (!IsVisible) CloseTransientContent(); };
         Unloaded += (_, _) => CloseTransientContent();
+    }
+
+    private void HealthSection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: HealthSectionLink { IsAvailable: true } link }
+            || DataContext is not MainWindowViewModel model
+            || model.HealthRows.OfType<HealthSectionHeader>().FirstOrDefault(header => header.Title == link.Title) is not { } section
+            || ResultListViewport.Capture(HealthRowsList) is not { } viewport) return;
+        HealthSectionNav.SelectedItem = link;
+        viewport.RestoreAfterLayout(section, 0,
+            () => IsVisible && ReferenceEquals(DataContext, model) && model.HealthRows.Contains(section));
+    }
+
+    private void HealthResults_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateCurrentSection();
+
+    private void UpdateCurrentSection()
+    {
+        if (!IsVisible || DataContext is not MainWindowViewModel model
+            || ResultListViewport.Capture(HealthRowsList) is not { } viewport) return;
+        var first = viewport.VisibleItems.FirstOrDefault();
+        var index = first is null ? -1 : HealthRowsList.ItemContainerGenerator.IndexFromContainer(first);
+        var title = index < 0 ? null : model.HealthRows.Take(index + 1).OfType<HealthSectionHeader>().LastOrDefault()?.Title;
+        if (viewport.Scroll.ScrollableHeight > 0 && viewport.Scroll.VerticalOffset >= viewport.Scroll.ScrollableHeight - 0.5)
+            title = model.HealthRows.OfType<HealthSectionHeader>().LastOrDefault()?.Title;
+        HealthSectionNav.SelectedItem = model.HealthSections.FirstOrDefault(link => link.IsAvailable && link.Title == title);
     }
 
     private void CloseTransientContent()

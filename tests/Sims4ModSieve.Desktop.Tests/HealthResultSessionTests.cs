@@ -11,6 +11,29 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthResultSessionTests
 {
     [TestMethod]
+    public void SectionNavigationKeepsEmptySectionsAndTracksVisibleResults()
+    {
+        var empty = new HealthResultSession();
+        CollectionAssert.AreEqual(new[] { "文件结构", "读取", "下载与压缩包", "缓存", "环境", "Tray" },
+            empty.Sections.Select(section => section.Title).ToArray());
+        Assert.IsFalse(empty.Sections.Any(section => section.IsAvailable));
+        var session = Session([
+            Finding("mod.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
+            Finding("download.part", HealthIssueKind.DownloadResidue, HealthIssueSeverity.NoEffect),
+        ]);
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "文件结构").IsAvailable);
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
+        Assert.IsFalse(session.Sections.Single(section => section.Title == "Tray").IsAvailable);
+        session.SelectSeverity(HealthIssueSeverity.Risk);
+        Assert.IsFalse(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
+        Assert.AreEqual(6, session.Sections.Count);
+        session.ToggleIgnored(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.IsFalse(session.Sections.Any(section => section.IsAvailable));
+        session.ToggleShowIgnored();
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "文件结构").IsAvailable);
+    }
+
+    [TestMethod]
     [DataRow(null, true, true)]
     [DataRow(HealthIssueSeverity.Risk, true, false)]
     [DataRow(HealthIssueSeverity.Incomplete, false, true)]

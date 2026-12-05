@@ -26,6 +26,51 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthCheckTests
 {
     [TestMethod]
+    public Task HealthSectionNavigationScrollsWithoutFilteringAndFollowsViewport() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = Enumerable.Range(0, 60).Select(index => new HealthFile(Path.Combine(fixture.Root, $"download-{index}.part"))).ToArray();
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead,
+            Path.Combine(fixture.Root, "broken.package"), "")];
+        fixture.Environment = new([fixture.Root], ThumbnailCacheSize: 42);
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        window.Height = 460;
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Where(header => !header.IsFlatCard).Select(header => header.Key).ToArray())
+                model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var nav = (ListBox)page.FindName("HealthSectionNav");
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var before = model.HealthRows;
+            var button = Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "下载与压缩包" });
+            foreach (var point in new[] { new Point(1, 1), new Point(button.ActualWidth - 1, button.ActualHeight - 1) })
+                Assert.IsTrue(button.InputHitTest(point) is DependencyObject hit && (ReferenceEquals(hit, button) || button.IsAncestorOf(hit)));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WpfTestHost.LayoutAsync(window);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreSame(before, model.HealthRows);
+            Assert.IsTrue(model.IsAllHealthSeveritiesSelected);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+            var viewport = ResultListViewport.Capture(list)!;
+            Assert.IsTrue(viewport.Scroll.VerticalOffset > 0);
+            viewport.Scroll.ScrollToEnd();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(model.HealthRows.OfType<HealthSectionHeader>().Last().Title, ((HealthSectionLink)nav.SelectedItem).Title);
+            viewport.Scroll.ScrollToTop();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(model.HealthRows.OfType<HealthSectionHeader>().First().Title, ((HealthSectionLink)nav.SelectedItem).Title);
+            Assert.IsFalse(Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "Tray" }).IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public Task HealthStartAndRescanFollowSessionLifecycle() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();

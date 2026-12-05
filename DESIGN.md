@@ -109,7 +109,7 @@
 
 基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查范围小窗的 Tray 勾选使用原生复选框样式。
 
-健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 SemiBold 字体及靠上排列的三个图标，不另设健康页文件样式。
+健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 SemiBold 字体及靠上排列的三个图标，不另设健康页文件样式。文件名与 Tray 条目名共用 `CheckFileNameTextStyle`。
 
 未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
@@ -245,6 +245,8 @@
 | `CheckColumn48` | `48` |
 | `CheckColumn54` | `54` |
 
-`CheckChildInset`（20,6,0,6）用于 Tray 条目缩进，`CheckNoticeInset`（29,6,0,6）对齐说明与组头圆点，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
+`CheckChildInset`（33,6,0,6）使 Tray 条目名与共用文件名对齐，`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
 
-健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP）和 `HealthTitleInset`（左 20 DIP）对齐。`HealthPathInset` 为 24,0,16,0，`HealthRescanInset` 为 16,0,0,0，`HealthStartInset` 为 0,16,0,0。路径用 `CheckToolbarPathStyle` 与 `TailPathText`，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
+健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP）和 `HealthTitleInset`（左 21 DIP，含卡片 1 DIP 边框补偿）对齐。`HealthPathInset` 为 24,0,16,0，`HealthRescanInset` 为 16,0,0,0，`HealthStartInset` 为 0,16,0,0。路径用 `CheckToolbarPathStyle` 与 `TailPathText`，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
+
+板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（32 DIP）、`CheckNavigationGap`（上下 4 DIP）；图形复用 `CheckLineIconStyle`，16 DIP、1.2 DIP 描边。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
