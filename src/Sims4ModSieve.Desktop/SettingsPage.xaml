@@ -519,7 +519,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="208" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <Border Background="#F8F7F5" BorderBrush="#E7E4E0" BorderThickness="0,0,1,0">
             <StackPanel Margin="12,26,12,0" KeyboardNavigation.TabNavigation="Continue">
-                <TextBlock Text="设置" FontSize="19" FontWeight="SemiBold" Margin="10,0,0,28" />
+                <TextBlock Text="设置" FontSize="19" FontWeight="Normal" Margin="10,0,0,28" />
                 <RadioButton x:Name="FoldersSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="常规"
                              IsChecked="{Binding IsFoldersSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="folders">
                     <StackPanel Orientation="Horizontal">
@@ -824,7 +824,7 @@
                                         CornerRadius="{StaticResource RadiusM}"
                                         Padding="{StaticResource AboutUpdatePopupPadding}" PreviewKeyDown="AboutUpdatePopup_PreviewKeyDown">
                                     <StackPanel MaxWidth="{StaticResource AboutUpdatePopupMaxWidth}">
-                                        <TextBlock x:Name="AboutAvailableUpdateText" Text="{Binding AvailableUpdateText}" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="AboutAvailableUpdateText" Text="{Binding AvailableUpdateText}" FontWeight="Normal" />
                                         <TextBlock Text="{Binding CurrentVersionText}" Foreground="{StaticResource MutedBrush}"
                                                    Margin="{StaticResource AboutUpdatePopupVersionMargin}" />
                                         <ProgressBar Value="{Binding UpdateDownloadProgress, Mode=OneWay}" Height="{StaticResource AboutUpdatePopupProgressHeight}"

@@ -9,7 +9,7 @@
             <StackPanel>
                 <Line Style="{StaticResource HealthSectionDividerStyle}" Visibility="{Binding HasDivider, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <StackPanel Orientation="Horizontal" Margin="{StaticResource HealthSectionTitleMargin}">
-                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeSubtitle}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeSubtitle}" FontWeight="Normal" />
                     <TextBlock Text="{Binding ItemCountText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="{StaticResource HealthItemGap}" />
                 </StackPanel>
             </StackPanel>

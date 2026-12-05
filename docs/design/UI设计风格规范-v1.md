@@ -59,7 +59,7 @@
 - 内容上边距 90、下边距 40。
 - 水平布局比例为 `0.75* : 8* : 1.25*`，主内容占约 80%，并非严格居中，右侧留白更宽。
 - 展示标题「让 Mod 文件夹清晰可控」使用 35 号等线 Bold。
-- 副标题使用 16 号等线 SemiBold，暖灰色；上距 10，下距 34。
+- 副标题使用 16 号等线 Normal，暖灰色；上距 10，下距 34。
 - 两张功能卡片等宽，间距 20；卡片内边距 20。
 - 卡片高度为自身宽度的 `0.547`，最低 246。
 - 卡片内部图标、说明、动作三个区域按 `0.32 : 0.49 : 0.19` 分配空间。
@@ -144,23 +144,23 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 
 | 角色 | 字体 / 字重 | 当前典型字号 |
 |---|---|---|
-| 品牌资源 | Bahnschrift SemiBold，回退 Microsoft YaHei UI / SemiBold | 由使用位置决定 |
+| 品牌资源 | Bahnschrift SemiBold（字体名），回退 Microsoft YaHei UI / Normal | 由使用位置决定 |
 | 首页展示标题 | 等线 / Bold | 35 |
-| 首页功能卡标题 | Microsoft YaHei UI / SemiBold | 22 |
-| 工作区标题 | Microsoft YaHei UI / SemiBold | 18 |
-| 组标题 | Microsoft YaHei UI / SemiBold | 15 |
+| 首页功能卡标题 | Microsoft YaHei UI / Normal | 22 |
+| 工作区标题 | Microsoft YaHei UI / Normal | 18 |
+| 组标题 | Microsoft YaHei UI / Normal | 15 |
 | 导航 | Microsoft YaHei UI / Normal | 15 |
-| 首页副标题 / 说明 | 等线 / SemiBold | 16 / 14 |
+| 首页副标题 / 说明 | 等线 / Normal | 16 / 14 |
 | 数据、路径、统计 | Segoe UI Variable Text，回退等线 / Normal | 10–12，路径通常 11 |
-| 文件名 | 重复检测沿用数据字体；冲突结果继承界面字体 / SemiBold | 重复检测继承控件字号；冲突结果显式为 12 |
-| 结果组编号 | 继承界面字体 / SemiBold | 11 |
+| 文件名 | 重复检测沿用数据字体；冲突结果继承界面字体 / Normal | 重复检测继承控件字号；冲突结果显式为 12 |
+| 结果组编号 | 继承界面字体 / Normal | 11 |
 | 冲突页技术值 | 继承界面字体 / Normal | 10 |
-| 当前 Mods 标题 | Microsoft YaHei UI / SemiBold | 12 |
+| 当前 Mods 标题 | Microsoft YaHei UI / Normal | 12 |
 | 「选择 / 更改」 | 继承界面字体 / Normal | 12 |
-| 小标签 / 建议保留 | 当前字体 / SemiBold | 10 |
+| 小标签 / 建议保留 | 当前字体 / Normal | 10 |
 | 删除确认正文 | Microsoft YaHei UI / Normal | 14 |
 
-`BodyTextStyle` 当前是等线 SemiBold，并不是 Normal；不要凭样式名字推断字重。部分按钮及文本沿用默认字号，后续显式提取字号时先核对渲染，避免隐性变大。
+界面只用 Normal 和 Bold 两档字重，不用 SemiBold／DemiBold：等线、微软雅黑没有半粗字面，WPF 会把 SemiBold 就近渲染成 Bold，结果满屏粗体（12-05 实测）。层级靠字号和颜色区分，确需强调才用 Bold；仓库守护检查 B7 会拦截 SemiBold。设置页标题用随程序提供的单字面字体，字重写 Normal 也会用那一个字面。部分按钮及文本沿用默认字号，后续显式提取字号时先核对渲染，避免隐性变大。
 
 `BrandTextStyle` 与紫色晶锥 `BrandMarkImage` 已存在于资源中，但当前首页正文没有展示品牌字标。不要因资源存在，就自行新增一块品牌横幅。
 
@@ -183,7 +183,7 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 
 | 类型 | 当前样式 | 用法与尺寸 |
 |---|---|---|
-| 主动作 | `PrimaryButtonStyle` | 紫底白字，圆角 4，默认 Padding `18,10`，SemiBold |
+| 主动作 | `PrimaryButtonStyle` | 紫底白字，圆角 4，默认 Padding `18,10`，Normal |
 | 次动作 | `SecondaryButtonStyle` | 暖灰底深字；「添加」「清空勾选」「取消扫描」「删除所选」 |
 | 轻量操作 | `HeaderBackButtonStyle` | 无底色、灰字；「返回」及局部操作的基类 |
 | 顶部导航 | `HeaderNavButtonStyle` | 透明底、Normal；悬停紫字；`Tag="True"` 时紫色表示当前页 |

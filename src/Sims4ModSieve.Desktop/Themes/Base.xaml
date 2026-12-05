@@ -136,7 +136,7 @@
 
         <Style x:Key="BrandTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Bahnschrift SemiBold, Microsoft YaHei UI" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
 
         <Style x:Key="DisplayTextStyle" TargetType="TextBlock">
@@ -146,18 +146,18 @@
 
         <Style x:Key="SectionTitleTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
 
         <Style x:Key="SettingsTitleTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="/Sims4ModSieve;component/Assets/Fonts/#Sims4ModSieve Settings Title, Microsoft YaHei UI" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeLarge}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
 
         <Style x:Key="BodyTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="等线" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
 
         <Style x:Key="DataTextStyle" TargetType="TextBlock">
@@ -166,7 +166,7 @@
         </Style>
 
         <Style x:Key="FileNameTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DataTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
         </Style>
 
         <Style TargetType="Window">
@@ -189,7 +189,7 @@
             <Setter Property="Background" Value="{StaticResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="18,10" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Cursor" Value="Arrow" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -236,7 +236,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -670,7 +670,7 @@
         <Style x:Key="ConflictProblemGroupLabelStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Margin" Value="0,0,9,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>

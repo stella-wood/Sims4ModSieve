@@ -63,7 +63,7 @@
 <GridLength x:Key="CheckColumn54">54</GridLength>
 <Style x:Key="CheckFileNameTextStyle" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="等线" /><Setter Property="FontSize" Value="{StaticResource CheckSize14}" />
-    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="FontWeight" Value="Normal" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
 </Style>
 <Style TargetType="local:CheckFileRow"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
             <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}"
@@ -170,9 +170,9 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <Ellipse x:Name="StateDot" Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
-                        <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
+                        <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Normal" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
                         <WrapPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="Title" Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold" ToolTip="{Binding Tooltip, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="Title" Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="Normal" ToolTip="{Binding Tooltip, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding CountText, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
                         </WrapPanel>
                     </Grid>
@@ -200,12 +200,12 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="检查范围" FontSize="{StaticResource CheckSize18}" FontWeight="SemiBold" />
+                            <TextBlock Text="检查范围" FontSize="{StaticResource CheckSize18}" FontWeight="Normal" />
                             <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness12_7}" />
                         </Grid>
                         <Border Grid.Row="1" Margin="{StaticResource CheckThickness0_16_0_12}" Padding="{StaticResource CheckThickness12}" Background="{StaticResource CheckBrushEAE7E2}" CornerRadius="{StaticResource CheckCornerRadius4}">
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0"><TextBlock Text="当前 Mods 文件夹" FontSize="{StaticResource CheckSize12}" FontWeight="SemiBold" /><TextBlock Text="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="不可访问" FontSize="{StaticResource CheckSize10}" Foreground="{StaticResource CheckBrush9A6A32}" Visibility="{Binding RootWarning, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
+                                <StackPanel Grid.Column="0"><TextBlock Text="当前 Mods 文件夹" FontSize="{StaticResource CheckSize12}" FontWeight="Normal" /><TextBlock Text="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="不可访问" FontSize="{StaticResource CheckSize10}" Foreground="{StaticResource CheckBrush9A6A32}" Visibility="{Binding RootWarning, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
                                 <Button Grid.Column="1" Content="{Binding RootActionText, RelativeSource={RelativeSource TemplatedParent}}" Command="{Binding ChangeRootCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}" Foreground="{StaticResource CheckBrushA892C5}" FontSize="{StaticResource CheckSize12}" FontWeight="Normal" />
                             </Grid>
                         </Border>
@@ -213,7 +213,7 @@
                             <ListBox.ItemTemplate><DataTemplate>
                                 <Grid Margin="{StaticResource CheckThickness0_0_0_10}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <CheckBox Margin="{StaticResource CheckThickness0_3_10_0}" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanEditSources, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" />
-                                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="{StaticResource CheckBrush9A6A32}" FontSize="{StaticResource CheckSize10}" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
+                                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="Normal" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="{StaticResource CheckBrush9A6A32}" FontSize="{StaticResource CheckSize10}" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
                                     <Button Grid.Column="2" Content="更改" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}"
                                         Command="{Binding ChangePathCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}"
                                         AutomationProperties.Name="更改路径" Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
