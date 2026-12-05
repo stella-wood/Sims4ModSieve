@@ -745,5 +745,6 @@
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
             <Setter Property="StrokeThickness" Value="{StaticResource HealthIconStroke}" /><Setter Property="IsHitTestVisible" Value="False" />
         </Style>
+        <Thickness x:Key="HealthSelectionGap">0,0,8,0</Thickness>
     </Application.Resources>
 </Application>

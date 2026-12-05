@@ -248,6 +248,72 @@ public sealed class HealthResultSessionTests
         Assert.AreEqual(1, session.Rows.OfType<HealthTrayEntryRow>().Count());
     }
 
+    [TestMethod]
+    public void HealthSelectionDeduplicatesSynchronizesAndDropsFilteredFiles()
+    {
+        var first = Finding("same.package", HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal);
+        var second = first with { Kind = HealthIssueKind.ExcessiveDepth, Code = "depth" };
+        var archive = Finding("archive.zip", HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk);
+        var session = Session(first, second, archive);
+        foreach (var key in session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+            session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+        session.SetMultiSelect(true);
+        var rows = session.Rows.OfType<HealthFindingRow>().ToArray();
+        session.SetSelected(rows.First(row => row.Issue.Path == first.Path), true);
+        Assert.AreEqual(1, session.SelectedCount);
+        Assert.IsTrue(rows.Where(row => row.Issue.Path == first.Path).All(row => row.Selection.IsSelected == true));
+        session.SetSelected(rows.Single(row => row.Issue == archive), true);
+        Assert.AreEqual(2, session.SelectedCount);
+        session.SelectSeverity(HealthIssueSeverity.Abnormal);
+        Assert.AreEqual(1, session.SelectedCount);
+        Assert.AreEqual(first.Path, session.SelectedIssues.Single().Path);
+        session.SelectSeverity(null);
+        Assert.IsFalse(session.Rows.OfType<HealthFindingRow>().Single(row => row.Issue == archive).Selection.IsSelected == true);
+        session.SetMultiSelect(false);
+        Assert.AreEqual(0, session.SelectedCount);
+        Assert.IsTrue(session.Rows.OfType<HealthFindingRow>().All(row => row.Selection.IsSelected != true));
+    }
+
+    [TestMethod]
+    [DataRow("mod.package", HealthIssueKind.EmptyPackage, HealthTargetKind.File, true)]
+    [DataRow("mod.ts4script", HealthIssueKind.EmptyScript, HealthTargetKind.File, true)]
+    [DataRow("archive.7z", HealthIssueKind.UnextractedArchive, HealthTargetKind.File, true)]
+    [DataRow("download.part", HealthIssueKind.DownloadResidue, HealthTargetKind.File, true)]
+    [DataRow("empty", HealthIssueKind.EmptyDirectory, HealthTargetKind.Directory, false)]
+    [DataRow("localthumbcache.package", HealthIssueKind.ThumbnailCache, HealthTargetKind.Environment, false)]
+    [DataRow("OneDrive", HealthIssueKind.OneDriveSource, HealthTargetKind.Environment, false)]
+    public void HealthSelectionOnlyAcceptsApprovedFileTypes(string name, HealthIssueKind kind, HealthTargetKind target, bool selectable)
+    {
+        var issue = Finding(name, kind, HealthIssueSeverity.Risk) with { TargetKind = target };
+        var session = Session(issue);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        session.SetMultiSelect(true);
+        var row = session.Rows.OfType<HealthFindingRow>().Single();
+        Assert.AreEqual(selectable, row.IsSelectableFile);
+        session.SetSelected(row, true);
+        Assert.AreEqual(selectable ? 1 : 0, session.SelectedCount);
+    }
+
+    [TestMethod]
+    public void HealthSelectionSurvivesCollapseAndOnlySuccessfulDeletionClearsSelection()
+    {
+        var first = Finding("a.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
+        var second = Finding("b.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
+        var session = Session(first, second);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        session.SetMultiSelect(true);
+        foreach (var row in session.Rows.OfType<HealthFindingRow>()) session.SetSelected(row, true);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.AreEqual(2, session.SelectedCount);
+        session.ApplyDeletedPaths([first.Path]);
+        Assert.AreEqual(second.Path, session.SelectedIssues.Single().Path);
+        session.ApplyRestoredPaths([first.Path]);
+        Assert.AreEqual(1, session.SelectedCount);
+        session.ToggleIgnored(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.AreEqual(0, session.SelectedCount);
+        Assert.IsFalse(new HealthResultSession().IsMultiSelect);
+    }
+
     private static HealthResultSession Session(params HealthIssue[] issues)
     {
         var session = new HealthResultSession();

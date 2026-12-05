@@ -14,7 +14,12 @@ internal sealed class HealthScopeSource(string kind, string? path, bool enabled)
     public string? Path
     {
         get => path;
-        set { if (SetProperty(ref path, value)) OnPropertiesChanged(nameof(DisplayPath), nameof(AvailabilityText)); }
+        set
+        {
+            if (!SetProperty(ref path, value)) return;
+            if (Kind == "Mods") IsEnabled = true;
+            OnPropertiesChanged(nameof(DisplayPath), nameof(AvailabilityText));
+        }
     }
     public string DisplayPath => Path ?? "未设置";
     public bool IsEnabled { get => enabled; set => SetProperty(ref enabled, value); }
@@ -36,7 +41,11 @@ internal sealed class HealthScopeDraft
         {
             if (value is not HealthScopeSource source) return;
             var path = picker.PickFolder("选择" + source.Kind, source.Path);
-            if (path is not null) source.Path = path;
+            if (path is not null)
+            {
+                source.Path = path;
+                if (source.Kind == "Mods") source.IsEnabled = true;
+            }
         });
         AddCommand = new(_ =>
         {

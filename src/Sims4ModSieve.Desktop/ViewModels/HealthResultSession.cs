@@ -10,6 +10,12 @@ internal enum HealthRunState { Initial, Scanning, Complete, Cancelled, Failed }
 internal sealed class HealthResultSession
 {
     private readonly List<(HealthGroupHeader Header, HealthFindingRow[] Findings)> groups = [];
+    private readonly HashSet<string> selectedPaths = new(StringComparer.OrdinalIgnoreCase);
+    public bool IsMultiSelect { get; private set; }
+    public int SelectedCount => selectedPaths.Count;
+    public IReadOnlyList<HealthIssue> SelectedIssues => Report?.Issues.Where(issue => selectedPaths.Contains(issue.Path))
+        .DistinctBy(issue => issue.Path, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+
     private string[] sourceRoots = [];
     private bool trayExpanded;
     private IReadOnlyList<HealthTrayEntryRow> trayEntries = [];
@@ -165,6 +171,34 @@ internal sealed class HealthResultSession
         return Rows.OfType<HealthGroupHeader>().FirstOrDefault(row => row.GroupIndex == header.GroupIndex);
     }
 
+    public void SetMultiSelect(bool value)
+    {
+        IsMultiSelect = value;
+        if (!value) selectedPaths.Clear();
+        SyncSelectionRows();
+    }
+
+    public bool IsSelected(HealthIssue issue) => IsMultiSelect && selectedPaths.Contains(issue.Path);
+
+    public void SetSelected(HealthFindingRow row, bool selected)
+    {
+        if (!IsMultiSelect || !row.IsSelectableFile || !Rows.Any(current => ReferenceEquals(current, row))) return;
+        if (selected) selectedPaths.Add(row.Issue.Path); else selectedPaths.Remove(row.Issue.Path);
+        SyncSelectionRows();
+    }
+
+    public void DeselectPaths(IEnumerable<string> paths)
+    {
+        selectedPaths.ExceptWith(paths);
+        SyncSelectionRows();
+    }
+
+    private void SyncSelectionRows()
+    {
+        foreach (var (_, findings) in groups)
+            foreach (var row in findings) row.Selection.IsSelected = selectedPaths.Contains(row.Issue.Path);
+    }
+
     public void CaptureSources(IEnumerable<string> paths) => sourceRoots = paths
         .Select(Path.TrimEndingDirectorySeparator).OrderByDescending(path => path.Length).ToArray();
 
@@ -194,6 +228,7 @@ internal sealed class HealthResultSession
     private void RebuildRows()
     {
         var rows = new List<object>();
+        var selectablePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (header, allFindings) in groups)
         {
             if (SeverityFilter is { } severity && header.Severity != severity) continue;
@@ -208,6 +243,7 @@ internal sealed class HealthResultSession
                     CurrentPath = CurrentPath(row.Issue),
                     DisplayPath = RelativePath(CurrentPath(row.Issue)),
                 }).ToArray();
+            selectablePaths.UnionWith(findings.Where(row => row.IsSelectableFile).Select(row => row.Issue.Path));
             var hasDuplicates = findings.Length != allFindings.Length;
             if (findings.Length == 0) continue;
             var count = findings.Select(row => row.Issue.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
@@ -256,6 +292,8 @@ internal sealed class HealthResultSession
             if (showTrayEntries && trayExpanded) projected.AddRange(trayEntries);
             if (showTrayNotices) projected.AddRange(trayNotices);
         }
+        selectedPaths.IntersectWith(selectablePaths);
+        SyncSelectionRows();
         Rows = projected;
     }
 
@@ -301,6 +339,7 @@ public sealed record HealthSectionHeader(string Title, int Count, bool HasDivide
 
 public sealed record HealthTrayHeader(int Count = 0, bool IsExpanded = false, HealthIssueSeverity Severity = HealthIssueSeverity.Risk)
 {
+    public string Key => "health/tray";
     public string Title => "可能缺少 CC 或资料片";
     public string ItemCountText => $"{Count} 条目";
     public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + "Tray " + Title;
@@ -357,7 +396,7 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
     public string GroupLabel => $"第 {GroupIndex} 组";
     public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + GroupLabel + " " + Title + " " + SeverityLabel;
     public string ItemCountText => SizeText ?? $"{Count} " + (Kind == HealthIssueKind.EmptyDirectory ? "文件夹"
-        : Kind is HealthIssueKind.OneDriveSource or HealthIssueKind.ScanScope ? "位置" : "文件");
+        : Kind is HealthIssueKind.OneDriveSource or HealthIssueKind.ScanScope ? "项" : "文件");
     public string SeverityLabel => Severity switch
     {
         HealthIssueSeverity.Abnormal => "异常",
@@ -369,6 +408,10 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
 
 public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
 {
+    public ConflictSelectionCell Selection { get; init; } = new();
+    public bool IsSelectableFile => Issue.TargetKind == HealthTargetKind.File
+        && (Path.GetExtension(Issue.Path).ToLowerInvariant() is ".package" or ".ts4script"
+            || Issue.Kind is HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive);
     public bool IsIgnored { get; init; }
     public bool IsDisabled { get; init; }
     public bool IsFileIgnored { get; init; }

@@ -52,11 +52,14 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
             <Border x:Name="HealthFileSurface" Style="{StaticResource HealthFileSurfaceStyle}" ToolTip="{Binding CurrentPath}"
-                    AutomationProperties.Name="{Binding Issue.Summary}" Focusable="True" ContextMenuOpening="HealthContextMenu_Opening">
+                    AutomationProperties.Name="{Binding Issue.Summary}" Focusable="True" ContextMenuOpening="HealthContextMenu_Opening" MouseLeftButtonUp="HealthFileSurface_MouseLeftButtonUp">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <CheckBox x:Name="HealthFileSelection" IsChecked="{Binding Selection.IsSelected, Mode=OneWay}" Visibility="Collapsed"
+                              IsEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              Click="HealthFileSelection_Click" VerticalAlignment="Center" Margin="{StaticResource HealthSelectionGap}" AutomationProperties.Name="{Binding FileName}" />
+                    <StackPanel Grid.Column="1">
                         <WrapPanel>
                             <TextBlock x:Name="FindingName" Text="{Binding FileName}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" />
                             <TextBlock x:Name="FindingSummary" Text="{Binding Issue.Summary}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource HealthItemGap}" TextWrapping="Wrap" />
@@ -65,7 +68,7 @@
                         <TextBlock x:Name="FindingPath" Text="{Binding DisplayPath}" ToolTip="{Binding CurrentPath}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
                         <TextBlock x:Name="FindingEntry" Text="{Binding Issue.EntryName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Issue.EntryName}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource HealthItemGap}">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="{StaticResource HealthItemGap}">
                         <Button Style="{StaticResource ConflictRowActionStyle}" Command="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Issue}" ToolTip="打开所在文件夹" AutomationProperties.Name="打开所在文件夹">
                             <Path Style="{StaticResource HealthLineIconStyle}" Data="M2,4 H7 L9,6 H14 V13 H2 Z" />
                         </Button>
@@ -79,6 +82,10 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
+                <MultiDataTrigger><MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding DataContext.IsHealthMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                    <Condition Binding="{Binding IsSelectableFile}" Value="True" />
+                </MultiDataTrigger.Conditions><Setter TargetName="HealthFileSelection" Property="Visibility" Value="Visible" /></MultiDataTrigger>
                 <DataTrigger Binding="{Binding Issue.EntryName}" Value="{x:Null}"><Setter TargetName="FindingEntry" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsFlatCard}" Value="True">
                     <Setter TargetName="FindingSummary" Property="Visibility" Value="Collapsed" />
@@ -176,11 +183,27 @@
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="{StaticResource HealthZeroInset}">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="{StaticResource HealthResultsHeaderMargin}">
-                    <TextBlock Text="{Binding HealthStatus}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-                    <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}" />
-                </StackPanel>
-                    <Grid Grid.Row="1" ClipToBounds="True">
+                <DockPanel Panel.ZIndex="1" Margin="{StaticResource HealthResultsHeaderMargin}">
+                    <ToggleButton x:Name="HealthMultiSelectButton" DockPanel.Dock="Right" Content="{Binding HealthMultiSelectText}" IsChecked="{Binding IsHealthMultiSelect, Mode=TwoWay}" IsEnabled="{Binding CanEditHealthSelection}" Style="{StaticResource ConflictMultiSelectToggleStyle}" AutomationProperties.Name="{Binding HealthMultiSelectText}" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding HealthStatus}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                        <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsHealthMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="{Binding HealthSelectionText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                        <Button Content="删除" Command="{Binding DeleteSelectedHealthFilesCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="删除所选健康文件" />
+                        <Button Content="禁用" Command="{Binding DisableSelectedHealthFilesCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="禁用所选健康文件" />
+                        <Button Content="忽略" Command="{Binding IgnoreSelectedHealthFilesCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="忽略所选健康文件" />
+                    </StackPanel>
+                </DockPanel>
+                    <Grid x:Name="HealthResultsBody" ClipToBounds="True">
+                        <Grid.Style><Style TargetType="Grid">
+                            <Setter Property="Grid.Row" Value="0" /><Setter Property="Grid.RowSpan" Value="2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHealthMultiSelect}" Value="True"><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.RowSpan" Value="1" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsHealthScanning}" Value="True"><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.RowSpan" Value="1" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style></Grid.Style>
                         <ListBox x:Name="HealthRowsList" Padding="{StaticResource ConflictResultsListPadding}" ItemsSource="{Binding HealthRows}"
                                  Style="{StaticResource VirtualListBoxStyle}" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="健康检查结果" />
                         <TextBlock Text="{Binding HealthPlaceholderText}" Foreground="{StaticResource MutedBrush}"

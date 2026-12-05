@@ -46,6 +46,20 @@ public partial class HealthPage : UserControl
 
     private void ResultAction_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
 
+    private void HealthFileSelection_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel model && sender is CheckBox { DataContext: HealthFindingRow row } box)
+            model.SetHealthFileSelected(row, box.IsChecked == true);
+    }
+
+    private void HealthFileSurface_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { IsHealthMultiSelect: true, IsBusy: false } model
+            || sender is not Border { DataContext: HealthFindingRow { IsSelectableFile: true } row }) return;
+        model.SetHealthFileSelected(row, row.Selection.IsSelected != true);
+        e.Handled = true;
+    }
+
     private void HealthGroupContextMenu_Opening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not StackPanel { DataContext: HealthGroupHeader header, ContextMenu: { } menu }
@@ -68,17 +82,18 @@ public partial class HealthPage : UserControl
             { Header = text, Command = command, CommandParameter = row.Issue, Style = (Style)FindResource("FileMenuItemStyle") });
         Add("打开所在文件夹", model.OpenHealthFolderCommand);
         Add("复制路径", model.CopyHealthPathCommand);
+        var batch = model.HealthActionAppliesToSelection(row);
         if (row.CanOfferDelete)
         {
             menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-            if (row.CanOfferFileActions && System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
-                Add(row.DisableMenuText, model.ToggleHealthFileEnabledCommand);
-            Add("删除", model.DeleteHealthFileCommand);
+            if (batch || row.CanOfferFileActions && System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
+                Add(batch ? "禁用所选" : row.DisableMenuText, model.ToggleHealthFileEnabledCommand);
+            Add(batch ? "删除所选" : "删除", model.DeleteHealthFileCommand);
         }
         if (row.Issue.TargetKind != HealthTargetKind.Directory)
         {
             menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-            Add(row.IgnoreMenuText, model.IgnoreHealthCommand);
+            Add(batch ? "忽略所选" : row.IgnoreMenuText, model.IgnoreHealthCommand);
         }
     }
 

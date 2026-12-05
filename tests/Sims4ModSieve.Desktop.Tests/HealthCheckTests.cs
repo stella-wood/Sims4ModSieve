@@ -135,6 +135,185 @@ public sealed class HealthCheckTests
         finally { window.Close(); }
     });
 
+    [TestMethod]
+    public Task HealthMultiSelectIsIndependentAndClearsOnFilterAndNewScan() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "bad.package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "")];
+        var model = fixture.CreateModel();
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(), true);
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.AreEqual(0, model.ConflictSelectedCount);
+        Assert.IsTrue(model.CanRunHealthSelectionAction);
+        model.SelectHealthSeverity(HealthIssueSeverity.Risk);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        Assert.IsFalse(model.DeleteSelectedHealthFilesCommand.CanExecute(null));
+        await model.StartHealthScanCommand.ExecuteAsync();
+        Assert.IsFalse(model.IsHealthMultiSelect);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+    });
+
+    [TestMethod]
+    public Task HealthBatchDeleteKeepsChangedFileSelectedAndUndoRestoresOnlySuccessfulFiles() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var first = Path.Combine(fixture.Root, "one.zip");
+        var second = Path.Combine(fixture.Root, "two.zip");
+        File.WriteAllText(first, "original");
+        File.WriteAllText(second, "original");
+        fixture.Packages.Files = [new(first), new(second)];
+        var bin = new HealthRecycleBin();
+        var dialogs = new HealthDialogs();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess(),
+            new FileManagementStore(Path.Combine(fixture.Root, "history"))), dialogs: dialogs);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        File.WriteAllText(second, "changed after scan and larger");
+        await model.DeleteSelectedHealthFilesCommand.ExecuteAsync();
+        CollectionAssert.AreEqual(new[] { first }, bin.Deleted);
+        Assert.IsFalse(File.Exists(first));
+        Assert.IsTrue(File.Exists(second));
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        StringAssert.Contains(model.HealthActionErrorText, "发生变化");
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(first));
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.AreEqual(2, model.HealthRows.OfType<HealthFindingRow>().Count());
+    });
+
+    [TestMethod]
+    public Task HealthBatchDisableExplainsArchiveAndMissingIdentityAndOnlyRenamesValidMod() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var package = Path.Combine(fixture.Root, "mod.package");
+        var archive = Path.Combine(fixture.Root, "archive.zip");
+        var missing = Path.Combine(fixture.Root, "missing.package");
+        File.WriteAllText(package, "temporary invalid package");
+        File.WriteAllText(archive, "temporary archive");
+        fixture.Packages.Files = [new(archive)];
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, package, ""),
+            new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, missing, "")];
+        var model = fixture.CreateModel(dialogs: new HealthDialogs());
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        Assert.IsTrue(model.DisableSelectedHealthFilesCommand.CanExecute(null));
+        await model.DisableSelectedHealthFilesCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(package + ".off"));
+        Assert.IsTrue(File.Exists(archive));
+        Assert.AreEqual(2, model.HealthSelectedCount);
+        StringAssert.Contains(model.HealthActionErrorText, "只有 package 和 ts4script");
+        StringAssert.Contains(model.HealthActionErrorText, "可靠的文件身份");
+    });
+
+    [TestMethod]
+    public Task HealthBatchIgnorePersistsAndUnignoreUsesIndependentSelection() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var paths = new[] { Path.Combine(fixture.Root, "one.zip"), Path.Combine(fixture.Root, "two.zip") };
+        fixture.Packages.Files = paths.Select(path => new HealthFile(path)).ToArray();
+        var store = new FileManagementStore(Path.Combine(fixture.Root, "management"));
+        var model = fixture.CreateModel(dialogs: new HealthDialogs(), management: store);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        CollectionAssert.AreEquivalent(paths, store.Load().Ignored.Select(record => record.Path).ToArray());
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        model.ToggleShowIgnoredHealthCommand.Execute(null);
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        Assert.AreEqual(0, store.Load().Ignored.Count);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        Assert.AreEqual(0, model.ConflictSelectedCount);
+    });
+
+    [TestMethod]
+    public Task HealthMultiSelectClicksToggleOnceAndExcludeEmptyDirectories() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = [new(Path.Combine(fixture.Root, "archive.zip"))];
+        fixture.Packages.EmptyDirectory = Path.Combine(fixture.Root, "empty");
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+                model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+            WpfTestHost.PlaceOnScreen(window);
+            await WpfTestHost.LayoutAsync(window);
+            var toggle = Descendants<System.Windows.Controls.Primitives.ToggleButton>(window).Single(button => button.Name == "HealthMultiSelectButton");
+            await WpfTestHost.ClickAsync(toggle);
+            Assert.IsTrue(model.IsHealthMultiSelect);
+            var boxes = Descendants<CheckBox>(window).Where(box => box.Name == "HealthFileSelection" && box.IsVisible).ToArray();
+            Assert.AreEqual(1, boxes.Length);
+            Assert.AreEqual(HealthIssueKind.UnextractedArchive, ((HealthFindingRow)boxes[0].DataContext).Issue.Kind);
+            await WpfTestHost.ClickAsync(boxes[0]);
+            Assert.AreEqual(1, model.HealthSelectedCount);
+            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface"
+                && border.DataContext is HealthFindingRow { Issue.Kind: HealthIssueKind.UnextractedArchive });
+            await WpfTestHost.ClickAsync(Descendants<TextBlock>(surface).Single(text => text.Name == "FindingName"));
+            Assert.AreEqual(0, model.HealthSelectedCount);
+            await WpfTestHost.ClickAsync(boxes[0]);
+            await WpfTestHost.ClickAsync(toggle);
+            Assert.IsFalse(model.IsHealthMultiSelect);
+            Assert.AreEqual(0, model.HealthSelectedCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthBatchDeleteCancelPreservesAllFilesAndSelection() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "archive.zip");
+        File.WriteAllText(path, "keep on cancel");
+        fixture.Packages.Files = [new(path)];
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess(),
+            new FileManagementStore(Path.Combine(fixture.Root, "history"))), dialogs: new HealthDialogs { Confirm = false });
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(), true);
+        await model.DeleteSelectedHealthFilesCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(path));
+        Assert.AreEqual(0, bin.Deleted.Count);
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.IsFalse(model.CanUndoHealthDelete);
+    });
+
+    [TestMethod]
+    public Task ScopeDraftCanUncheckNewModsAfterChoosingPath() => WpfTestHost.RunAsync(() =>
+    {
+        using var fixture = new Fixture();
+        using var temp = new TempDirectory();
+        var model = fixture.CreateModel();
+        var draft = model.CreateHealthScopeDraft();
+        var mods = draft.Sources.Single(source => source.Kind == "Mods");
+        mods.IsEnabled = false;
+        mods.Path = temp.CreateDirectory("new-mods");
+        Assert.IsTrue(mods.IsEnabled);
+        mods.IsEnabled = false;
+        Assert.IsTrue(model.ApplyHealthScope(draft));
+        Assert.IsFalse(model.ConflictSources.Single(source => source.Path == mods.Path).IsEnabled);
+        return Task.CompletedTask;
+    });
+
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 

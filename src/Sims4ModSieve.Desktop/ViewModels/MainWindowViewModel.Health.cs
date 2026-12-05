@@ -109,7 +109,6 @@ public sealed partial class MainWindowViewModel
             // 检查页更改 Mods 会加入或启用新位置，旧来源仍保留。
             var old = ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, mods.OriginalPath ?? ""));
             if (old is not null) desired.Add((old.Path, old.IsEnabled));
-            desired = desired.Select(source => PathRulesEqual(source.Path, normalizedMods) ? (source.Path, true) : source).ToList();
         }
         var byPath = desired.GroupBy(source => source.Path, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Any(source => source.Enabled), StringComparer.OrdinalIgnoreCase);
@@ -128,9 +127,16 @@ public sealed partial class MainWindowViewModel
 
     private void InitializeHealth()
     {
-        DeleteHealthFileCommand = new(value => HealthFileActionTask = DeleteHealthFileAsync(value));
-        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = ToggleHealthFileEnabledAsync(value));
-        IgnoreHealthCommand = new(ToggleHealthIgnored);
+        InitializeHealthSelection();
+        DeleteHealthFileCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
+            ? DeleteSelectedHealthFilesAsync() : DeleteHealthFileAsync(value));
+        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
+            ? DisableSelectedHealthFilesAsync() : ToggleHealthFileEnabledAsync(value));
+        IgnoreHealthCommand = new(value =>
+        {
+            if (HealthActionAppliesToSelection(value)) IgnoreSelectedHealthFiles();
+            else ToggleHealthIgnored(value);
+        });
         ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); RefreshHealthResults(); });
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
             _ => FailHealthSession(healthSession), () => !IsBusy
@@ -348,6 +354,7 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshHealthResults()
     {
+        RefreshHealthSelection();
         OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
             nameof(IsHealthComplete), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
