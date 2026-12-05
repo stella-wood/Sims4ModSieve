@@ -1,13 +1,15 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=System.Runtime"
  xmlns:local="clr-namespace:Sims4ModSieve.Desktop">
+<ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="Base.xaml" />
+</ResourceDictionary.MergedDictionaries>
 <Thickness x:Key="CheckThickness0_0_11_0">0,0,11,0</Thickness>
 <Thickness x:Key="CheckThickness0_0_10_0">0,0,10,0</Thickness>
 <Thickness x:Key="CheckThickness8_1_0_0">8,1,0,0</Thickness>
 <Thickness x:Key="CheckThickness10_3_0_0">10,3,0,0</Thickness>
 <Thickness x:Key="CheckThickness8_0_0_0">8,0,0,0</Thickness>
 <Thickness x:Key="CheckThickness18_0_0_0">18,0,0,0</Thickness>
-<Thickness x:Key="CheckThickness0">0</Thickness>
 <Thickness x:Key="CheckThickness20_0_0_12">20,0,0,12</Thickness>
 <Thickness x:Key="CheckThickness5_1">5,1</Thickness>
 <Thickness x:Key="CheckThickness12_10_10_10">12,10,10,10</Thickness>
@@ -48,7 +50,6 @@
 <sys:Double x:Key="CheckSize48">48</sys:Double>
 <sys:Double x:Key="CheckSize54">54</sys:Double>
 <Thickness x:Key="CheckThickness12_10_16_10">12,10,16,10</Thickness>
-<Thickness x:Key="CheckThickness1">1</Thickness>
 <GridLength x:Key="CheckColumn14">14</GridLength>
 <GridLength x:Key="CheckColumn10">10</GridLength>
 <GridLength x:Key="CheckColumn11">11</GridLength>
@@ -292,6 +293,4 @@
     </ControlTemplate></Setter.Value></Setter>
 </Style>
 <Thickness x:Key="ConflictOverviewActionInset">-9,0,0,0</Thickness>
-<Thickness x:Key="CheckEntranceActionPadding">9,5</Thickness>
-<Thickness x:Key="CheckFileNameTargetInset">-10,-5,0,-5</Thickness>
 </ResourceDictionary>

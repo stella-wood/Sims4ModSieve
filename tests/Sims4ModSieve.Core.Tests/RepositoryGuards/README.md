@@ -13,6 +13,7 @@ dotnet test tests/Sims4ModSieve.Core.Tests -c Release --no-restore --nologo -m:1
 | B3_XamlColorsUseTokens | XamlGuard.cs | XML 检查 XAML 属性、Setter 和属性元素中的十六进制色值；仅资源集合内带 x:Key 的 Color/画刷定义允许字面值，资源字典里的 Style/模板仍检查。 |
 | B4_RunTextBindingsHaveExplicitMode | XamlGuard.cs | 检查 Run.Text 的标记扩展和对象形式绑定是否显式指定 Mode，嵌套 Converter 绑定的 Mode 不能代替外层绑定的 Mode。 |
 | B5_MarkdownLocalLinksExist | MarkdownLinkGuard.cs | 检查 Markdown 内联链接、图片、引用定义、HTML a/img 的相对目标；逐级核对大小写。支持 GitHub 标题锚点（含重复标题、Setext 标题）、HTML id/name、文件行号锚点及 URL 编码。 |
+| B6_ThemeStaticResourcesAreSelfContained | ThemeResourceGuard.cs | 扫描 Themes/*.xaml 的 StaticResource（含嵌套标记扩展与对象形式），键必须定义在本文件或其递归 MergedDictionaries 引用的文件中；不借用 App 或兄弟字典的资源。检查合并路径大小写、缺失文件和循环引用。 |
 
 扫描排除隐藏目录、bin、obj、artifacts、TestResults、spikes 和目录符号链接，不读取凭据或构建产物。B5 仍会核对链接指向的文件是否存在；链接指向被排除的目录不代表自动豁免。外部 http(s) 链接不联网检查，代码块、行内代码和注释中的示例不算链接。其他非文件协议（例如 mailto）不检查目标；file 协议、本机绝对路径、仓库外路径均拒绝。
 

@@ -210,6 +210,80 @@ public sealed class GuardDetectionTests
 
     private static string Xaml(string content) => "<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n" + content + "\n</Window>";
 
+    [TestMethod]
+    public void ThemeResourceGuardRejectsAppAndSiblingResources()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("App.xaml", Xaml("""
+            <Window.Resources><ResourceDictionary>
+              <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Base.xaml" />
+                <ResourceDictionary Source="Themes/CheckResults.xaml" />
+              </ResourceDictionary.MergedDictionaries>
+              <Style x:Key="DataTextStyle" />
+            </ResourceDictionary></Window.Resources>
+            """));
+        repository.Write("Themes/Base.xaml", Theme("<Style x:Key='ConflictRowActionStyle' />"));
+        repository.Write("Themes/CheckResults.xaml", Theme("""
+            <Style x:Key="CheckSelectionTextStyle" BasedOn="{StaticResource DataTextStyle}" />
+            <Style x:Key="ButtonStyle" BasedOn="{StaticResource ConflictRowActionStyle}" />
+            """));
+        var findings = ThemeResourceGuard.Scan(repository.Root);
+        Assert.HasCount(2, findings);
+        CollectionAssert.AreEquivalent(new[] { "DataTextStyle", "ConflictRowActionStyle" }, findings.Select(finding => finding.Key).ToArray());
+        Assert.IsTrue(findings.All(finding => finding.File == "Themes/CheckResults.xaml" && finding.Line > 0));
+    }
+
+    [TestMethod]
+    public void ThemeResourceGuardAllowsLocalAndTransitiveMergedResources()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("Tokens.xaml", Theme("<SolidColorBrush x:Key='InkBrush' />"));
+        repository.Write("Themes/Base.xaml", Theme("""
+            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="../Tokens.xaml" /></ResourceDictionary.MergedDictionaries>
+            <Style x:Key="DataTextStyle"><Setter Property="Foreground" Value="{StaticResource InkBrush}" /></Style>
+            """));
+        repository.Write("Themes/CheckResults.xaml", Theme("""
+            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Base.xaml" /></ResourceDictionary.MergedDictionaries>
+            <Style x:Key="CheckSelectionTextStyle" BasedOn="{StaticResource ResourceKey=DataTextStyle}">
+              <Setter Property="Foreground"><Setter.Value><StaticResource ResourceKey="InkBrush" /></Setter.Value></Setter>
+            </Style>
+            <Style x:Key="LocalStyle" BasedOn="{StaticResource CheckSelectionTextStyle}" />
+            """));
+        Assert.IsEmpty(ThemeResourceGuard.Scan(repository.Root));
+    }
+
+    [TestMethod]
+    public void ThemeResourceGuardChecksNestedMarkupObjectReferencesAndKeyCase()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("Themes/Probe.xaml", Theme("""
+            <SolidColorBrush x:Key="InkBrush" />
+            <Style x:Key="ProbeStyle"><Setter Property="Foreground" Value="{Binding Brush, FallbackValue={StaticResource inkbrush}}" />
+              <Setter Property="Background"><Setter.Value><StaticResource ResourceKey="MissingBrush" /></Setter.Value></Setter>
+            </Style>
+            """));
+        var findings = ThemeResourceGuard.Scan(repository.Root);
+        Assert.HasCount(2, findings);
+        CollectionAssert.AreEquivalent(new[] { "inkbrush", "MissingBrush" }, findings.Select(finding => finding.Key).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("Missing.xaml", false)]
+    [DataRow("base.xaml", false)]
+    [DataRow("Base.xaml", true)]
+    public void ThemeResourceGuardRejectsMissingMergesWrongCaseAndCycles(string source, bool cycle)
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("Themes/Probe.xaml", Theme($"<ResourceDictionary.MergedDictionaries><ResourceDictionary Source='{source}' /></ResourceDictionary.MergedDictionaries>"));
+        repository.Write("Themes/Base.xaml", Theme(cycle
+            ? "<ResourceDictionary.MergedDictionaries><ResourceDictionary Source='Probe.xaml' /></ResourceDictionary.MergedDictionaries>"
+            : ""));
+        Assert.IsNotEmpty(ThemeResourceGuard.Scan(repository.Root));
+    }
+
+    private static string Theme(string content) => "<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n" + content + "\n</ResourceDictionary>";
+
     private sealed class TemporaryRepository : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "Sims4ModSieve-RepositoryGuards-" + Guid.NewGuid().ToString("N"));

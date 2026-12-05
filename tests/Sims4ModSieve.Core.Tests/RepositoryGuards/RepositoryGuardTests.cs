@@ -21,12 +21,16 @@ public sealed class RepositoryGuardTests
     [TestMethod]
     public void B5_MarkdownLocalLinksExist() => Check("B5");
 
+    [TestMethod]
+    public void B6_ThemeStaticResourcesAreSelfContained() => Check("B6");
+
     internal static List<GuardFinding> Scan(string root, string rule) => rule switch
     {
         "B1" => DependencyBoundaryGuard.Scan(root),
         "B2" => UiFileOperationGuard.Scan(root),
         "B3" or "B4" => XamlGuard.Scan(root, rule),
         "B5" => MarkdownLinkGuard.Scan(root),
+        "B6" => ThemeResourceGuard.Scan(root),
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
