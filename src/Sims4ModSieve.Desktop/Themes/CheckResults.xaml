@@ -154,8 +154,7 @@
 <Style TargetType="local:CheckGroupHeader"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckGroupHeader">
             <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource CheckColumn24}" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="{StaticResource CheckColumn24}" /></Grid.ColumnDefinitions>
-                <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
-                          />
+                <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center" Padding="{TemplateBinding Padding}" />
                 <CheckBox x:Name="GroupSelection"
                           Grid.Column="1"
                           Margin="{StaticResource CheckThickness0_0_8_0}"
@@ -225,7 +224,12 @@
                     </Grid>
                 </Border>
 </ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="local:CheckSelectionBar"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckSelectionBar">                    <Border Padding="{StaticResource CheckThickness20_10_20_10}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{StaticResource CheckThickness0_1_0_0}">
+<Style TargetType="local:CheckSelectionBar">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Padding" Value="{StaticResource CheckThickness20_10_20_10}" />
+    <Setter Property="BorderThickness" Value="{StaticResource CheckThickness0_1_0_0}" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckSelectionBar">
+                    <Border Padding="{TemplateBinding Padding}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Height" Value="{StaticResource CheckSize48}" />
@@ -260,10 +264,17 @@
     <Setter Property="FontSize" Value="{StaticResource CheckSize10}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
 </Style>
 <GridLength x:Key="HealthSidebarColumn">56</GridLength>
-<Thickness x:Key="HealthTitleInset">21,0,0,0</Thickness>
-<Thickness x:Key="HealthPathInset">24,0,16,0</Thickness>
-<Thickness x:Key="HealthRescanInset">16,0,0,0</Thickness>
+<Thickness x:Key="HealthSidebarDividerThickness">0,0,1,0</Thickness>
+<Thickness x:Key="HealthSidebarPadding">0,9,0,0</Thickness>
+<Thickness x:Key="HealthGroupChevronInset">4,0,0,0</Thickness>
+<Thickness x:Key="HealthTitleInset">13,0,0,0</Thickness>
+<Thickness x:Key="HealthPathInset">0,0,16,0</Thickness>
+<Thickness x:Key="HealthRescanInset">26,0,0,0</Thickness>
+<Thickness x:Key="HealthRescanPadding">16,10</Thickness>
+<TranslateTransform x:Key="HealthRescanOffset" X="16" />
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
+<Thickness x:Key="HealthResultsListPadding">20,6,0,12</Thickness>
+<Thickness x:Key="HealthSelectionBarPadding">20,10,17,10</Thickness>
 <Style TargetType="local:TailPathText">
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="Focusable" Value="False" />
