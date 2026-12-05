@@ -33,6 +33,8 @@ public sealed class SharedCheckControlsTests
             checkbox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert.AreSame(checkbox, selectionSender);
             Assert.AreSame(target, checkbox.DataContext);
+            row.IsSelectionEnabled = false;
+            Assert.IsFalse(checkbox.IsEnabled);
             Assert.IsFalse(Descendants<Button>(row).Single(item => item.Name == "FileDetailsButton").IsVisible);
         }
         finally { window.Close(); }

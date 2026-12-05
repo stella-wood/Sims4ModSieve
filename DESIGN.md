@@ -250,3 +250,9 @@
 健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP）和 `HealthTitleInset`（左 21 DIP，含卡片 1 DIP 边框补偿）对齐。`HealthPathInset` 为 24,0,16,0，`HealthRescanInset` 为 16,0,0,0，`HealthStartInset` 为 0,16,0,0。路径用 `CheckToolbarPathStyle` 与 `TailPathText`，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
 
 板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（32 DIP）、`CheckNavigationGap`（上下 4 DIP）；图形复用 `CheckLineIconStyle`，16 DIP、1.2 DIP 描边。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
+
+冲突总览的「进入排查」与「进入检查」共用 `ConflictOverviewActionStyle` 和 `ConflictOverviewActionInset`（-9,0,0,0），抵消按钮左内边距，使入口文字与各自卡片标题对齐。
+
+共用文字动作保留 `CheckEntranceActionPadding`（9,5），文件名关系按钮保留 `CheckFileNameTargetInset`（-10,-5,0,-5）；原始值不变。冲突总览入口文字使用 `AccentHoverBrush`，保留既有色值。
+
+文件行的勾选热区和忙碌锁分开传入：`IsSelectable` 控制文件类型是否可选，`IsSelectionEnabled` 沿用各页现有编辑锁；基础排查的不可选文件仍显示禁用的复选框，健康页排除的目标不显示复选框。

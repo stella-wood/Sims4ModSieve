@@ -762,7 +762,7 @@ public sealed class HealthCheckTests
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             await WpfTestHost.LayoutAsync(window);
         }
-        string[] VisiblePaths() => Descendants<Border>(window).Where(border => border is { Name: "HealthFileSurface", IsVisible: true })
+        string[] VisiblePaths() => Descendants<Border>(window).Where(border => border is { Name: "FileSurface", IsVisible: true })
             .Select(border => ((HealthFindingRow)border.DataContext).Issue.Path).ToArray();
 
         await Toggle(HealthIssueKind.DamagedFile);

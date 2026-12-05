@@ -93,13 +93,6 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 55,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictOverviewActionStyle]/Setter/@Value=#624D89",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
     "Line": 576,
     "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictTextTemplate]/Grid[@Name=TextLayout]/Button[@Name=DuplicateNavigation]/@Foreground=#A892C5",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"

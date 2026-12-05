@@ -131,6 +131,14 @@ public class CheckFileRow : Control
         nameof(ExcludeUnselectable), typeof(bool), typeof(CheckFileRow), new PropertyMetadata(false));
     public bool ExcludeUnselectable { get => (bool)GetValue(ExcludeUnselectableProperty); set => SetValue(ExcludeUnselectableProperty, value); }
 
+    public static readonly DependencyProperty IsSelectionEnabledProperty = DependencyProperty.Register(
+        nameof(IsSelectionEnabled), typeof(bool), typeof(CheckFileRow), new PropertyMetadata(true));
+    public bool IsSelectionEnabled { get => (bool)GetValue(IsSelectionEnabledProperty); set => SetValue(IsSelectionEnabledProperty, value); }
+
+    public static readonly DependencyProperty DeleteTooltipProperty = DependencyProperty.Register(
+        nameof(DeleteTooltip), typeof(string), typeof(CheckFileRow), new PropertyMetadata("删除到回收站"));
+    public string DeleteTooltip { get => (string)GetValue(DeleteTooltipProperty); set => SetValue(DeleteTooltipProperty, value); }
+
     public event RoutedEventHandler? SelectionClick;
     public event MouseButtonEventHandler? FileClick;
     public event ContextMenuEventHandler? RowContextMenuOpening;

@@ -17,8 +17,9 @@
         </Style>
 
         <Style x:Key="ConflictOverviewActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
-            <Setter Property="Foreground" Value="#624D89" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="{StaticResource ConflictOverviewActionInset}" />
+            <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBodyLarge}" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -89,7 +90,7 @@
             <local:CheckFileRow Title="{Binding Title}" FilePath="{Binding FilePath}" DisplayPath="{Binding FilePath}" Metadata="{Binding File.Metadata}"
                 TagText="{Binding Tag}" HasTag="{Binding HasTag}" Annotation="{Binding Annotation}" HasAnnotation="{Binding HasAnnotation}" AnnotationTooltip="{Binding AnnotationTooltip}"
                 IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}" IsBundle="{Binding IsBundle}" IsProblemFile="{Binding IsProblemFileContent}"
-                IsSelectable="{Binding IsSelectableFile}" CanDelete="{Binding File.HasStamp}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="{Binding DeleteTooltip}"
+                IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding IsSelectableFile}" CanDelete="{Binding File.HasStamp}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="{Binding DeleteTooltip}" DeleteTooltip="{Binding DeleteTooltip}"
                 HasCopies="{Binding HasCopies}" CopiesLabel="{Binding CopiesLabel}" DuplicateLink="{Binding DuplicateLink}"
                 IsMultiSelect="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
                 SearchQuery="{Binding DataContext.ConflictSearch, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -280,7 +281,7 @@
                             <TextBlock Text="基础排查" FontSize="22" FontWeight="SemiBold" />
                             <TextBlock Margin="0,8,0,0" Text="比较资源覆盖与脚本模块，查看内容差异" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <Button Grid.Row="2" VerticalAlignment="Bottom" Margin="-9,0,0,0" Content="进入排查 →" Command="{Binding OpenConflictSectionCommand}" CommandParameter="basic" Style="{StaticResource ConflictOverviewActionStyle}" />
+                        <Button Grid.Row="2" VerticalAlignment="Bottom" Content="进入排查 →" Command="{Binding OpenConflictSectionCommand}" CommandParameter="basic" Style="{StaticResource ConflictOverviewActionStyle}" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">

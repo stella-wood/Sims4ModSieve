@@ -73,7 +73,7 @@
                               Margin="{StaticResource CheckThickness0_0_11_0}"
                               VerticalAlignment="Center"
                               IsChecked="{Binding Selection.IsSelected, Mode=OneWay}"
-                              IsEnabled="{Binding IsSelectable, RelativeSource={RelativeSource TemplatedParent}}"
+                              IsEnabled="{Binding IsSelectionEnabled, RelativeSource={RelativeSource TemplatedParent}}"
                               Visibility="Collapsed"
 
                               AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" />
@@ -110,7 +110,7 @@
                             <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
                         </Button>
                         <Button x:Name="FileIgnoreButton" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}"  Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
-                        <Button x:Name="FileDeleteButton" Style="{StaticResource ConflictRowActionStyle}" IsEnabled="{Binding CanDelete, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding DeleteText, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding DeleteText, RelativeSource={RelativeSource TemplatedParent}}"  Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
+                        <Button x:Name="FileDeleteButton" Style="{StaticResource ConflictRowActionStyle}" IsEnabled="{Binding CanDelete, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding DeleteTooltip, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding DeleteText, RelativeSource={RelativeSource TemplatedParent}}"  Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
                             <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M2,4 L14,4 M6,4 L6,2 L10,2 L10,4 M4,4 L5,14 L11,14 L12,4 M7,6 L7,12 M9,6 L9,12" />
                         </Button>
                     </StackPanel>
@@ -175,7 +175,7 @@
                 </Button>
                 <Button x:Name="HeaderAction" Grid.Column="3" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{TemplateBinding ActionTooltip}" AutomationProperties.Name="{TemplateBinding ActionTooltip}"
 
-                        Command="{Binding ActionCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path x:Name="HeaderActionIcon" Style="{StaticResource ConflictEyeStyle}" /></Button>
+                        Command="{Binding ActionCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path x:Name="HeaderActionIcon" DataContext="{Binding RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource ConflictEyeStyle}" /></Button>
             </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="FolderAction" Value="True"><Setter TargetName="HeaderActionIcon" Property="Data" Value="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" /></Trigger>
@@ -291,4 +291,7 @@
         </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
 </Style>
+<Thickness x:Key="ConflictOverviewActionInset">-9,0,0,0</Thickness>
+<Thickness x:Key="CheckEntranceActionPadding">9,5</Thickness>
+<Thickness x:Key="CheckFileNameTargetInset">-10,-5,0,-5</Thickness>
 </ResourceDictionary>

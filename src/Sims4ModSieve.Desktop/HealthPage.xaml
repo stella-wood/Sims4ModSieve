@@ -45,7 +45,7 @@
             <local:CheckFileRow Title="{Binding FileName}" FilePath="{Binding CurrentPath}" DisplayPath="{Binding DisplayPath}"
                 Metadata="{Binding Issue.EntryName}" Annotation="{Binding Issue.Summary}" HasAnnotation="{Binding HasSummary}"
                 IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}"
-                IsSelectable="{Binding IsSelectableFile}" ExcludeUnselectable="True" HasRelationships="False"
+                IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}" ExcludeUnselectable="True" HasRelationships="False"
                 CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="删除"
                 IsMultiSelect="{Binding DataContext.IsHealthMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
                 FolderCommand="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
