@@ -41,6 +41,7 @@ public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Pat
     public FileStamp? Stamp { get; init; }
     public FileIdentity? DirectoryIdentity { get; init; }
     public long? Size { get; init; }
+    public int? Depth { get; init; }
 }
 
 public sealed record HealthCheckReport(IReadOnlyList<HealthIssue> Issues, bool IsComplete)

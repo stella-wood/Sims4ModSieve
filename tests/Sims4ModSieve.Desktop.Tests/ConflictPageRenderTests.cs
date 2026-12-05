@@ -63,7 +63,7 @@ public sealed class ConflictPageRenderTests
         var menu = surface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
         var items = menu.Items.OfType<MenuItem>().ToArray();
-        CollectionAssert.AreEqual(new[] { "打开所在文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
+        CollectionAssert.AreEqual(new[] { "打开文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
             items.Select(item => item.Header.ToString()).ToArray());
         Assert.IsTrue(items.All(item => item.Icon is null && ReferenceEquals(item.CommandParameter, row)));
         Assert.AreEqual(0, Descendants<System.Windows.Shapes.Path>(menu).Count());

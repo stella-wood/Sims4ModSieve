@@ -85,7 +85,7 @@
                     <Line x:Name="OwnCopiesSeparator" Visibility="Collapsed" X1="0" X2="1" Stretch="Fill" Height="1" Stroke="#D8D3CC" StrokeDashArray="2,4" />
                 </StackPanel>
                 <ListBox x:Name="RelationRowsList" Grid.Row="2" ItemTemplate="{StaticResource RelationDisplayTemplate}" Style="{StaticResource VirtualListBoxStyle}" />
-                <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Footer}" Foreground="#948C84" FontSize="11" /><Button Grid.Column="1" Style="{StaticResource RelationLinkStyle}" Content="打开所在文件夹" Command="{Binding DataContext.OpenConflictFolderCommand, ElementName=DialogRoot}" CommandParameter="{Binding File}" /></Grid></Border>
+                <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Footer}" Foreground="#948C84" FontSize="11" /><Button Grid.Column="1" Style="{StaticResource RelationLinkStyle}" Content="打开文件夹" Command="{Binding DataContext.OpenConflictFolderCommand, ElementName=DialogRoot}" CommandParameter="{Binding File}" /></Grid></Border>
             </Grid>
         </Border>
     </Grid>

@@ -41,7 +41,7 @@ public class TailPathText : Control
         for (var index = 0; index < path.Length; index++)
             if (path[index] is '/' or '\\' && index + 1 < path.Length)
             {
-                var tail = "…" + path[index..];
+                var tail = "..." + path[index..];
                 if (Measure(tail) <= width) { SetValue(TextPropertyKey, tail); return; }
             }
         var low = 0;
@@ -49,9 +49,9 @@ public class TailPathText : Control
         while (low < high)
         {
             var count = (low + high + 1) / 2;
-            if (Measure("…" + path[^count..]) <= width) low = count;
+            if (Measure("..." + path[^count..]) <= width) low = count;
             else high = count - 1;
         }
-        SetValue(TextPropertyKey, "…" + path[^low..]);
+        SetValue(TextPropertyKey, "..." + path[^low..]);
     }
 }

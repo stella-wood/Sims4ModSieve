@@ -538,7 +538,7 @@ public sealed class ConflictRelationshipsDialogTests
             var dialog = Descendants<ConflictRelationshipsDialog>(window).Single();
             var list = Descendants<ListBox>(dialog).Single();
             var close = Descendants<Button>(dialog).Single(button => button.Name == "CloseButton");
-            var footer = Descendants<Button>(dialog).Single(button => Equals(button.Content, "打开所在文件夹"));
+            var footer = Descendants<Button>(dialog).Single(button => Equals(button.Content, "打开文件夹"));
             Assert.AreSame(close, HitButton(window, close, new Point(close.ActualWidth / 2, close.ActualHeight / 2)));
             Assert.AreSame(footer, HitButton(window, footer, new Point(footer.ActualWidth / 2, footer.ActualHeight / 2)));
             var scroll = Descendants<ScrollViewer>(list).Single();

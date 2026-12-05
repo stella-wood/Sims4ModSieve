@@ -1057,7 +1057,7 @@ public sealed class ConflictMultiSelectTests
         await Task.Delay(200);
         var menu = selectedSurface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
-        CollectionAssert.AreEqual(new[] { "打开所在文件夹", "复制路径", "禁用所选", "删除所选", "查看文件关系", "忽略所选" },
+        CollectionAssert.AreEqual(new[] { "打开文件夹", "复制路径", "禁用所选", "删除所选", "查看文件关系", "忽略所选" },
             menu.Items.OfType<MenuItem>().Select(item => item.Header.ToString()).ToArray());
         menu.IsOpen = false;
 
@@ -1067,7 +1067,7 @@ public sealed class ConflictMultiSelectTests
         RightClick();
         await Task.Delay(200);
         Assert.IsTrue(surface.ContextMenu.IsOpen);
-        CollectionAssert.AreEqual(new[] { "打开所在文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
+        CollectionAssert.AreEqual(new[] { "打开文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
             surface.ContextMenu.Items.OfType<MenuItem>().Select(item => item.Header.ToString()).ToArray());
         surface.ContextMenu.IsOpen = false;
     });

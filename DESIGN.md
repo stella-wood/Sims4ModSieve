@@ -173,7 +173,7 @@
 
 迁移完后，页面 XAML 里不应再出现 `#` 开头的色值。
 
-健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（右 18、下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathWidth`（216）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
+健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathWidth`（216）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
 
 健康页白底侧栏使用 `HealthSidebarColumn`（56 DIP），右侧用 `HealthSidebarDividerThickness`（1 DIP）和 `BorderBrush` 分隔。侧栏顶部用 `HealthSidebarPadding`（9 DIP）对齐首个板块标题。多选复用 `ConflictMultiSelectToggleStyle`，用 `SurfaceBrush` 作底色，按 `HealthResultsHeaderMargin`（上 4、右 7 DIP）叠放在滚动列表的右上角。健康页组头的展开箭头用 `HealthGroupChevronInset`（左 4 DIP）调整图形位置，点击区域沿用共用样式。文件行的复选框间距由 `CheckFileRow` 提供。健康页底栏使用 `HealthSelectionBarPadding`（左 20、上下 10、右 17 DIP）。「重新检查」和「多选」的字尾与组头操作图标右缘对齐，「重新检查」按钮的底色距卡片右边缘 2 DIP。
 
@@ -247,7 +247,7 @@
 
 `CheckChildInset`（33,6,0,6）使 Tray 条目名与共用文件名对齐，`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
 
-健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径列靠右，`HealthPathInset` 在「更改」前留出 16 DIP，`HealthRescanInset` 为左 26 DIP，配合 `HealthRescanPadding`（左右 16、上下 10 DIP）保持顶栏列宽，`HealthRescanOffset` 将按钮右移 16 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
+健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径、「更改」与「重新检查」成组靠右，`HealthPathInset`（右 12 DIP）和 `HealthRescanInset`（左 12 DIP）控制组内间距，`HealthRescanPadding` 为左右 16、上下 10 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。空文件夹单行使用 `HealthEmptyDirSurfacePadding`（12,6,10,6）；一行式状态说明动作与 Tray「去设置」链接分别使用 `HealthStatusActionStyle` 与 `HealthInlineLinkStyle`。
 
 板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（40 DIP）、`CheckNavigationGap`（上下 4 DIP）；图标外层用 `CheckNavigationIconBoxStyle`（`Viewbox`，尺寸 `CheckNavigationIconSize` = 20 DIP）等比放大内部 `CheckLineIconStyle`（16 DIP、1.2 DIP 描边）。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
 

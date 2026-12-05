@@ -7,6 +7,9 @@ namespace Sims4ModSieve.Core.Health;
 
 public sealed class HealthCheckService
 {
+    public const int MaxPackageDepth = 5;
+    public const int MaxScriptDepth = 1;
+
     public HealthCheckReport Analyze(PackageConflictScanReport packages, ScriptModuleScanReport scripts,
         string? modsRoot, CancellationToken cancellationToken = default, HealthEnvironmentSnapshot? environment = null)
     {
@@ -112,12 +115,12 @@ public sealed class HealthCheckService
                 var relativeDirectory = Path.GetRelativePath(root, Path.GetDirectoryName(file.Path)!);
                 var depth = relativeDirectory == "." ? 0 : relativeDirectory.Split(
                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Length;
-                if (extension == ".package" && depth > 5)
+                if (extension == ".package" && depth > MaxPackageDepth)
                     Add(new(HealthIssueGroup.Structure, "health-package-too-deep", file.Path,
-                        "游戏默认设置下读不到这个文件，除非你改过 Resource.cfg"));
-                if (extension == ".ts4script" && depth > 1)
+                        "游戏默认设置下读不到这个文件，除非你改过 Resource.cfg") { Depth = depth });
+                if (extension == ".ts4script" && depth > MaxScriptDepth)
                     Add(new(HealthIssueGroup.Structure, "health-script-too-deep", file.Path,
-                        "脚本放得太深，游戏只读取 Mods 下最多一层子文件夹里的脚本"));
+                        "脚本放得太深，游戏只读取 Mods 下最多一层子文件夹里的脚本") { Depth = depth });
             }
 
             foreach (var path in discovery.SkippedPaths)
