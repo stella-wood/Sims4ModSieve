@@ -45,7 +45,9 @@ public sealed class ConflictPageRenderTests
         await WpfTestHost.LayoutAsync(window);
         var row = model.ConflictRows.First(row => row.File is not null);
         var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, row));
-        Assert.AreEqual(row.FilePath, surface.ToolTip);
+        // 完整路径的悬停提示挂在文件名那一列，不挂整行，免得提示框盖住右侧按钮
+        Assert.IsNull(surface.ToolTip);
+        Assert.IsTrue(Descendants<FrameworkElement>(surface).Any(element => element is not Button && Equals(element.ToolTip, row.FilePath)));
         var actions = Descendants<Button>(surface).Where(button => button.Command == model.OpenConflictFolderCommand
             || button.Command == model.IgnoreConflictCommand || button.Command == model.DeleteConflictFileCommand).ToArray();
         Assert.AreEqual(3, actions.Length);
