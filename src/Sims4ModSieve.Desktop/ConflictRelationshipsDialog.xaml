@@ -73,7 +73,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,12,0">
-                            <WrapPanel><TextBlock Text="{Binding File.Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" /><Border Background="#EEE9F3" CornerRadius="2" Padding="5,1" Margin="8,3,0,0" Visibility="{Binding HasContainment, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="主文件"><Path Data="{StaticResource MainFileMark}" Fill="{StaticResource AccentBrush}" Width="10" Height="10" Stretch="Uniform" IsHitTestVisible="False" /></Border></WrapPanel>
+                            <WrapPanel><TextBlock Text="{Binding File.Name}" FontSize="17" FontWeight="Normal" TextWrapping="Wrap" /><Border Background="#EEE9F3" CornerRadius="2" Padding="5,1" Margin="8,3,0,0" Visibility="{Binding HasContainment, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="主文件"><Path Data="{StaticResource MainFileMark}" Fill="{StaticResource AccentBrush}" Width="10" Height="10" Stretch="Uniform" IsHitTestVisible="False" /></Border></WrapPanel>
                             <TextBlock Text="{Binding File.Path}" ToolTip="{Binding File.Path}" FontWeight="Normal" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
                             <TextBlock Text="{Binding File.Metadata}" FontWeight="Normal" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                         </StackPanel>

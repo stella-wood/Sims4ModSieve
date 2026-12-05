@@ -98,7 +98,7 @@
                                     <TextBlock Text="≡" Foreground="{StaticResource AccentBrush}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                                    <TextBlock Text="重复文件检测" FontSize="22" FontWeight="SemiBold" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <TextBlock Text="重复文件检测" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
                                     <TextBlock Margin="0,8,0,0" Text="按文件内容识别完全相同的副本" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
                                 </StackPanel>
                                 <Button Grid.Row="2" Content="进入检测" Command="{Binding OpenDuplicateScannerCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left"
@@ -121,7 +121,7 @@
                                     <Path Data="M3,8 L8,3 L13,8 L8,13 Z M14,8 L19,3 L24,8 L19,13 Z" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" Width="27" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                                 </Border>
                                 <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                                    <TextBlock Text="Mod 冲突检测" FontSize="22" FontWeight="SemiBold" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <TextBlock Text="Mod 冲突检测" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
                                     <TextBlock Margin="0,8,0,0" Text="比较资源覆盖与脚本模块内容" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
                                 </StackPanel>
                                 <Button Grid.Row="2" Content="进入检测" Command="{Binding OpenConflictCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
@@ -154,7 +154,7 @@
                 <Border Background="{StaticResource SurfaceBrush}" Margin="6"
                         CornerRadius="4" Padding="18,14" PreviewKeyDown="UpdatePopupKeyDown">
                     <StackPanel MaxWidth="320">
-                        <TextBlock Text="{Binding AvailableUpdateText}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding AvailableUpdateText}" FontWeight="Normal" />
                         <TextBlock Text="{Binding CurrentVersionText}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,16" />
                         <ProgressBar Minimum="0" Maximum="100" Value="{Binding UpdateDownloadProgress, Mode=OneWay}" Height="4" Margin="0,0,0,8"
                                      Foreground="{StaticResource AccentBrush}"
@@ -429,7 +429,7 @@
                                                                                Text="{Binding GroupLabel}"
                                                                                Foreground="{StaticResource AccentBrush}"
                                                                                FontSize="11"
-                                                                               FontWeight="SemiBold" />
+                                                                               FontWeight="Normal" />
                                                                     <TextBlock DockPanel.Dock="Right" Margin="9,0,0,0"
                                                                                Text="{Binding CopyCountText}"
                                                                                Foreground="{StaticResource MutedBrush}"
@@ -447,7 +447,7 @@
                                                                 Padding="9,4"
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{Binding HasSectionLabel, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                            <TextBlock Text="{Binding SectionTitle}" Foreground="{StaticResource AccentBrush}" FontSize="10" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding SectionTitle}" Foreground="{StaticResource AccentBrush}" FontSize="10" FontWeight="Normal" />
                                                         </Border>
                                                     </Grid>
                                                 </Expander.Header>
@@ -474,7 +474,7 @@
                                                                                Text="建议保留"
                                                                                Foreground="{StaticResource AccentBrush}"
                                                                                FontSize="10"
-                                                                               FontWeight="SemiBold"
+                                                                               FontWeight="Normal"
                                                                                VerticalAlignment="Center"
                                                                                Margin="10,0,0,0"
                                                                                Visibility="{Binding IsSuggestedKeep, Converter={StaticResource BooleanToVisibilityConverter}}" />
