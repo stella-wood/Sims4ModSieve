@@ -15,25 +15,7 @@
             <Setter Property="Width" Value="1.25*" />
             <Style.Triggers><DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized"><Setter Property="Width" Value="2.35*" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="EntranceActionStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="9,5" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="HitArea" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+
         <Style x:Key="ConflictOverviewActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
             <Setter Property="Foreground" Value="#624D89" />
             <Setter Property="FontSize" Value="14" />
@@ -85,56 +67,12 @@
         <Style x:Key="ConflictAllFilterStyle" TargetType="Button" BasedOn="{StaticResource ConflictQuickFilterStyle}">
             <Setter Property="Padding" Value="0,3,8,3" />
         </Style>
-        <Style x:Key="ConflictNameButtonStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
-            <Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="Padding" Value="0" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="Margin" Value="-10,-5,0,-5" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                <Border Background="Transparent">
-                    <ContentPresenter IsHitTestVisible="False" />
-                </Border>
-            </ControlTemplate></Setter.Value></Setter>
-        </Style>
+
         <DataTemplate x:Key="ConflictHeaderTemplate">
-            <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="24" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /></Grid.ColumnDefinitions>
-                <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
-                        Click="ExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView" />
-                <CheckBox x:Name="GroupSelection"
-                          Grid.Column="1"
-                          Margin="0,0,8,0"
-                          VerticalAlignment="Center"
-                          IsThreeState="True"
-                          IsChecked="{Binding Selection.IsSelected, Mode=OneWay}"
-                          Style="{StaticResource ConflictGroupCheckBoxStyle}"
-                          Visibility="Collapsed"
-                          Click="ConflictGroupSelection_Click"
-                          AutomationProperties.Name="选择本组文件" />
-                <Button x:Name="ExpandButton" Grid.Column="2" Margin="{StaticResource ConflictCardTitleMargin}" Style="{StaticResource ConflictHeaderContentButtonStyle}"
-                        Click="ExpandToggle_Click" RequestBringIntoView="ResultAction_RequestBringIntoView">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Ellipse x:Name="StateDot" Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
-                        <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Margin="{StaticResource ConflictCardGroupLabelMargin}" />
-                        <WrapPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="Title" Text="{Binding Title}" Foreground="{StaticResource InkBrush}" FontSize="{StaticResource FontSizeGroupTitle}" FontWeight="SemiBold" ToolTip="{Binding Tooltip}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding FileCountText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" Margin="{StaticResource ConflictCardCountMargin}" />
-                        </WrapPanel>
-                    </Grid>
-                </Button>
-                <Button Grid.Column="3" Style="{StaticResource ConflictRowActionStyle}" ToolTip="忽略／取消忽略本组" AutomationProperties.Name="忽略／取消忽略本组"
-                        RequestBringIntoView="ResultAction_RequestBringIntoView"
-                        Command="{Binding DataContext.IgnoreConflictCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
-            </Grid>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Priority}" Value="NeedsReview"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding Priority}" Value="CanOrganize"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /><Setter TargetName="GroupLabel" Property="FontWeight" Value="Normal" /></DataTrigger>
-                <DataTrigger Binding="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                    <Setter TargetName="GroupSelection" Property="Visibility" Value="Visible" />
-                </DataTrigger>
-            </DataTemplate.Triggers>
+            <local:CheckGroupHeader IsSelected="{Binding Selection.IsSelected, Mode=OneWay}" Title="{Binding Title}" Tooltip="{Binding Tooltip}" GroupLabel="{Binding GroupLabel}" CountText="{Binding FileCountText}" State="{Binding Priority}"
+                IsIgnored="{Binding IsIgnored}" ShowSelection="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                ActionCommand="{Binding DataContext.IgnoreConflictCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                ExpandClick="ExpandToggle_Click" SelectionClick="ConflictGroupSelection_Click" />
         </DataTemplate>
         <DataTemplate x:Key="ConflictProblemHeaderTemplate">
             <Grid Margin="{StaticResource ConflictProblemHeaderMargin}">
@@ -148,83 +86,19 @@
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictFileTemplate">
-            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath}" ContextMenuOpening="FileContextMenu_Opening" MouseLeftButtonUp="ConflictFileSurface_MouseLeftButtonUp">
-                <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <CheckBox x:Name="FileSelection"
-                              Margin="0,0,11,0"
-                              VerticalAlignment="Center"
-                              IsChecked="{Binding Selection.IsSelected, Mode=OneWay}"
-                              IsEnabled="{Binding IsSelectableFile}"
-                              Visibility="Collapsed"
-                              Click="ConflictFileSelection_Click"
-                              AutomationProperties.Name="{Binding Title}" />
-                    <Grid Grid.Column="1" Margin="0,0,10,0">
-                        <Grid Width="{Binding ActualWidth, ElementName=Title}" HorizontalAlignment="Left">
-                            <Button x:Name="FileDetailsButton" Style="{StaticResource ConflictNameButtonStyle}" ToolTip="{Binding FilePath}" AutomationProperties.Name="{Binding Title}"
-                                    Command="{Binding DataContext.OpenConflictRelationshipsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                        </Grid>
-                        <StackPanel>
-                            <WrapPanel>
-                                <TextBlock x:Name="Title" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}}"
-                                           local:SearchHighlight.Text="{Binding Title}" local:SearchHighlight.Brush="{StaticResource SearchFileNameHighlightBrush}"
-                                           local:SearchHighlight.Query="{Binding DataContext.ConflictSearch, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                           FontFamily="等线" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" IsHitTestVisible="False" />
-                                <Border Background="#E4DFD7" Padding="5,1" Margin="8,1,0,0" Visibility="{Binding IsDisabled, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource ConflictNeedReviewBrush}" FontSize="10" ToolTip="关系为本次扫描时的结果" /></Border>
-                                <Border x:Name="FileTag" Background="#EEE9F3" CornerRadius="2" Padding="5,1" Margin="8,1,0,0" IsHitTestVisible="False" Visibility="{Binding HasTag, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding Tag}" Foreground="#8B769F" FontSize="10" /></Border>
-                                <Border x:Name="AnnotationSurface" Background="Transparent" Margin="10,3,0,0" ToolTip="{Binding AnnotationTooltip}" Visibility="{Binding HasAnnotation, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <TextBlock x:Name="AnnotationText" Text="{Binding Annotation}" Foreground="{StaticResource MutedBrush}" FontSize="11" IsHitTestVisible="False" />
-                                </Border>
-                            </WrapPanel>
-                            <TextBlock local:SearchHighlight.Text="{Binding FilePath}" local:SearchHighlight.Brush="{StaticResource SearchPathHighlightBrush}"
-                                       local:SearchHighlight.Query="{Binding DataContext.ConflictSearch, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                       ToolTip="{Binding FilePath}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
-                            <WrapPanel>
-                                <TextBlock Text="{Binding File.Metadata}" FontSize="11" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
-                                <TextBlock Text="已忽略" Margin="8,0,0,0" FontSize="11" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                <Button Margin="18,0,0,0" Style="{StaticResource EntranceActionStyle}" Padding="0" FontSize="11" Foreground="#A892C5" Content="{Binding CopiesLabel}" Visibility="{Binding HasCopies, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                        Command="{Binding DataContext.JumpToConflictGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding DuplicateLink}" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Grid>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开所在文件夹" AutomationProperties.Name="打开所在文件夹" Command="{Binding DataContext.OpenConflictFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                            <Path Width="16" Height="16" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
-                        </Button>
-                        <Button x:Name="FileIgnoreButton" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{Binding IgnoreMenuText}" AutomationProperties.Name="{Binding IgnoreMenuText}" RequestBringIntoView="ResultAction_RequestBringIntoView" Command="{Binding DataContext.IgnoreConflictCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
-                        <Button Style="{StaticResource ConflictRowActionStyle}" IsEnabled="{Binding File.HasStamp}" ToolTip="{Binding DeleteTooltip}" AutomationProperties.Name="{Binding DeleteTooltip}" RequestBringIntoView="ResultAction_RequestBringIntoView" Command="{Binding DataContext.DeleteConflictFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
-                            <Path Width="16" Height="16" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M2,4 L14,4 M6,4 L6,2 L10,2 L10,4 M4,4 L5,14 L11,14 L12,4 M7,6 L7,12 M9,6 L9,12" />
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
-            <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsProblemFileContent}" Value="True"><Setter TargetName="FileSurface" Property="Margin" Value="0" /><Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" /></DataTrigger>
-                <DataTrigger Binding="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                    <Setter TargetName="FileSelection" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="FileSurface" Property="Padding" Value="12,10,10,10" />
-                    <Setter TargetName="FileSurface" Property="Cursor" Value="Arrow" />
-                    <Setter TargetName="FileDetailsButton" Property="IsHitTestVisible" Value="False" />
-                </DataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding IsProblemFileContent}" Value="True" />
-                        <Condition Binding="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
-                    </MultiDataTrigger.Conditions>
-                    <Setter TargetName="FileSurface" Property="Padding" Value="12,4,10,10" />
-                </MultiDataTrigger>
-                <DataTrigger Binding="{Binding IsBundle}" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="#E5E0D9" /><Setter TargetName="FileSurface" Property="Margin" Value="20,0,0,12" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /></DataTrigger>
-                <Trigger SourceName="FileSurface" Property="IsMouseOver" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="#E8E4DE" /></Trigger>
-                <DataTrigger Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="#E8E4DE" /></DataTrigger>
-                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle}" Value="True" /><Condition Binding="{Binding IsMouseOver, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="#DED8D0" /></MultiDataTrigger>
-                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle}" Value="True" /><Condition Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="#DED8D0" /></MultiDataTrigger>
-                <DataTrigger Binding="{Binding AnnotationTooltip}" Value="{x:Null}"><Setter TargetName="AnnotationSurface" Property="ToolTipService.IsEnabled" Value="False" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation}" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="#A892C5" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation}" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="#A892C5" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation}" Value="已被包含"><Setter TargetName="AnnotationText" Property="Foreground" Value="#A892C5" /></DataTrigger>
-            </DataTemplate.Triggers>
+            <local:CheckFileRow Title="{Binding Title}" FilePath="{Binding FilePath}" DisplayPath="{Binding FilePath}" Metadata="{Binding File.Metadata}"
+                TagText="{Binding Tag}" HasTag="{Binding HasTag}" Annotation="{Binding Annotation}" HasAnnotation="{Binding HasAnnotation}" AnnotationTooltip="{Binding AnnotationTooltip}"
+                IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}" IsBundle="{Binding IsBundle}" IsProblemFile="{Binding IsProblemFileContent}"
+                IsSelectable="{Binding IsSelectableFile}" CanDelete="{Binding File.HasStamp}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="{Binding DeleteTooltip}"
+                HasCopies="{Binding HasCopies}" CopiesLabel="{Binding CopiesLabel}" DuplicateLink="{Binding DuplicateLink}"
+                IsMultiSelect="{Binding DataContext.IsConflictMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                SearchQuery="{Binding DataContext.ConflictSearch, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                RelationshipsCommand="{Binding DataContext.OpenConflictRelationshipsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                FolderCommand="{Binding DataContext.OpenConflictFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                IgnoreCommand="{Binding DataContext.IgnoreConflictCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                DeleteCommand="{Binding DataContext.DeleteConflictFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                JumpCommand="{Binding DataContext.JumpToConflictGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                SelectionClick="ConflictFileSelection_Click" FileClick="ConflictFileSurface_MouseLeftButtonUp" RowContextMenuOpening="FileContextMenu_Opening" />
         </DataTemplate>
         <DataTemplate x:Key="ConflictTextTemplate">
             <Grid x:Name="TextLayout" Margin="26,6,0,7">
@@ -457,28 +331,10 @@
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="24" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Button Content="← 返回冲突检测" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="18">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="检查范围" FontSize="18" FontWeight="SemiBold" />
-                            <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddSourceCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
-                        </Grid>
-                        <Border Grid.Row="1" Margin="0,16,0,12" Padding="12" Background="#EAE7E2" CornerRadius="4">
-                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0"><TextBlock Text="当前 Mods 文件夹" FontSize="12" FontWeight="SemiBold" /><TextBlock Text="{Binding ModsRootDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ModsRootDisplay}" FontSize="11" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="不可访问" FontSize="10" Foreground="#9A6A32" Visibility="{Binding HasModsRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
-                                <Button Grid.Column="1" Content="{Binding ModsRootActionText}" Command="{Binding ChangeModsRootCommand}" Style="{StaticResource HeaderBackButtonStyle}" Padding="6,2" Foreground="#A892C5" FontSize="12" FontWeight="Normal" />
-                            </Grid>
-                        </Border>
-                        <ListBox x:Name="ConflictSourcesList" Grid.Row="2" ItemsSource="{Binding ConflictSources}" Style="{StaticResource VirtualListBoxStyle}">
-                            <ListBox.ItemTemplate><DataTemplate>
-                                <Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <CheckBox Margin="0,3,10,0" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="#9A6A32" FontSize="10" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
-                                    <Button Grid.Column="2" Content="×" Command="{Binding DataContext.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource HeaderBackButtonStyle}" Padding="8,2" />
-                                </Grid>
-                            </DataTemplate></ListBox.ItemTemplate></ListBox>
-                        <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                <local:CheckScopeCard Grid.Row="2" RootPath="{Binding ModsRootDisplay}" RootWarning="{Binding HasModsRootAvailabilityWarning}" RootActionText="{Binding ModsRootActionText}"
+                    Sources="{Binding ConflictSources}" CanEditSources="{Binding CanEditSources}" ChangeRootCommand="{Binding ChangeModsRootCommand}" AddCommand="{Binding AddSourceCommand}" RemoveCommand="{Binding RemoveSourceCommand}">
+                    <local:CheckScopeCard.Footer>
+                        <StackPanel Margin="0,12,0,0">
                             <ProgressBar Height="7" Maximum="{Binding ConflictProgressMaximum, Mode=OneWay}" Value="{Binding ConflictCompleted, Mode=OneWay}" IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
                                 <TextBlock Text="{Binding ConflictWorkStatus}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
@@ -488,8 +344,8 @@
                             <Button Margin="0,14,0,0" Content="开始扫描" Command="{Binding StartConflictWorkScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <Button Margin="0,14,0,0" Content="取消扫描" Command="{Binding CancelConflictWorkScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
-                    </Grid>
-                </Border>
+                    </local:CheckScopeCard.Footer>
+                </local:CheckScopeCard>
             </Grid>
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -529,10 +385,10 @@
                                          Visibility="{Binding HasActiveConflictFilter, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </Grid>
                         </ToggleButton>
-                        <Popup x:Name="ConflictFilterPopup" PlacementTarget="{Binding ElementName=ConflictFilterButton}" Placement="Custom" StaysOpen="True" AllowsTransparency="True" Opened="ConflictFilterPopup_Opened" Closed="ConflictFilterPopup_Closed"
+                        <local:CheckFilterPopup x:Name="ConflictFilterPopup" PlacementTarget="{Binding ElementName=ConflictFilterButton}" Placement="Custom" StaysOpen="True" AllowsTransparency="True"
                                IsOpen="{Binding IsChecked, ElementName=ConflictFilterButton, Mode=TwoWay}"
                                DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="12,10,16,10" PreviewKeyDown="FilterPopupWindow_PreviewKeyDown">
+                            <Border Style="{StaticResource CheckFilterSurfaceStyle}">
                                 <StackPanel Grid.IsSharedSizeScope="True">
                                     <Grid x:Name="ConflictStatusChoices">
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -559,7 +415,7 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
-                        </Popup>
+                        </local:CheckFilterPopup>
                         </Grid>
                     </Border>
                     <Grid Grid.Row="2" ClipToBounds="True">
@@ -615,18 +471,8 @@
                         <TextBlock Text="{Binding ConflictSearchStatus}" Style="{StaticResource SearchResultCountStyle}" VerticalAlignment="Top" Visibility="{Binding ShowEmptyConflictRows, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
                     </Grid>
-                    <Border Grid.Row="3" Padding="20,10,20,10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Height" Value="48" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsConflictMultiSelect}" Value="True"><Setter Property="Height" Value="54" /></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Grid VerticalAlignment="Center">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                    <local:CheckSelectionBar Grid.Row="3" IsMultiSelect="{Binding IsConflictMultiSelect}" DeleteCommand="{Binding DeleteSelectedConflictFilesCommand}" DisableCommand="{Binding DisableSelectedConflictFilesCommand}">
+                            <WrapPanel VerticalAlignment="Center">
                                 <Button x:Name="ToggleAllConflictGroupsButton" Width="26" Height="24" Cursor="Hand" Command="{Binding ToggleAllConflictGroupsCommand}" ToolTip="{Binding ConflictExpandCollapseToolTip}" Style="{StaticResource BareIconButtonStyle}">
                                     <Viewbox Width="24" Height="20" Stretch="Fill" IsHitTestVisible="False">
                                         <Grid Width="16" Height="16">
@@ -635,24 +481,18 @@
                                         </Grid>
                                     </Viewbox>
                                 </Button>
-                                <TextBlock Text="没查出冲突不代表没有冲突" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="#9A6A32" FontSize="11" />
+                                <TextBlock Text="没查出冲突不代表没有冲突" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{StaticResource WarningTextBrush}" FontSize="11" />
                                 <TextBlock x:Name="ConflictSelectionNote" Text="{Binding ConflictSelectionText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}"
                                            Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <TextBlock Text="{Binding ConflictFileActionStatusText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
                                 <Button x:Name="ConflictFileManagementLink" Command="{Binding OpenSettingsCommand}" CommandParameter="files"
                                     Visibility="{Binding ShowConflictFileManagementLink, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="#A892C5" FontSize="10" VerticalAlignment="Center">
+                                    Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="{StaticResource AccentLightBrush}" FontSize="10" VerticalAlignment="Center">
                                     <TextBlock Text="去设置处理 →" TextDecorations="Underline" />
                                 </Button>
                                 <Button x:Name="UndoConflictDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="8,0,0,0" Padding="4,2" Visibility="{Binding CanUndoConflictDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </WrapPanel>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center"
-                                        Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button x:Name="DeleteSelectedConflictFilesButton" Height="32" Content="删除" Command="{Binding DeleteSelectedConflictFilesCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="16,8" Margin="0,0,8,0" />
-                                <Button x:Name="DisableSelectedConflictFilesButton" Height="32" Content="禁用" Command="{Binding DisableSelectedConflictFilesCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="16,8" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                    </local:CheckSelectionBar>
                 </Grid>
             </Border>
         </Grid>

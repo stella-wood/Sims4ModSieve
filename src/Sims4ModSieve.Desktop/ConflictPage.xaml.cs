@@ -16,7 +16,6 @@ namespace Sims4ModSieve.Desktop;
 
 public partial class ConflictPage : UserControl
 {
-    private Window? filterPopupWindow;
     private ContextMenu? fileMenu;
     private ScrollViewer? technicalResultsScroll;
     private ConflictTechnicalTableState? activeTechnicalTable;
@@ -46,8 +45,6 @@ public partial class ConflictPage : UserControl
         };
         ConflictRowsList.RequestBringIntoView += (_, _) => StopTechnicalScroll();
         ConflictRowsList.IsVisibleChanged += (_, _) => { if (!ConflictRowsList.IsVisible) StopTechnicalScroll(); };
-        ConflictFilterPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
-            [new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal)];
         DataContextChanged += (_, e) =>
         {
             FinishGroupAnimation();
@@ -135,38 +132,6 @@ public partial class ConflictPage : UserControl
         }
     }
 
-    private void ConflictFilterPopup_Opened(object? sender, EventArgs e)
-    {
-        filterPopupWindow = Window.GetWindow(this);
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown), true);
-        filterPopupWindow.PreviewKeyDown += FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged += FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated += FilterPopupWindow_LocationChanged;
-    }
-
-    private void ConflictFilterPopup_Closed(object? sender, EventArgs e)
-    {
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown));
-        filterPopupWindow.PreviewKeyDown -= FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow = null;
-    }
-
-    private void FilterPopupWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (!ConflictFilterButton.IsMouseOver && ConflictFilterPopup.Child?.IsMouseOver != true)
-            ConflictFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) ConflictFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_LocationChanged(object? sender, EventArgs e) => ConflictFilterPopup.IsOpen = false;
 
     private async void FloatingTechnicalCollapse_Click(object sender, RoutedEventArgs e)
     {

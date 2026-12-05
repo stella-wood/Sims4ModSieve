@@ -5,6 +5,10 @@
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:local="clr-namespace:Sims4ModSieve.Desktop.Infrastructure">
     <Application.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Themes/CheckResults.xaml" />
+        </ResourceDictionary.MergedDictionaries>
         <CornerRadius x:Key="RadiusM">4</CornerRadius>
         <SolidColorBrush x:Key="UpdateFailureToastBrush" Color="#F8EFED" />
         <SolidColorBrush x:Key="UpdateFailureToastTextBrush" Color="#9F4944" />
@@ -746,5 +750,36 @@
             <Setter Property="StrokeThickness" Value="{StaticResource HealthIconStroke}" /><Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Thickness x:Key="HealthSelectionGap">0,0,8,0</Thickness>
+        <Style x:Key="EntranceActionStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="HitArea" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ConflictNameButtonStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="-10,-5,0,-5" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border Background="Transparent">
+                    <ContentPresenter IsHitTestVisible="False" />
+                </Border>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+      </ResourceDictionary>
     </Application.Resources>
 </Application>

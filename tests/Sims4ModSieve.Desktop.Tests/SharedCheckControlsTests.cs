@@ -1,0 +1,62 @@
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Sims4ModSieve.Desktop.Infrastructure;
+using Sims4ModSieve.Desktop.ViewModels;
+using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
+
+namespace Sims4ModSieve.Desktop.Tests;
+
+[TestClass]
+public sealed class SharedCheckControlsTests
+{
+    [TestMethod]
+    public Task SharedFileRowKeepsCommandTargetAndSelectionSender() => WpfTestHost.RunAsync(async () =>
+    {
+        var target = new { Selection = new ConflictSelectionCell(), IsIgnored = false };
+        object? invoked = null;
+        var command = new RelayCommand(value => invoked = value);
+        var row = new CheckFileRow { DataContext = target, Title = "sample.package", FilePath = "sample.package",
+            DisplayPath = "sample.package", HasRelationships = false, IsMultiSelect = true, FolderCommand = command };
+        var window = new Window { Content = row, Width = 600, Height = 200 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var button = Descendants<Button>(row).Single(item => item.Command == command);
+            button.Command.Execute(button.CommandParameter);
+            Assert.AreSame(target, invoked);
+            object? selectionSender = null;
+            row.SelectionClick += (sender, _) => selectionSender = sender;
+            var checkbox = Descendants<CheckBox>(row).Single();
+            checkbox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.AreSame(checkbox, selectionSender);
+            Assert.AreSame(target, checkbox.DataContext);
+            Assert.IsFalse(Descendants<Button>(row).Single(item => item.Name == "FileDetailsButton").IsVisible);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task SharedGroupHeaderKeepsExpandAndSelectionSenders() => WpfTestHost.RunAsync(async () =>
+    {
+        var target = new { Selection = new ConflictSelectionCell(), IsExpanded = false, ExpandName = "展开测试组", Key = "test", IsIgnored = false };
+        var header = new CheckGroupHeader { DataContext = target, Title = "测试组", ShowSelection = true };
+        var window = new Window { Content = header, Width = 600, Height = 200 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var clicks = 0;
+            header.ExpandClick += (sender, _) => { Assert.AreSame(target, ((Button)sender).DataContext); clicks++; };
+            foreach (var button in Descendants<Button>(header).Where(item => item.Name is "ChevronButton" or "ExpandButton"))
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.AreEqual(2, clicks);
+            var selections = 0;
+            header.SelectionClick += (_, _) => selections++;
+            Descendants<CheckBox>(header).Single().RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.AreEqual(1, selections);
+        }
+        finally { window.Close(); }
+    });
+}

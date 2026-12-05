@@ -176,3 +176,71 @@
 健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathMaxWidth`（360）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
 
 健康文件多选复用基础排查的选择状态、复选框和 `ConflictMultiSelectToggleStyle`；复选框与文件正文间距使用 `HealthSelectionGap`（右 8 DIP）。批量操作按钮沿用主／次按钮样式，放在大卡顶部同一行。
+
+## 检查页共用组件
+
+基础排查与健康性检查共用 `Themes/CheckResults.xaml` 中的 `CheckFileRow`（文件行）、`CheckGroupHeader`（组头）、`CheckScopeCard`（检查范围卡）、`CheckSelectionBar`（多选底栏）和 `CheckFilterPopup`／`CheckFilterSurfaceStyle`（筛选弹层）。页面只提供内容、命令和事件，基础排查的原始布局值保持不变。
+
+抽取时保留的间距、尺寸和颜色令牌：
+
+| 令牌 | 值 |
+|---|---|
+| `CheckThickness0_0_11_0` | `0,0,11,0` |
+| `CheckThickness0_0_10_0` | `0,0,10,0` |
+| `CheckThickness8_1_0_0` | `8,1,0,0` |
+| `CheckThickness10_3_0_0` | `10,3,0,0` |
+| `CheckThickness8_0_0_0` | `8,0,0,0` |
+| `CheckThickness18_0_0_0` | `18,0,0,0` |
+| `CheckThickness0` | `0` |
+| `CheckThickness20_0_0_12` | `20,0,0,12` |
+| `CheckThickness5_1` | `5,1` |
+| `CheckThickness12_10_10_10` | `12,10,10,10` |
+| `CheckThickness12_4_10_10` | `12,4,10,10` |
+| `CheckSize14` | `14` |
+| `CheckSize10` | `10` |
+| `CheckSize11` | `11` |
+| `CheckSize16` | `16` |
+| `CheckSize1_2` | `1.2` |
+| `CheckCornerRadius2` | `2` |
+| `CheckBrush8B769F` | `#8B769F` |
+| `CheckBrushA892C5` | `#A892C5` |
+| `CheckBrushDED8D0` | `#DED8D0` |
+| `CheckBrushE4DFD7` | `#E4DFD7` |
+| `CheckBrushE5E0D9` | `#E5E0D9` |
+| `CheckBrushE8E4DE` | `#E8E4DE` |
+| `CheckBrushEEE9F3` | `#EEE9F3` |
+| `CheckThickness0_0_8_0` | `0,0,8,0` |
+| `CheckSize24` | `24` |
+| `CheckThickness0_16_0_12` | `0,16,0,12` |
+| `CheckThickness0_0_0_10` | `0,0,0,10` |
+| `CheckThickness0_3_10_0` | `0,3,10,0` |
+| `CheckThickness18` | `18` |
+| `CheckThickness12_7` | `12,7` |
+| `CheckThickness12` | `12` |
+| `CheckThickness6_2` | `6,2` |
+| `CheckThickness8_2` | `8,2` |
+| `CheckSize18` | `18` |
+| `CheckSize12` | `12` |
+| `CheckCornerRadius4` | `4` |
+| `CheckBrush9A6A32` | `#9A6A32` |
+| `CheckBrushEAE7E2` | `#EAE7E2` |
+| `CheckThickness12_0_0_0` | `12,0,0,0` |
+| `CheckThickness20_10_20_10` | `20,10,20,10` |
+| `CheckThickness16_8` | `16,8` |
+| `CheckThickness0_1_0_0` | `0,1,0,0` |
+| `CheckSize32` | `32` |
+| `CheckSize48` | `48` |
+| `CheckSize54` | `54` |
+| `CheckThickness12_10_16_10` | `12,10,16,10` |
+| `CheckThickness1` | `1` |
+| `CheckColumn14` | `14` |
+| `CheckColumn10` | `10` |
+| `CheckColumn11` | `11` |
+| `CheckColumn16` | `16` |
+| `CheckColumn1_2` | `1.2` |
+| `CheckColumn24` | `24` |
+| `CheckColumn18` | `18` |
+| `CheckColumn12` | `12` |
+| `CheckColumn32` | `32` |
+| `CheckColumn48` | `48` |
+| `CheckColumn54` | `54` |
