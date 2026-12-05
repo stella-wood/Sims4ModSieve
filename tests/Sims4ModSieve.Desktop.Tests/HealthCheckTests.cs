@@ -387,7 +387,8 @@ public sealed class HealthCheckTests
             Assert.AreEqual(1, model.HealthSelectedCount);
             var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface"
                 && border.DataContext is HealthFindingRow { Issue.Kind: HealthIssueKind.UnextractedArchive });
-            await WpfTestHost.ClickAsync(Descendants<TextBlock>(surface).Single(text => text.Name == "Title"));
+            var title = Descendants<TextBlock>(surface).Single(text => text.Name == "Title");
+            await WpfTestHost.ClickAsync(surface, title.TranslatePoint(new Point(title.ActualWidth / 2, title.ActualHeight / 2), surface));
             Assert.AreEqual(0, model.HealthSelectedCount);
             await WpfTestHost.ClickAsync(boxes[0]);
             await WpfTestHost.ClickAsync(toggle);
@@ -757,7 +758,7 @@ public sealed class HealthCheckTests
         Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(row => !row.IsExpanded && row.Count == 1));
         async Task Toggle(HealthIssueKind kind)
         {
-            var button = Descendants<Button>(window).Single(candidate => candidate.Name == "HealthGroupChevron"
+            var button = Descendants<Button>(window).Single(candidate => candidate.Name == "ChevronButton"
                 && candidate.DataContext is HealthGroupHeader header && header.Kind == kind);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             await WpfTestHost.LayoutAsync(window);
@@ -816,7 +817,8 @@ public sealed class HealthCheckTests
                 await WpfTestHost.LayoutAsync(window);
                 button = Descendants<RadioButton>(popup.Child).Single(candidate => candidate.Name == name);
             }
-            else button = Descendants<Button>(window).First(candidate => candidate.Name == name);
+            else button = Descendants<Button>(window).First(candidate => candidate.Name == name
+                && candidate.DataContext is HealthGroupHeader);
             Assert.IsTrue(button.IsVisible && button.IsEnabled);
             button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
             await WpfTestHost.LayoutAsync(window);
@@ -827,7 +829,7 @@ public sealed class HealthCheckTests
         CollectionAssert.AreEqual(
             new[] { "异常", "未分析", "异常", "有隐患", "不影响", "有隐患" }, Headers().Select(header => header.SeverityLabel).ToArray());
         CollectionAssert.AreEqual(new[] { 1, 6, 2, 3, 5, 4 }, Headers().Select(header => header.GroupIndex).ToArray());
-        await Click("HealthGroupChevron");
+        await Click("ChevronButton");
 
         foreach (var (tab, indices) in new[] { ("HealthRiskSeverityFilter", new[] { 3, 4 }), ("HealthNoEffectSeverityFilter", new[] { 5 }),
             ("HealthIncompleteSeverityFilter", new[] { 6 }), ("HealthAbnormalSeverityFilter", new[] { 1, 2 }) })
@@ -868,7 +870,7 @@ public sealed class HealthCheckTests
         Assert.AreEqual(2, unread[0].Reasons!.Count);
         CollectionAssert.AreEqual(new[] { first, second, missing }, model.HealthRows.OfType<HealthFindingRow>()
             .Select(row => row.Issue.Path).ToArray());
-        Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "HealthGroupChevron"
+        Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "ChevronButton"
             && button.DataContext is HealthGroupHeader { IsFlatCard: true }));
         Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "FileSurface"));
         foreach (var reason in unread.SelectMany(header => header.Reasons!))
@@ -954,7 +956,7 @@ public sealed class HealthCheckTests
 
         WpfTestHost.PlaceOnScreen(window);
         await WpfTestHost.LayoutAsync(window);
-        var chevron = Descendants<Button>(window).Single(button => button.Name == "HealthGroupChevron"
+        var chevron = Descendants<Button>(window).Single(button => button.Name == "ChevronButton"
             && button.DataContext is HealthGroupHeader { Kind: HealthIssueKind.DamagedFile });
         chevron.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, chevron));
         await WpfTestHost.LayoutAsync(window);

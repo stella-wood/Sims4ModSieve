@@ -70,6 +70,6 @@ public class CheckGroupHeader : Control
             box.Click += (sender, args) => SelectionClick?.Invoke(sender, args);
         foreach (var name in new[] { "ChevronButton", "ExpandButton", "HeaderAction" })
             if (GetTemplateChild(name) is Button button)
-                button.RequestBringIntoView += (_, args) => args.Handled = true;
+                button.RequestBringIntoView += ResultListViewport.SuppressMouseFocusScroll;
     }
 }

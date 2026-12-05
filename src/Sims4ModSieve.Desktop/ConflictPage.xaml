@@ -472,7 +472,8 @@
                         <TextBlock Text="{Binding ConflictSearchStatus}" Style="{StaticResource SearchResultCountStyle}" VerticalAlignment="Top" Visibility="{Binding ShowEmptyConflictRows, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
                     </Grid>
-                    <local:CheckSelectionBar Grid.Row="3" IsMultiSelect="{Binding IsConflictMultiSelect}" DeleteCommand="{Binding DeleteSelectedConflictFilesCommand}" DisableCommand="{Binding DisableSelectedConflictFilesCommand}">
+                    <local:CheckSelectionBar Grid.Row="3" IsMultiSelect="{Binding IsConflictMultiSelect}" DeleteCommand="{Binding DeleteSelectedConflictFilesCommand}" DisableCommand="{Binding DisableSelectedConflictFilesCommand}"
+                        DeleteButtonName="DeleteSelectedConflictFilesButton" DisableButtonName="DisableSelectedConflictFilesButton">
                             <WrapPanel VerticalAlignment="Center">
                                 <Button x:Name="ToggleAllConflictGroupsButton" Width="26" Height="24" Cursor="Hand" Command="{Binding ToggleAllConflictGroupsCommand}" ToolTip="{Binding ConflictExpandCollapseToolTip}" Style="{StaticResource BareIconButtonStyle}">
                                     <Viewbox Width="24" Height="20" Stretch="Fill" IsHitTestVisible="False">

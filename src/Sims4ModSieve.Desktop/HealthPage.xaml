@@ -129,9 +129,9 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <TextBlock Text="Mods" Style="{StaticResource CheckToolbarPathLabelStyle}" />
-                <local:TailPathText Grid.Column="1" FullPath="{Binding ModsRootDisplay}" Style="{StaticResource CheckToolbarPathStyle}" />
+                <local:TailPathText Grid.Column="1" FullPath="{Binding ModsRootDisplay}" />
                 <TextBlock Grid.Row="1" Text="Tray" Style="{StaticResource CheckToolbarPathLabelStyle}" />
-                <local:TailPathText Grid.Row="1" Grid.Column="1" FullPath="{Binding TrayRootDisplay}" Style="{StaticResource CheckToolbarPathStyle}" />
+                <local:TailPathText Grid.Row="1" Grid.Column="1" FullPath="{Binding TrayRootDisplay}" />
             </Grid>
             <Button Grid.Column="4" Content="更改" Click="ChangeScope_Click" IsEnabled="{Binding CanEditSources}" Style="{StaticResource HeaderBackButtonStyle}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource FontSizeBody}" AutomationProperties.Name="更改检查范围" />
             <Button x:Name="HealthRescanButton" Grid.Column="5" Content="重新检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthRescanInset}"

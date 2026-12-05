@@ -155,6 +155,6 @@ public class CheckFileRow : Control
         }
         foreach (var name in new[] { "FileIgnoreButton", "FileDeleteButton" })
             if (GetTemplateChild(name) is Button button)
-                button.RequestBringIntoView += (_, args) => args.Handled = true;
+                button.RequestBringIntoView += ResultListViewport.SuppressMouseFocusScroll;
     }
 }

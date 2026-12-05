@@ -27,4 +27,15 @@ public class CheckSelectionBar : ContentControl
         nameof(IgnoreCommand), typeof(ICommand), typeof(CheckSelectionBar), new PropertyMetadata(null));
     public ICommand? IgnoreCommand { get => (ICommand?)GetValue(IgnoreCommandProperty); set => SetValue(IgnoreCommandProperty, value); }
 
+    public string? DeleteButtonName { get; set; }
+    public string? DisableButtonName { get; set; }
+
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        if (DeleteButtonName is { } deleteName && GetTemplateChild("DeleteButton") is Button delete)
+            delete.Name = deleteName;
+        if (DisableButtonName is { } disableName && GetTemplateChild("DisableButton") is Button disable)
+            disable.Name = disableName;
+    }
 }

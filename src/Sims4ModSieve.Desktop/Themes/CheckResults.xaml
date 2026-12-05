@@ -66,7 +66,8 @@
     <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
 </Style>
 <Style TargetType="local:CheckFileRow"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
-            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}">
+            <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}" ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}"
+                    AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -118,32 +119,35 @@
                 </Grid>
             </Border>
             <ControlTemplate.Triggers>
-                <Trigger Property="HasRelationships" Value="False"><Setter TargetName="FileDetailsButton" Property="Visibility" Value="Collapsed" /></Trigger>
+                <Trigger Property="HasRelationships" Value="False">
+                    <Setter TargetName="FileDetailsButton" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="FileSurface" Property="Focusable" Value="True" />
+                </Trigger>
                 <Trigger Property="CanIgnore" Value="False"><Setter TargetName="FileIgnoreButton" Property="IsEnabled" Value="False" /></Trigger>
-                <DataTrigger Binding="{Binding IsProblemFile, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter TargetName="FileSurface" Property="Margin" Value="{StaticResource CheckThickness0}" /><Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                <Trigger Property="IsProblemFile" Value="True"><Setter TargetName="FileSurface" Property="Margin" Value="{StaticResource CheckThickness0}" /><Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource ConflictProblemFilePadding}" /></Trigger>
+                <Trigger Property="IsMultiSelect" Value="True">
                     <Setter TargetName="FileSelection" Property="Visibility" Value="Visible" />
                     <Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource CheckThickness12_10_10_10}" />
                     <Setter TargetName="FileSurface" Property="Cursor" Value="Arrow" />
                     <Setter TargetName="FileDetailsButton" Property="IsHitTestVisible" Value="False" />
-                </DataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding IsProblemFile, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
-                        <Condition Binding="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
-                    </MultiDataTrigger.Conditions>
+                </Trigger>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="IsProblemFile" Value="True" />
+                        <Condition Property="IsMultiSelect" Value="True" />
+                    </MultiTrigger.Conditions>
                     <Setter TargetName="FileSurface" Property="Padding" Value="{StaticResource CheckThickness12_4_10_10}" />
-                </MultiDataTrigger>
-                <DataTrigger Binding="{Binding IsBundle, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushE5E0D9}" /><Setter TargetName="FileSurface" Property="Margin" Value="{StaticResource CheckThickness20_0_0_12}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIgnored, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /></DataTrigger>
+                </MultiTrigger>
+                <Trigger Property="IsBundle" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushE5E0D9}" /><Setter TargetName="FileSurface" Property="Margin" Value="{StaticResource CheckThickness20_0_0_12}" /></Trigger>
+                <Trigger Property="IsIgnored" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /></Trigger>
                 <Trigger SourceName="FileSurface" Property="IsMouseOver" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushE8E4DE}" /></Trigger>
                 <DataTrigger Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushE8E4DE}" /></DataTrigger>
-                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle, RelativeSource={RelativeSource TemplatedParent}}" Value="True" /><Condition Binding="{Binding IsMouseOver, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiDataTrigger>
-                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle, RelativeSource={RelativeSource TemplatedParent}}" Value="True" /><Condition Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiDataTrigger>
-                <DataTrigger Binding="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}"><Setter TargetName="AnnotationSurface" Property="ToolTipService.IsEnabled" Value="False" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></DataTrigger>
-                <DataTrigger Binding="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Value="已被包含"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></DataTrigger>
+                <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsBundle" Value="True" /><Condition SourceName="FileSurface" Property="IsMouseOver" Value="True" /></MultiTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiTrigger>
+                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle, RelativeSource={RelativeSource Self}}" Value="True" /><Condition Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiDataTrigger>
+                <Trigger Property="AnnotationTooltip" Value="{x:Null}"><Setter TargetName="AnnotationSurface" Property="ToolTipService.IsEnabled" Value="False" /></Trigger>
+                <Trigger Property="Annotation" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
+                <Trigger Property="Annotation" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
+                <Trigger Property="Annotation" Value="已被包含"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property="ExcludeUnselectable" Value="True" /><Condition Property="IsSelectable" Value="False" /></MultiTrigger.Conditions><Setter TargetName="FileSelection" Property="Visibility" Value="Collapsed" /></MultiTrigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
@@ -185,12 +189,12 @@
                 <Trigger Property="State" Value="Abnormal"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></Trigger>
                 <Trigger Property="State" Value="Risk"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></Trigger>
                 <Trigger Property="State" Value="NoEffect"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource NoEffectBrush}" /></Trigger>
-                <DataTrigger Binding="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Value="NeedsReview"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding State, RelativeSource={RelativeSource TemplatedParent}}" Value="CanOrganize"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIgnored, RelativeSource={RelativeSource TemplatedParent}}" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /><Setter TargetName="GroupLabel" Property="FontWeight" Value="Normal" /></DataTrigger>
-                <DataTrigger Binding="{Binding ShowSelection, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                <Trigger Property="State" Value="NeedsReview"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></Trigger>
+                <Trigger Property="State" Value="CanOrganize"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></Trigger>
+                <Trigger Property="IsIgnored" Value="True"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /><Setter TargetName="GroupLabel" Property="FontWeight" Value="Normal" /></Trigger>
+                <Trigger Property="ShowSelection" Value="True">
                     <Setter TargetName="GroupSelection" Property="Visibility" Value="Visible" />
-                </DataTrigger>
+                </Trigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="local:CheckScopeCard"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckScopeCard">                <Border Style="{StaticResource CardStyle}" Padding="{StaticResource CheckThickness18}">
@@ -235,8 +239,8 @@
 <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
                             <StackPanel Grid.Column="1" Margin="{StaticResource CheckThickness12_0_0_0}" Orientation="Horizontal" VerticalAlignment="Center"
                                         Visibility="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button x:Name="DeleteSelectedConflictFilesButton" Height="{StaticResource CheckSize32}" Content="删除" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Margin="{StaticResource CheckThickness0_0_8_0}" />
-                                <Button x:Name="DisableSelectedConflictFilesButton" Height="{StaticResource CheckSize32}" Content="禁用" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" />
+                                <Button x:Name="DeleteButton" Height="{StaticResource CheckSize32}" Content="删除" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Margin="{StaticResource CheckThickness0_0_8_0}" />
+                                <Button x:Name="DisableButton" Height="{StaticResource CheckSize32}" Content="禁用" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" />
                                 <Button Content="忽略" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Height="{StaticResource CheckSize32}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="忽略所选健康文件" />
                             </StackPanel>
                         </Grid>
@@ -260,11 +264,20 @@
 <Thickness x:Key="HealthPathInset">24,0,16,0</Thickness>
 <Thickness x:Key="HealthRescanInset">16,0,0,0</Thickness>
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
-<Style x:Key="CheckToolbarPathStyle" TargetType="TextBlock">
+<Style TargetType="local:TailPathText">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+        <Setter.Value>
+            <ControlTemplate TargetType="local:TailPathText">
+                <TextBlock Text="{TemplateBinding Text}" TextTrimming="CharacterEllipsis" Padding="{TemplateBinding Padding}" />
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>
+<Style x:Key="CheckToolbarPathLabelStyle" TargetType="TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-</Style>
-<Style x:Key="CheckToolbarPathLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource CheckToolbarPathStyle}">
     <Setter Property="Margin" Value="{StaticResource CheckThickness0_0_8_0}" />
 </Style>
 <sys:Double x:Key="CheckNavigationTargetSize">32</sys:Double>
