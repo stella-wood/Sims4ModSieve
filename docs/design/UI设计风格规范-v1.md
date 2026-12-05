@@ -338,3 +338,5 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 - [04 最小窗口结果页](./assets/ui-baseline-2026-10-09/04-scanner-minimum.png)
 - [05 扫描中状态](./assets/ui-baseline-2026-10-09/05-scanner-busy.png)
 - [06 删除确认客户区](./assets/ui-baseline-2026-10-09/06-delete-confirmation.png)
+
+健康性检查使用冲突检测内的整页子页：单行顶栏与一张白色结果大卡。路径共用「更改」小窗，评级和显示已忽略收进漏斗弹层。布局行为见[健康检查工作区](冲突检测页面方案-v1.md#健康检查工作区)。

@@ -16,9 +16,7 @@ namespace Sims4ModSieve.Desktop;
 
 public partial class ConflictPage : UserControl
 {
-    private Window? filterPopupWindow;
     private ContextMenu? fileMenu;
-    private readonly DispatcherTimer healthToastTimer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(4) };
     private ScrollViewer? technicalResultsScroll;
     private ConflictTechnicalTableState? activeTechnicalTable;
     private bool technicalScrollActive;
@@ -34,15 +32,12 @@ public partial class ConflictPage : UserControl
     public ConflictPage()
     {
         InitializeComponent();
-        healthToastTimer.Tick += (_, _) => HideHealthActionToast();
-        ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) => CloseFileMenu();
-        HealthRowsList.IsVisibleChanged += (_, _) => { if (!HealthRowsList.IsVisible) { CloseFileMenu(); HideHealthActionToast(); } };
         resultTransitions = new(TechnicalViewport, ConflictRowsList);
         ConflictPathSearch.SubmitQuery = query => { if (DataContext is MainWindowViewModel model) model.SubmitConflictSearch(query); };
         ConflictPathSearch.CancelResultTransition = resultTransitions.CancelSwitch;
         technicalEdge.Freeze();
         IsVisibleChanged += (_, _) => { if (!IsVisible) { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); FinishGroupAnimation(); } };
-        Unloaded += (_, _) => { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); HideHealthActionToast(); FinishGroupAnimation(); };
+        Unloaded += (_, _) => { ConflictFilterPopup.IsOpen = false; CloseFileMenu(); FinishGroupAnimation(); };
         ((INotifyCollectionChanged)ConflictRowsList.Items).CollectionChanged += (_, _) =>
         {
             StopTechnicalScroll();
@@ -50,8 +45,6 @@ public partial class ConflictPage : UserControl
         };
         ConflictRowsList.RequestBringIntoView += (_, _) => StopTechnicalScroll();
         ConflictRowsList.IsVisibleChanged += (_, _) => { if (!ConflictRowsList.IsVisible) StopTechnicalScroll(); };
-        ConflictFilterPopup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
-            [new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal)];
         DataContextChanged += (_, e) =>
         {
             FinishGroupAnimation();
@@ -80,71 +73,6 @@ public partial class ConflictPage : UserControl
     {
         if (fileMenu is not null) fileMenu.IsOpen = false;
         fileMenu = null;
-    }
-
-    private void HealthContextMenu_Opening(object sender, ContextMenuEventArgs e)
-    {
-        if (sender is not Border { DataContext: HealthFindingRow row, ContextMenu: { } menu }
-            || DataContext is not MainWindowViewModel model) { e.Handled = true; return; }
-        CloseFileMenu();
-        fileMenu = menu;
-        menu.Items.Clear();
-        void Add(string text, ICommand command) => menu.Items.Add(new MenuItem
-            { Header = text, Command = command, CommandParameter = row.Issue, Style = (Style)FindResource("FileMenuItemStyle") });
-        Add("打开所在文件夹", model.OpenHealthFolderCommand);
-        Add("复制路径", model.CopyHealthPathCommand);
-        if (row.CanOfferDelete)
-        {
-            menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-            if (row.CanOfferFileActions && System.IO.Path.GetExtension(row.Issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
-                Add(row.DisableMenuText, model.ToggleHealthFileEnabledCommand);
-            Add("删除", model.DeleteHealthFileCommand);
-        }
-        if (row.Issue.TargetKind != HealthTargetKind.Directory)
-        {
-            menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-            Add(row.IgnoreMenuText, model.IgnoreHealthCommand);
-        }
-    }
-
-    private void HealthActionToast_TargetUpdated(object sender, DataTransferEventArgs e)
-    {
-        HideHealthActionToast();
-        if (!IsLoaded || !HealthRowsList.IsVisible || ((TextBlock)sender).Text.Length == 0) return;
-        HealthActionToast.Visibility = Visibility.Visible;
-        healthToastTimer.Start();
-    }
-
-    private void HideHealthActionToast()
-    {
-        healthToastTimer.Stop();
-        HealthActionToast.Visibility = Visibility.Collapsed;
-    }
-
-    private void HealthExpandToggle_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: HealthGroupHeader header } button
-            || DataContext is not MainWindowViewModel model) return;
-        var viewport = ResultListViewport.Capture(HealthRowsList);
-        var top = viewport?.Container(header) is { } container ? viewport.Top(container) : 0;
-        var restoreFocus = button.IsKeyboardFocused;
-        if (model.ToggleHealthGroup(header) is not { } updated || viewport is null) return;
-        viewport.Restore(updated, top);
-        if (restoreFocus && viewport.Container(updated) is { } item)
-            ResultListViewport.FindChild<Button>(item)?.Focus();
-    }
-
-    private void HealthTrayTitle_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: Expander expander })
-            expander.SetCurrentValue(Expander.IsExpandedProperty, !expander.IsExpanded);
-    }
-
-    private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button button && DataContext is MainWindowViewModel model
-            && model.SelectHealthSeverity(button.CommandParameter as HealthIssueSeverity?))
-            ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();
     }
 
     private void FileContextMenu_Opening(object sender, ContextMenuEventArgs e)
@@ -204,38 +132,6 @@ public partial class ConflictPage : UserControl
         }
     }
 
-    private void ConflictFilterPopup_Opened(object? sender, EventArgs e)
-    {
-        filterPopupWindow = Window.GetWindow(this);
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown), true);
-        filterPopupWindow.PreviewKeyDown += FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged += FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated += FilterPopupWindow_LocationChanged;
-    }
-
-    private void ConflictFilterPopup_Closed(object? sender, EventArgs e)
-    {
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown));
-        filterPopupWindow.PreviewKeyDown -= FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow = null;
-    }
-
-    private void FilterPopupWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (!ConflictFilterButton.IsMouseOver && ConflictFilterPopup.Child?.IsMouseOver != true)
-            ConflictFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) ConflictFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_LocationChanged(object? sender, EventArgs e) => ConflictFilterPopup.IsOpen = false;
 
     private async void FloatingTechnicalCollapse_Click(object sender, RoutedEventArgs e)
     {

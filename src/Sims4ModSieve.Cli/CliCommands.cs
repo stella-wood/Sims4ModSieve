@@ -164,7 +164,7 @@ internal static class CliCommands
             }
         }
         if (!hasEntries)
-            await output.WriteLineAsync("未找到图库条目。");
+            await output.WriteLineAsync("未找到Tray条目。");
         return incomplete ? 1 : 0;
     }
 
@@ -438,7 +438,7 @@ internal static class CliCommands
         if (command is null or "find-mods")
             output.WriteLine("find-mods  查找 Mods 文件夹。例：Sims4ModSieve.Cli find-mods");
         if (command is null or "tray")
-            output.WriteLine("tray list  从设置中的 Tray 文件夹只读列出图库条目和引用的资源编号。");
+            output.WriteLine("tray list  从设置中的 Tray 文件夹只读列出Tray条目和引用的资源编号。");
         if (command is null or "analyze-logs")
             CliGameLogCommands.PrintHelp(output);
         if (command is null or "game-index")

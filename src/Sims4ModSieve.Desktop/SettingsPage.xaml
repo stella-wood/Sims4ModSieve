@@ -616,7 +616,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,3,18,0">
                                     <TextBlock Text="Tray 文件夹" Style="{StaticResource SettingsLabel}" />
-                                    <TextBlock Text="用于检查图库缺少的 CC 或资料片" Style="{StaticResource SettingsDescription}" />
+                                    <TextBlock Text="用于检查Tray缺少的 CC 或资料片" Style="{StaticResource SettingsDescription}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <Grid>

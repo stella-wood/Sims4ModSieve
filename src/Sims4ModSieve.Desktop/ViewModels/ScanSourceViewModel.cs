@@ -9,6 +9,8 @@ public sealed class ScanSourceViewModel(string path, bool isEnabled = true) : Ob
     private bool isAvailable = Directory.Exists(path);
 
     public string Path { get; } = path;
+    public string DisplayPath => Path;
+    public bool CanRemove => true;
 
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd(
         System.IO.Path.DirectorySeparatorChar,

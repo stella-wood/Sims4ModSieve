@@ -25,6 +25,417 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class HealthCheckTests
 {
+    [TestMethod]
+    public Task HealthSectionNavigationScrollsWithoutFilteringAndFollowsViewport() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = Enumerable.Range(0, 60).Select(index => new HealthFile(Path.Combine(fixture.Root, $"download-{index}.part"))).ToArray();
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead,
+            Path.Combine(fixture.Root, "broken.package"), "")];
+        fixture.Environment = new([fixture.Root], ThumbnailCacheSize: 42);
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        window.Height = 460;
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Where(header => !header.IsFlatCard).Select(header => header.Key).ToArray())
+                model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var nav = (ListBox)page.FindName("HealthSectionNav");
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var before = model.HealthRows;
+            var button = Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "下载与压缩包" });
+            foreach (var point in new[] { new Point(1, 1), new Point(button.ActualWidth - 1, button.ActualHeight - 1) })
+                Assert.IsTrue(button.InputHitTest(point) is DependencyObject hit && (ReferenceEquals(hit, button) || button.IsAncestorOf(hit)));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WpfTestHost.LayoutAsync(window);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreSame(before, model.HealthRows);
+            Assert.IsTrue(model.IsAllHealthSeveritiesSelected);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+            var viewport = ResultListViewport.Capture(list)!;
+            Assert.IsTrue(viewport.Scroll.VerticalOffset > 0);
+            viewport.Scroll.ScrollToEnd();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(model.HealthRows.OfType<HealthSectionHeader>().Last().Title, ((HealthSectionLink)nav.SelectedItem).Title);
+            viewport.Scroll.ScrollToTop();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(model.HealthRows.OfType<HealthSectionHeader>().First().Title, ((HealthSectionLink)nav.SelectedItem).Title);
+            Assert.IsFalse(Descendants<Button>(nav).Single(item => item.DataContext is HealthSectionLink { Title: "Tray" }).IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthStartAndRescanFollowSessionLifecycle() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var start = (Button)page.FindName("HealthStartButton");
+            var rescan = (Button)page.FindName("HealthRescanButton");
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+            Assert.IsFalse(Descendants<Button>(page).Any(button => button.Command == model.AddSourceCommand));
+            fixture.Packages.Fail = true;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+            fixture.Packages.Fail = false;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(start.IsVisible);
+            Assert.IsTrue(rescan.IsVisible);
+            fixture.Packages.Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var scan = model.StartHealthScanCommand.ExecuteAsync();
+            try
+            {
+                await WpfTestHost.LayoutAsync(window);
+                Assert.IsTrue(model.IsHealthScanning);
+                Assert.IsFalse(start.IsVisible);
+                Assert.IsFalse(rescan.IsVisible);
+            }
+            finally { fixture.Packages.Gate.TrySetResult(); await scan; }
+            fixture.Packages.Fail = true;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(rescan.IsVisible);
+            Assert.IsFalse(start.IsVisible);
+            model.ConflictSources.Clear();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthScopeUsesSharedCardAndRemovalStaysInDraftUntilConfirm() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        var original = model.ModsRoot;
+        var dialog = new HealthScopeDialog(model);
+        dialog.Show();
+        try
+        {
+            await WpfTestHost.LayoutAsync(dialog);
+            var card = Descendants<CheckScopeCard>(dialog).Single();
+            Assert.IsTrue(card.CanChangePaths);
+            var draft = (HealthScopeDraft)dialog.DataContext;
+            Assert.AreSame(draft.Sources, card.Sources);
+            var mods = draft.Sources.Single(source => source.Kind == "Mods");
+            draft.RemoveCommand.Execute(mods);
+            Assert.IsNull(mods.Path);
+            Assert.IsFalse(mods.IsEnabled);
+            Assert.AreEqual(original, model.ModsRoot);
+            Assert.IsTrue(Directory.Exists(original));
+        }
+        finally { dialog.Close(); }
+        Assert.AreEqual(original, model.ModsRoot);
+    });
+
+    [TestMethod]
+    public Task HealthSubpageBackAndFilterKeepSession() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = [new(Path.Combine(fixture.Root, "download.part"))];
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(Descendants<HealthPage>(window).Single().IsVisible);
+            Assert.IsFalse(Descendants<ListBox>(window).Single(list => list.Name == "ConflictSourcesList").IsVisible);
+            var report = model.HealthReport;
+            model.SelectHealthSeverity(HealthIssueSeverity.Risk);
+            Descendants<Button>(window).Single(button => button.IsVisible && AutomationProperties.GetName(button) == "返回冲突检测").Command.Execute(null);
+            Assert.IsTrue(model.IsConflictOverview);
+            model.OpenConflictSectionCommand.Execute("health");
+            Assert.AreSame(report, model.HealthReport);
+            Assert.IsTrue(model.IsRiskHealthSeveritySelected);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task ScopeDraftCancelsWithoutChangesAndAppliesModsAsEnabledSource() => WpfTestHost.RunAsync(() =>
+    {
+        using var fixture = new Fixture();
+        using var temp = new TempDirectory();
+        var model = fixture.CreateModel();
+        var oldPath = model.ModsRoot;
+        var draft = model.CreateHealthScopeDraft();
+        var next = temp.CreateDirectory("Mods");
+        draft.Sources.Single(source => source.Kind == "Mods").Path = next;
+        draft.Sources.Single(source => source.Kind == "Tray").IsEnabled = false;
+        Assert.AreEqual(oldPath, model.ModsRoot);
+        Assert.IsTrue(model.CheckTrayInHealth);
+        Assert.IsTrue(model.ApplyHealthScope(draft));
+        Assert.AreEqual(next, model.ModsRoot);
+        Assert.IsTrue(model.ConflictSources.Any(source => source.Path == next && source.IsEnabled));
+        Assert.IsTrue(model.ConflictSources.Any(source => source.Path == oldPath));
+        Assert.IsFalse(model.CheckTrayInHealth);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
+    public Task HealthFilterPopupClosesOnEscapeOutsideClickAndLeavingPage() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var popup = (System.Windows.Controls.Primitives.Popup)page.FindName("HealthFilterPopup");
+            popup.IsOpen = true;
+            await WpfTestHost.LayoutAsync(window);
+            var key = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(window)!, 0, System.Windows.Input.Key.Escape)
+                { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+            popup.Child.RaiseEvent(key);
+            Assert.IsFalse(popup.IsOpen);
+            popup.IsOpen = true;
+            window.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+                0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent });
+            Assert.IsFalse(popup.IsOpen);
+            popup.IsOpen = true;
+            model.ConflictBackCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(popup.IsOpen);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthRowActionIconsHitAcrossTheirButtonArea() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "broken.package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "")];
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+            await WpfTestHost.LayoutAsync(window);
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface");
+            var buttons = Descendants<Button>(surface).Where(button => button.IsVisible).ToArray();
+            CollectionAssert.AreEqual(new[] { "打开所在文件夹", "忽略", "删除" }, buttons.Select(AutomationProperties.GetName).ToArray());
+            foreach (var button in buttons)
+            {
+                foreach (var point in new[] { new Point(1, 1), new Point(button.ActualWidth - 1, 1),
+                    new Point(1, button.ActualHeight - 1), new Point(button.ActualWidth - 1, button.ActualHeight - 1) })
+                {
+                    Assert.IsTrue(button.InputHitTest(point) is DependencyObject hit && (ReferenceEquals(hit, button) || button.IsAncestorOf(hit)));
+                }
+                Assert.IsTrue(Descendants<System.Windows.Shapes.Path>(button).All(icon => !icon.IsHitTestVisible));
+            }
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthMultiSelectIsIndependentAndClearsOnFilterAndNewScan() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "bad.package");
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, path, "")];
+        var model = fixture.CreateModel();
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(), true);
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.AreEqual(0, model.ConflictSelectedCount);
+        Assert.IsTrue(model.CanRunHealthSelectionAction);
+        model.SelectHealthSeverity(HealthIssueSeverity.Risk);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        Assert.IsFalse(model.DeleteSelectedHealthFilesCommand.CanExecute(null));
+        await model.StartHealthScanCommand.ExecuteAsync();
+        Assert.IsFalse(model.IsHealthMultiSelect);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+    });
+
+    [TestMethod]
+    public Task HealthBatchDeleteKeepsChangedFileSelectedAndUndoRestoresOnlySuccessfulFiles() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var first = Path.Combine(fixture.Root, "one.zip");
+        var second = Path.Combine(fixture.Root, "two.zip");
+        File.WriteAllText(first, "original");
+        File.WriteAllText(second, "original");
+        fixture.Packages.Files = [new(first), new(second)];
+        var bin = new HealthRecycleBin();
+        var dialogs = new HealthDialogs();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess(),
+            new FileManagementStore(Path.Combine(fixture.Root, "history"))), dialogs: dialogs);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        File.WriteAllText(second, "changed after scan and larger");
+        await model.DeleteSelectedHealthFilesCommand.ExecuteAsync();
+        CollectionAssert.AreEqual(new[] { first }, bin.Deleted);
+        Assert.IsFalse(File.Exists(first));
+        Assert.IsTrue(File.Exists(second));
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        StringAssert.Contains(model.HealthActionErrorText, "发生变化");
+        Assert.IsTrue(model.CanUndoHealthDelete);
+        await model.UndoLastDeleteCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(first));
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.AreEqual(2, model.HealthRows.OfType<HealthFindingRow>().Count());
+    });
+
+    [TestMethod]
+    public Task HealthBatchDisableExplainsArchiveAndMissingIdentityAndOnlyRenamesValidMod() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var package = Path.Combine(fixture.Root, "mod.package");
+        var archive = Path.Combine(fixture.Root, "archive.zip");
+        var missing = Path.Combine(fixture.Root, "missing.package");
+        File.WriteAllText(package, "temporary invalid package");
+        File.WriteAllText(archive, "temporary archive");
+        fixture.Packages.Files = [new(archive)];
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, package, ""),
+            new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead, missing, "")];
+        var model = fixture.CreateModel(dialogs: new HealthDialogs());
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        Assert.IsTrue(model.DisableSelectedHealthFilesCommand.CanExecute(null));
+        await model.DisableSelectedHealthFilesCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(package + ".off"));
+        Assert.IsTrue(File.Exists(archive));
+        Assert.AreEqual(2, model.HealthSelectedCount);
+        StringAssert.Contains(model.HealthActionErrorText, "只有 package 和 ts4script");
+        StringAssert.Contains(model.HealthActionErrorText, "可靠的文件身份");
+    });
+
+    [TestMethod]
+    public Task HealthBatchIgnorePersistsAndUnignoreUsesIndependentSelection() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var paths = new[] { Path.Combine(fixture.Root, "one.zip"), Path.Combine(fixture.Root, "two.zip") };
+        fixture.Packages.Files = paths.Select(path => new HealthFile(path)).ToArray();
+        var store = new FileManagementStore(Path.Combine(fixture.Root, "management"));
+        var model = fixture.CreateModel(dialogs: new HealthDialogs(), management: store);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        CollectionAssert.AreEquivalent(paths, store.Load().Ignored.Select(record => record.Path).ToArray());
+        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        model.ToggleShowIgnoredHealthCommand.Execute(null);
+        foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
+        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        Assert.AreEqual(0, store.Load().Ignored.Count);
+        Assert.AreEqual(0, model.HealthSelectedCount);
+        Assert.AreEqual(0, model.ConflictSelectedCount);
+    });
+
+    [TestMethod]
+    public Task HealthMultiSelectClicksToggleOnceAndExcludeEmptyDirectories() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = [new(Path.Combine(fixture.Root, "archive.zip"))];
+        fixture.Packages.EmptyDirectory = Path.Combine(fixture.Root, "empty");
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+                model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+            WpfTestHost.PlaceOnScreen(window);
+            await WpfTestHost.LayoutAsync(window);
+            var toggle = Descendants<System.Windows.Controls.Primitives.ToggleButton>(window).Single(button => button.Name == "HealthMultiSelectButton");
+            await WpfTestHost.ClickAsync(toggle);
+            Assert.IsTrue(model.IsHealthMultiSelect);
+            var boxes = Descendants<CheckBox>(window).Where(box => box.Name == "FileSelection" && box.IsVisible).ToArray();
+            Assert.AreEqual(1, boxes.Length);
+            Assert.AreEqual(HealthIssueKind.UnextractedArchive, ((HealthFindingRow)boxes[0].DataContext).Issue.Kind);
+            await WpfTestHost.ClickAsync(boxes[0]);
+            Assert.AreEqual(1, model.HealthSelectedCount);
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface"
+                && border.DataContext is HealthFindingRow { Issue.Kind: HealthIssueKind.UnextractedArchive });
+            var title = Descendants<TextBlock>(surface).Single(text => text.Name == "Title");
+            await WpfTestHost.ClickAsync(surface, title.TranslatePoint(new Point(title.ActualWidth / 2, title.ActualHeight / 2), surface));
+            Assert.AreEqual(0, model.HealthSelectedCount);
+            await WpfTestHost.ClickAsync(boxes[0]);
+            await WpfTestHost.ClickAsync(toggle);
+            Assert.IsFalse(model.IsHealthMultiSelect);
+            Assert.AreEqual(0, model.HealthSelectedCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthBatchDeleteCancelPreservesAllFilesAndSelection() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "archive.zip");
+        File.WriteAllText(path, "keep on cancel");
+        fixture.Packages.Files = [new(path)];
+        var bin = new HealthRecycleBin();
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess(),
+            new FileManagementStore(Path.Combine(fixture.Root, "history"))), dialogs: new HealthDialogs { Confirm = false });
+        await model.StartHealthScanCommand.ExecuteAsync();
+        model.IsHealthMultiSelect = true;
+        model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
+        model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(), true);
+        await model.DeleteSelectedHealthFilesCommand.ExecuteAsync();
+        Assert.IsTrue(File.Exists(path));
+        Assert.AreEqual(0, bin.Deleted.Count);
+        Assert.AreEqual(1, model.HealthSelectedCount);
+        Assert.IsFalse(model.CanUndoHealthDelete);
+    });
+
+    [TestMethod]
+    public Task ScopeDraftCanUncheckNewModsAfterChoosingPath() => WpfTestHost.RunAsync(() =>
+    {
+        using var fixture = new Fixture();
+        using var temp = new TempDirectory();
+        var model = fixture.CreateModel();
+        var draft = model.CreateHealthScopeDraft();
+        var mods = draft.Sources.Single(source => source.Kind == "Mods");
+        mods.IsEnabled = false;
+        mods.Path = temp.CreateDirectory("new-mods");
+        Assert.IsTrue(mods.IsEnabled);
+        mods.IsEnabled = false;
+        Assert.IsTrue(model.ApplyHealthScope(draft));
+        Assert.IsFalse(model.ConflictSources.Single(source => source.Path == mods.Path).IsEnabled);
+        return Task.CompletedTask;
+    });
+
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
@@ -74,6 +485,9 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual(1, model.HealthReport!.Tray!.PossiblyMissingEntryCount);
             Assert.IsFalse(model.HealthReport.HasNoProblems);
+            Assert.IsFalse(model.HealthRows.OfType<HealthTrayEntryRow>().Any());
+            model.ToggleHealthTray();
+            await WpfTestHost.LayoutAsync(window);
             var row = model.HealthRows.OfType<HealthTrayEntryRow>().Single();
             Assert.AreEqual(TrayEntryType.Household, row.CheckedEntry.Entry.Type);
             var expander = Descendants<Expander>(window).Single(control => ReferenceEquals(control.DataContext, row));
@@ -93,13 +507,17 @@ public sealed class HealthCheckTests
             expand.Expand();
             Assert.IsTrue(row.IsExpanded);
             var openFolder = Descendants<Button>(window).Single(button => button.IsVisible
-                && AutomationProperties.GetName(button) == "打开图库文件夹");
+                && AutomationProperties.GetName(button) == "打开 Tray 文件夹");
             openFolder.Command.Execute(openFolder.CommandParameter);
             Assert.AreEqual(tray, openedFolder);
 
-            var checkbox = Descendants<CheckBox>(window).Single(control => AutomationProperties.GetName(control) == "检查图库");
+            var dialog = new HealthScopeDialog(model) { Owner = window };
+            dialog.Show();
+            await WpfTestHost.LayoutAsync(dialog);
+            var checkbox = Descendants<CheckBox>(dialog).Single(control => AutomationProperties.GetName(control) == "Tray");
             Assert.IsTrue(checkbox.IsVisible);
             ((IToggleProvider)new CheckBoxAutomationPeer(checkbox).GetPattern(PatternInterface.Toggle)!).Toggle();
+            Descendants<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.IsFalse(model.CheckTrayInHealth);
             await model.StartHealthScanCommand.ExecuteAsync();
             Assert.IsNull(model.HealthReport!.Tray);
@@ -127,7 +545,7 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(model.CheckTrayInHealth);
             Assert.IsNull(model.HealthReport!.Tray);
-            Assert.AreEqual("尚未检查图库", model.HealthStatus);
+            Assert.AreEqual("尚未检查Tray", model.HealthStatus);
             StringAssert.Contains(model.HealthPlaceholderText, "点击开始扫描");
             Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == model.HealthPlaceholderText));
             Assert.IsFalse(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == "没有发现问题"));
@@ -136,7 +554,7 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual("没有发现问题", model.HealthPlaceholderText);
             model.CheckTrayInHealth = true;
-            Assert.AreEqual("尚未检查图库", model.HealthStatus);
+            Assert.AreEqual("尚未检查Tray", model.HealthStatus);
 
             await model.StartHealthScanCommand.ExecuteAsync();
             Assert.IsNotNull(model.HealthReport!.Tray);
@@ -336,16 +754,16 @@ public sealed class HealthCheckTests
         await model.StartHealthScanCommand.ExecuteAsync();
         await WpfTestHost.LayoutAsync(window);
 
-        Assert.AreEqual(2, model.HealthRows.Count);
-        Assert.IsTrue(model.HealthRows.All(row => row is HealthGroupHeader { IsExpanded: false, Count: 1 }));
+        Assert.AreEqual(2, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(row => !row.IsExpanded && row.Count == 1));
         async Task Toggle(HealthIssueKind kind)
         {
-            var button = Descendants<Button>(window).Single(candidate => candidate.Name == "HealthGroupChevron"
+            var button = Descendants<Button>(window).Single(candidate => candidate.Name == "ChevronButton"
                 && candidate.DataContext is HealthGroupHeader header && header.Kind == kind);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             await WpfTestHost.LayoutAsync(window);
         }
-        string[] VisiblePaths() => Descendants<Border>(window).Where(border => border is { Name: "HealthFileSurface", IsVisible: true })
+        string[] VisiblePaths() => Descendants<Border>(window).Where(border => border is { Name: "FileSurface", IsVisible: true })
             .Select(border => ((HealthFindingRow)border.DataContext).Issue.Path).ToArray();
 
         await Toggle(HealthIssueKind.DamagedFile);
@@ -361,13 +779,13 @@ public sealed class HealthCheckTests
         CollectionAssert.AreEqual(new[] { archive }, VisiblePaths());
         await model.StartHealthScanCommand.ExecuteAsync();
         await WpfTestHost.LayoutAsync(window);
-        Assert.IsTrue(model.HealthRows.All(row => row is HealthGroupHeader { IsExpanded: false }));
+        Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(row => !row.IsExpanded));
         Assert.AreEqual(0, VisiblePaths().Length);
         window.Close();
     });
 
     [TestMethod]
-    public Task HealthSeverityTabsFilterNamedCardsWithoutRenumberingOrCollapsingThem() => WpfTestHost.RunAsync(async () =>
+    public Task HealthSeverityPopupFiltersNamedCardsWithoutRenumberingOrCollapsingThem() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         var broken = Path.Combine(fixture.Root, "bad.package");
@@ -390,18 +808,28 @@ public sealed class HealthCheckTests
         HealthGroupHeader[] Headers() => model.HealthRows.OfType<HealthGroupHeader>().ToArray();
         async Task Click(string name)
         {
-            var button = Descendants<Button>(window).First(candidate => candidate.Name == name);
+            System.Windows.Controls.Primitives.ButtonBase button;
+            if (name.EndsWith("SeverityFilter", StringComparison.Ordinal))
+            {
+                var page = Descendants<HealthPage>(window).Single();
+                var popup = (System.Windows.Controls.Primitives.Popup)page.FindName("HealthFilterPopup");
+                popup.IsOpen = true;
+                await WpfTestHost.LayoutAsync(window);
+                button = Descendants<RadioButton>(popup.Child).Single(candidate => candidate.Name == name);
+            }
+            else button = Descendants<Button>(window).First(candidate => candidate.Name == name
+                && candidate.DataContext is HealthGroupHeader);
             Assert.IsTrue(button.IsVisible && button.IsEnabled);
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
             await WpfTestHost.LayoutAsync(window);
         }
         CollectionAssert.AreEqual(
-            new[] { "文件损坏", "脚本层级过深", "package 层级过深", "未解压压缩包", "空文件夹", "文件读取未完成" },
+            new[] { "文件损坏", "文件读取未完成", "脚本层级过深", "package 层级过深", "空文件夹", "未解压压缩包" },
             Headers().Select(header => header.Title).ToArray());
         CollectionAssert.AreEqual(
-            new[] { "异常", "异常", "有隐患", "有隐患", "不影响", "未分析" }, Headers().Select(header => header.SeverityLabel).ToArray());
-        CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5, 6 }, Headers().Select(header => header.GroupIndex).ToArray());
-        await Click("HealthGroupChevron");
+            new[] { "异常", "未分析", "异常", "有隐患", "不影响", "有隐患" }, Headers().Select(header => header.SeverityLabel).ToArray());
+        CollectionAssert.AreEqual(new[] { 1, 6, 2, 3, 5, 4 }, Headers().Select(header => header.GroupIndex).ToArray());
+        await Click("ChevronButton");
 
         foreach (var (tab, indices) in new[] { ("HealthRiskSeverityFilter", new[] { 3, 4 }), ("HealthNoEffectSeverityFilter", new[] { 5 }),
             ("HealthIncompleteSeverityFilter", new[] { 6 }), ("HealthAbnormalSeverityFilter", new[] { 1, 2 }) })
@@ -442,9 +870,9 @@ public sealed class HealthCheckTests
         Assert.AreEqual(2, unread[0].Reasons!.Count);
         CollectionAssert.AreEqual(new[] { first, second, missing }, model.HealthRows.OfType<HealthFindingRow>()
             .Select(row => row.Issue.Path).ToArray());
-        Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "HealthGroupChevron"
+        Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "ChevronButton"
             && button.DataContext is HealthGroupHeader { IsFlatCard: true }));
-        Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "HealthFileSurface"));
+        Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "FileSurface"));
         foreach (var reason in unread.SelectMany(header => header.Reasons!))
             Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == reason));
 
@@ -455,7 +883,7 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
-    public Task UnavailableSourceWarningsStayInScopeAndOtherScanProblemsStayInResults() => WpfTestHost.RunAsync(async () =>
+    public Task UnavailableSourceWarningsAndOtherScanProblemsStayInResults() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         var missing = Path.Combine(fixture.Root, "Missing");
@@ -474,10 +902,8 @@ public sealed class HealthCheckTests
         Assert.IsTrue(source.HasAvailabilityWarning);
         Assert.AreEqual(2, report.Issues.Count);
         Assert.IsFalse(report.IsComplete);
-        var visible = model.HealthRows.OfType<HealthGroupHeader>().Single();
-        Assert.AreEqual(HealthIssueKind.ScanScope, visible.Kind);
-        Assert.IsTrue(visible.IsFlatCard);
-        CollectionAssert.AreEqual(new[] { child }, model.HealthRows.OfType<HealthFindingRow>().Select(row => row.Issue.Path).ToArray());
+        Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(header => header.Kind == HealthIssueKind.ScanScope && header.IsFlatCard));
+        CollectionAssert.AreEquivalent(new[] { child, missing }, model.HealthRows.OfType<HealthFindingRow>().Select(row => row.Issue.Path).ToArray());
 
         model.ConflictSources.Remove(source);
         Assert.AreSame(report, model.HealthReport);
@@ -485,7 +911,7 @@ public sealed class HealthCheckTests
         Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(header => header.IsFlatCard));
 
         model.ConflictSources.Add(source);
-        Assert.AreEqual(1, model.HealthRows.OfType<HealthGroupHeader>().Count());
+        Assert.AreEqual(2, model.HealthRows.OfType<HealthGroupHeader>().Count());
         Directory.CreateDirectory(missing);
         model.OpenConflictCommand.Execute(null);
         Assert.IsTrue(source.IsAvailable);
@@ -495,11 +921,10 @@ public sealed class HealthCheckTests
         Directory.Delete(missing);
         fixture.Packages.Issues = [sourceIssue];
         await model.StartHealthScanCommand.ExecuteAsync();
-        Assert.AreEqual(0, model.HealthRows.Count);
+        Assert.AreEqual(missing, model.HealthRows.OfType<HealthFindingRow>().Single().Issue.Path);
         Assert.IsFalse(model.HealthReport!.HasNoProblems);
-        Assert.AreEqual("有来源未能检查，详见左侧检查范围", model.HealthPlaceholderText);
         model.SelectHealthSeverity(HealthIssueSeverity.Incomplete);
-        Assert.AreEqual("有来源未能检查，详见左侧检查范围", model.HealthPlaceholderText);
+        Assert.AreEqual(missing, model.HealthRows.OfType<HealthFindingRow>().Single().Issue.Path);
     });
 
     [TestMethod]
@@ -525,17 +950,17 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             var list = Descendants<ListBox>(window).Single(box => box.Name == "HealthRowsList");
             Assert.IsTrue(list.IsVisible);
-            CollectionAssert.AreEqual(new[] { "文件损坏", "未解压压缩包", "空文件夹" }, model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Title).ToArray());
+            CollectionAssert.AreEqual(new[] { "文件损坏", "空文件夹", "未解压压缩包" }, model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Title).ToArray());
             Assert.IsFalse(Descendants<ListBox>(window).Single(box => box.Name == "ConflictRowsList").IsVisible);
         }
 
         WpfTestHost.PlaceOnScreen(window);
         await WpfTestHost.LayoutAsync(window);
-        var chevron = Descendants<Button>(window).Single(button => button.Name == "HealthGroupChevron"
+        var chevron = Descendants<Button>(window).Single(button => button.Name == "ChevronButton"
             && button.DataContext is HealthGroupHeader { Kind: HealthIssueKind.DamagedFile });
         chevron.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, chevron));
         await WpfTestHost.LayoutAsync(window);
-        var surface = Descendants<Border>(window).First(border => border.Name == "HealthFileSurface"
+        var surface = Descendants<Border>(window).First(border => border.Name == "FileSurface"
             && border.DataContext is HealthFindingRow row && row.Issue.Path == path);
         Assert.AreEqual(path, surface.ToolTip);
         await WpfTestHost.MoveMouseAsync(surface);
@@ -739,14 +1164,14 @@ public sealed class HealthCheckTests
         foreach (var key in model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
             model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
         await WpfTestHost.LayoutAsync(window);
-        var page = Descendants<Sims4ModSieve.Desktop.ConflictPage>(window).Single();
-        var opening = typeof(Sims4ModSieve.Desktop.ConflictPage).GetMethod("HealthContextMenu_Opening", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var page = Descendants<HealthPage>(window).Single();
+        var opening = typeof(HealthPage).GetMethod("HealthContextMenu_Opening", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         var list = Descendants<ListBox>(window).Single(box => box.Name == "HealthRowsList");
         foreach (var finding in model.HealthRows.OfType<HealthFindingRow>().ToArray())
         {
             list.ScrollIntoView(finding);
             await WpfTestHost.LayoutAsync(window);
-            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface" && ReferenceEquals(border.DataContext, finding));
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, finding));
             var row = (HealthFindingRow)surface.DataContext;
             opening.Invoke(page, [surface, null]);
             var items = surface.ContextMenu.Items.OfType<MenuItem>().ToArray();

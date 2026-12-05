@@ -107,9 +107,9 @@
 
 「游戏本体」沿用 `SettingsGroup`、`SettingsGroupRowInset`、`SettingsGroupDivider`、`SettingsPath` 和 `SettingsButton`。`SettingsGroupHeadingGap` 为标题下方 15 DIP，`SettingsRowActionGap` 为操作之间 8 DIP，`SettingsFolderSearchTopGap` 为重新查找链接上方 10 DIP。游戏安装位置及候选路径使用 `GameInstallPathMaxWidth`（232 DIP）限制显示宽度。快照状态沿用扫描并发的 info 图标和热区。开关使用 `GameInfoSwitchWidth`（36 DIP）、`GameInfoSwitchHeight`（20 DIP）、`GameInfoSwitchThumbSize`（14 DIP）、`GameInfoSwitchInset`（3 DIP）、`GameInfoSwitchRadius`（10 DIP）和 `GameInfoSwitchFocusStroke`（1 DIP），打开用 `AccentBrush`，关闭用 `SurfaceSunkenBrush`。
 
-基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查标题区使用 `HealthResultsHeaderMargin`、`HealthResultsHeaderPadding` 和 `HealthResultsHeaderBorderThickness`。评级栏沿用基础排查的按钮样式，使用 `HealthSeverityTabsPadding` 和 `HealthSeverityTabsHeight`。「全部」和「异常」分别用 `HealthAllSeverityTabMargin`（右 8 DIP）和 `HealthAbnormalSeverityTabMargin`（右 2 DIP）。相邻标签文字之间的间距依次为 24、18、16、16 DIP。
+基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查范围小窗的 Tray 勾选使用原生复选框样式。
 
-健康性检查的「图库」复选框使用 `HealthTrayCheckBoxMargin`，下方留出 `SpaceS`（8 DIP）。
+健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 SemiBold 字体及靠上排列的三个图标，不另设健康页文件样式。文件名与 Tray 条目名共用 `CheckFileNameTextStyle`。
 
 未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
@@ -172,3 +172,87 @@
 4. 间距：不在迁移范围里。见「间距」一节，要改先给用户过一遍。
 
 迁移完后，页面 XAML 里不应再出现 `#` 开头的色值。
+
+健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathMaxWidth`（360）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
+
+健康文件多选复用基础排查的选择状态、复选框和 `ConflictMultiSelectToggleStyle`；复选框间距由 `CheckFileRow` 统一提供。`CheckSelectionBar` 放在大卡底部，左侧为已勾选数量，右侧为删除、禁用、忽略。
+
+## 检查页共用组件
+
+基础排查与健康性检查共用 `Themes/CheckResults.xaml` 中的 `CheckFileRow`（文件行）、`CheckGroupHeader`（组头）、`CheckScopeCard`（检查范围卡）、`CheckSelectionBar`（多选底栏）和 `CheckFilterPopup`／`CheckFilterSurfaceStyle`（筛选弹层）。页面只提供内容、命令和事件，基础排查的原始布局值保持不变。
+
+抽取时保留的间距、尺寸和颜色令牌：
+
+| 令牌 | 值 |
+|---|---|
+| `CheckThickness0_0_11_0` | `0,0,11,0` |
+| `CheckThickness0_0_10_0` | `0,0,10,0` |
+| `CheckThickness8_1_0_0` | `8,1,0,0` |
+| `CheckThickness10_3_0_0` | `10,3,0,0` |
+| `CheckThickness8_0_0_0` | `8,0,0,0` |
+| `CheckThickness18_0_0_0` | `18,0,0,0` |
+| `CheckThickness0` | `0` |
+| `CheckThickness20_0_0_12` | `20,0,0,12` |
+| `CheckThickness5_1` | `5,1` |
+| `CheckThickness12_10_10_10` | `12,10,10,10` |
+| `CheckThickness12_4_10_10` | `12,4,10,10` |
+| `CheckSize14` | `14` |
+| `CheckSize10` | `10` |
+| `CheckSize11` | `11` |
+| `CheckSize16` | `16` |
+| `CheckSize1_2` | `1.2` |
+| `CheckCornerRadius2` | `2` |
+| `CheckBrush8B769F` | `#8B769F` |
+| `CheckBrushA892C5` | `#A892C5` |
+| `CheckBrushDED8D0` | `#DED8D0` |
+| `CheckBrushE4DFD7` | `#E4DFD7` |
+| `CheckBrushE5E0D9` | `#E5E0D9` |
+| `CheckBrushE8E4DE` | `#E8E4DE` |
+| `CheckBrushEEE9F3` | `#EEE9F3` |
+| `CheckThickness0_0_8_0` | `0,0,8,0` |
+| `CheckSize24` | `24` |
+| `CheckThickness0_16_0_12` | `0,16,0,12` |
+| `CheckThickness0_0_0_10` | `0,0,0,10` |
+| `CheckThickness0_3_10_0` | `0,3,10,0` |
+| `CheckThickness18` | `18` |
+| `CheckThickness12_7` | `12,7` |
+| `CheckThickness12` | `12` |
+| `CheckThickness6_2` | `6,2` |
+| `CheckThickness8_2` | `8,2` |
+| `CheckSize18` | `18` |
+| `CheckSize12` | `12` |
+| `CheckCornerRadius4` | `4` |
+| `CheckBrush9A6A32` | `#9A6A32` |
+| `CheckBrushEAE7E2` | `#EAE7E2` |
+| `CheckThickness12_0_0_0` | `12,0,0,0` |
+| `CheckThickness20_10_20_10` | `20,10,20,10` |
+| `CheckThickness16_8` | `16,8` |
+| `CheckThickness0_1_0_0` | `0,1,0,0` |
+| `CheckSize32` | `32` |
+| `CheckSize48` | `48` |
+| `CheckSize54` | `54` |
+| `CheckThickness12_10_16_10` | `12,10,16,10` |
+| `CheckThickness1` | `1` |
+| `CheckColumn14` | `14` |
+| `CheckColumn10` | `10` |
+| `CheckColumn11` | `11` |
+| `CheckColumn16` | `16` |
+| `CheckColumn1_2` | `1.2` |
+| `CheckColumn24` | `24` |
+| `CheckColumn18` | `18` |
+| `CheckColumn12` | `12` |
+| `CheckColumn32` | `32` |
+| `CheckColumn48` | `48` |
+| `CheckColumn54` | `54` |
+
+`CheckChildInset`（33,6,0,6）使 Tray 条目名与共用文件名对齐，`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
+
+健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP）和 `HealthTitleInset`（左 21 DIP，含卡片 1 DIP 边框补偿）对齐。`HealthPathInset` 为 24,0,16,0，`HealthRescanInset` 为 16,0,0,0，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
+
+板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（32 DIP）、`CheckNavigationGap`（上下 4 DIP）；图形复用 `CheckLineIconStyle`，16 DIP、1.2 DIP 描边。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
+
+冲突总览的「进入排查」与「进入检查」共用 `ConflictOverviewActionStyle` 和 `ConflictOverviewActionInset`（-9,0,0,0），抵消按钮左内边距，使入口文字与各自卡片标题对齐。
+
+共用文字动作保留 `CheckEntranceActionPadding`（9,5），文件名关系按钮保留 `CheckFileNameTargetInset`（-10,-5,0,-5）；原始值不变。冲突总览入口文字使用 `AccentHoverBrush`，保留既有色值。
+
+文件行的勾选热区和忙碌锁分开传入：`IsSelectable` 控制文件类型是否可选，`IsSelectionEnabled` 沿用各页现有编辑锁；基础排查的不可选文件仍显示禁用的复选框，健康页排除的目标不显示复选框。

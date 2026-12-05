@@ -11,6 +11,29 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthResultSessionTests
 {
     [TestMethod]
+    public void SectionNavigationKeepsEmptySectionsAndTracksVisibleResults()
+    {
+        var empty = new HealthResultSession();
+        CollectionAssert.AreEqual(new[] { "文件结构", "读取", "下载与压缩包", "缓存", "环境", "Tray" },
+            empty.Sections.Select(section => section.Title).ToArray());
+        Assert.IsFalse(empty.Sections.Any(section => section.IsAvailable));
+        var session = Session([
+            Finding("mod.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
+            Finding("download.part", HealthIssueKind.DownloadResidue, HealthIssueSeverity.NoEffect),
+        ]);
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "文件结构").IsAvailable);
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
+        Assert.IsFalse(session.Sections.Single(section => section.Title == "Tray").IsAvailable);
+        session.SelectSeverity(HealthIssueSeverity.Risk);
+        Assert.IsFalse(session.Sections.Single(section => section.Title == "下载与压缩包").IsAvailable);
+        Assert.AreEqual(6, session.Sections.Count);
+        session.ToggleIgnored(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.IsFalse(session.Sections.Any(section => section.IsAvailable));
+        session.ToggleShowIgnored();
+        Assert.IsTrue(session.Sections.Single(section => section.Title == "文件结构").IsAvailable);
+    }
+
+    [TestMethod]
     [DataRow(null, true, true)]
     [DataRow(HealthIssueSeverity.Risk, true, false)]
     [DataRow(HealthIssueSeverity.Incomplete, false, true)]
@@ -24,6 +47,7 @@ public sealed class HealthResultSessionTests
             new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
         var session = TraySession(tray);
         session.SelectSeverity(severity);
+        session.ToggleTrayExpanded();
 
         Assert.AreEqual(showsEntry || showsNotice, session.Rows.OfType<HealthTrayHeader>().Any());
         Assert.AreEqual(showsEntry, session.Rows.OfType<HealthTrayEntryRow>().Any());
@@ -64,7 +88,7 @@ public sealed class HealthResultSessionTests
     {
         var tray = new TrayCcReport("Tray", [], TrayGameInfo.Unavailable, false, TimeSpan.Zero, FolderReadFailed: true);
 
-        Assert.AreEqual("无法读取图库文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+        Assert.AreEqual("无法读取Tray文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
     }
 
     [TestMethod]
@@ -78,6 +102,7 @@ public sealed class HealthResultSessionTests
         var session = TraySession(tray);
 
         Assert.IsFalse(session.Rows.OfType<HealthTrayNotice>().Any());
+        session.ToggleTrayExpanded();
         var details = session.Rows.OfType<HealthTrayEntryRow>().Single().Details.ToArray();
         CollectionAssert.Contains(details, "1 项引用的字段尚未确认");
         CollectionAssert.Contains(details, "墙纸、地板等建筑材质暂不检查");
@@ -184,6 +209,132 @@ public sealed class HealthResultSessionTests
         Assert.AreEqual(header.GroupIndex, session.Rows.OfType<HealthGroupHeader>().Single().GroupIndex);
         Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().Single().IsExpanded);
         Assert.IsFalse(session.MatchesDeletedDirectory(record, identity));
+    }
+
+    [TestMethod]
+    public void SectionsFollowProductOrderAndCountVisibleProblemRowsWithoutChangingKeys()
+    {
+        var issues = Enum.GetValues<HealthIssueKind>().Select((kind, index) => Finding($"file{index}.package", kind,
+            kind == HealthIssueKind.ScanScope ? HealthIssueSeverity.Incomplete : HealthIssueSeverity.Risk)).ToArray();
+        var session = Session(issues);
+        CollectionAssert.AreEqual(new[] { "读取", "文件结构", "下载与压缩包", "缓存", "环境" },
+            session.Rows.OfType<HealthSectionHeader>().Select(section => section.Title).ToArray());
+        CollectionAssert.AreEqual(new[] { 3, 4, 2, 1, 1 }, session.Rows.OfType<HealthSectionHeader>().Select(section => section.Count).ToArray());
+        var originalKeys = session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray();
+        var structure = session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.ExcessiveDepth);
+        session.ToggleExpanded(structure);
+        session.SelectSeverity(HealthIssueSeverity.Incomplete);
+        Assert.AreEqual("读取", session.Rows.OfType<HealthSectionHeader>().Single().Title);
+        session.SelectSeverity(null);
+        CollectionAssert.AreEqual(originalKeys, session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray());
+        Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Key == structure.Key).IsExpanded);
+        foreach (var header in session.Rows.OfType<HealthGroupHeader>().Where(header => header.Kind is HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive).ToArray())
+            session.ToggleIgnored(header);
+        Assert.IsFalse(session.Rows.OfType<HealthSectionHeader>().Any(section => section.Title == "下载与压缩包"));
+    }
+
+    [TestMethod]
+    public void FileCountsDeduplicatePathsAndRelativePathsUseCapturedMostSpecificSource()
+    {
+        var root = Path.GetFullPath("Mods");
+        var inner = Path.Combine(root, "内层");
+        var issue = Finding(Path.Combine(inner, "文件.package"), HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
+        var outside = Finding(Path.GetFullPath("Elsewhere/out.package"), HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal);
+        var session = new HealthResultSession();
+        session.CaptureSources([root, inner]);
+        session.ReplaceReport(new([issue, issue with { Code = "other-reason" }, outside], true), new HashSet<string>());
+        var header = session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.EmptyPackage);
+        Assert.AreEqual("1 文件", header.ItemCountText);
+        foreach (var group in session.Rows.OfType<HealthGroupHeader>().ToArray())
+            session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single(current => current.Key == group.Key));
+        Assert.IsTrue(session.Rows.OfType<HealthFindingRow>().Where(row => row.Issue.Path == issue.Path).All(row => row.DisplayPath == "文件.package"));
+        Assert.AreEqual(outside.Path, session.Rows.OfType<HealthFindingRow>().Single(row => row.Issue == outside).DisplayPath);
+        Assert.AreEqual(issue.Summary, session.Rows.OfType<HealthFindingRow>().First(row => row.Issue.Path == issue.Path).Issue.Summary);
+    }
+
+    [TestMethod]
+    public void TraySectionHasOneProblemAndKeepsExpansionAcrossFiltering()
+    {
+        var tray = TrayCcCheck.Compare("Tray", [TrayEntry(1, TrayReadStatus.Complete,
+            new TrayReference(TrayReferenceKind.Object, 42, 1, false))],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true), new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = TraySession(tray);
+        Assert.AreEqual(1, session.Rows.OfType<HealthSectionHeader>().Single().Count);
+        Assert.AreEqual("1 条目", session.Rows.OfType<HealthTrayHeader>().Single().ItemCountText);
+        Assert.IsFalse(session.Rows.OfType<HealthTrayEntryRow>().Any());
+        session.ToggleTrayExpanded();
+        Assert.AreEqual(1, session.Rows.OfType<HealthTrayEntryRow>().Count());
+        session.SelectSeverity(HealthIssueSeverity.Abnormal);
+        Assert.AreEqual(0, session.Rows.Count);
+        session.SelectSeverity(null);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayHeader>().Single().IsExpanded);
+        Assert.AreEqual(1, session.Rows.OfType<HealthTrayEntryRow>().Count());
+    }
+
+    [TestMethod]
+    public void HealthSelectionDeduplicatesSynchronizesAndDropsFilteredFiles()
+    {
+        var first = Finding("same.package", HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal);
+        var second = first with { Kind = HealthIssueKind.ExcessiveDepth, Code = "depth" };
+        var archive = Finding("archive.zip", HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk);
+        var session = Session(first, second, archive);
+        foreach (var key in session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray())
+            session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Key == key));
+        session.SetMultiSelect(true);
+        var rows = session.Rows.OfType<HealthFindingRow>().ToArray();
+        session.SetSelected(rows.First(row => row.Issue.Path == first.Path), true);
+        Assert.AreEqual(1, session.SelectedCount);
+        Assert.IsTrue(rows.Where(row => row.Issue.Path == first.Path).All(row => row.Selection.IsSelected == true));
+        session.SetSelected(rows.Single(row => row.Issue == archive), true);
+        Assert.AreEqual(2, session.SelectedCount);
+        session.SelectSeverity(HealthIssueSeverity.Abnormal);
+        Assert.AreEqual(1, session.SelectedCount);
+        Assert.AreEqual(first.Path, session.SelectedIssues.Single().Path);
+        session.SelectSeverity(null);
+        Assert.IsFalse(session.Rows.OfType<HealthFindingRow>().Single(row => row.Issue == archive).Selection.IsSelected == true);
+        session.SetMultiSelect(false);
+        Assert.AreEqual(0, session.SelectedCount);
+        Assert.IsTrue(session.Rows.OfType<HealthFindingRow>().All(row => row.Selection.IsSelected != true));
+    }
+
+    [TestMethod]
+    [DataRow("mod.package", HealthIssueKind.EmptyPackage, HealthTargetKind.File, true)]
+    [DataRow("mod.ts4script", HealthIssueKind.EmptyScript, HealthTargetKind.File, true)]
+    [DataRow("archive.7z", HealthIssueKind.UnextractedArchive, HealthTargetKind.File, true)]
+    [DataRow("download.part", HealthIssueKind.DownloadResidue, HealthTargetKind.File, true)]
+    [DataRow("empty", HealthIssueKind.EmptyDirectory, HealthTargetKind.Directory, false)]
+    [DataRow("localthumbcache.package", HealthIssueKind.ThumbnailCache, HealthTargetKind.Environment, false)]
+    [DataRow("OneDrive", HealthIssueKind.OneDriveSource, HealthTargetKind.Environment, false)]
+    public void HealthSelectionOnlyAcceptsApprovedFileTypes(string name, HealthIssueKind kind, HealthTargetKind target, bool selectable)
+    {
+        var issue = Finding(name, kind, HealthIssueSeverity.Risk) with { TargetKind = target };
+        var session = Session(issue);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        session.SetMultiSelect(true);
+        var row = session.Rows.OfType<HealthFindingRow>().Single();
+        Assert.AreEqual(selectable, row.IsSelectableFile);
+        session.SetSelected(row, true);
+        Assert.AreEqual(selectable ? 1 : 0, session.SelectedCount);
+    }
+
+    [TestMethod]
+    public void HealthSelectionSurvivesCollapseAndOnlySuccessfulDeletionClearsSelection()
+    {
+        var first = Finding("a.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
+        var second = Finding("b.package", HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
+        var session = Session(first, second);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        session.SetMultiSelect(true);
+        foreach (var row in session.Rows.OfType<HealthFindingRow>()) session.SetSelected(row, true);
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.AreEqual(2, session.SelectedCount);
+        session.ApplyDeletedPaths([first.Path]);
+        Assert.AreEqual(second.Path, session.SelectedIssues.Single().Path);
+        session.ApplyRestoredPaths([first.Path]);
+        Assert.AreEqual(1, session.SelectedCount);
+        session.ToggleIgnored(session.Rows.OfType<HealthGroupHeader>().Single());
+        Assert.AreEqual(0, session.SelectedCount);
+        Assert.IsFalse(new HealthResultSession().IsMultiSelect);
     }
 
     private static HealthResultSession Session(params HealthIssue[] issues)

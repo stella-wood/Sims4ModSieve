@@ -50,9 +50,13 @@ public sealed partial class MainWindowViewModel
     public bool IsConflictHealth => IsConflictVisible && conflictSection == "health";
     public bool IsConflictWorkPage => IsConflictBasic || IsConflictHealth;
     public bool IsHealthScanning => healthSession.State == HealthRunState.Scanning;
+    public bool HasCompletedHealthScan => healthSession.HasCompletedScan;
+    public bool ShowHealthRescan => HasCompletedHealthScan && !IsHealthScanning;
+    public bool ShowHealthStart => !HasCompletedHealthScan && !IsHealthScanning;
     public bool IsHealthComplete => healthSession.State == HealthRunState.Complete;
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
+    public IReadOnlyList<HealthSectionLink> HealthSections => healthSession.Sections;
     public bool IsAllHealthSeveritiesSelected => healthSession.SeverityFilter is null;
     public bool IsAbnormalHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Abnormal;
     public bool IsRiskHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Risk;
@@ -64,14 +68,13 @@ public sealed partial class MainWindowViewModel
     {
         get
         {
-            if (IsTrayCheckPending) return "尚未检查图库，点击开始扫描可检查图库";
+            if (IsTrayCheckPending) return "尚未检查Tray，点击开始扫描可检查Tray";
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
-            if (healthSession.HasSourceWarningsInRange) return "有来源未能检查，详见左侧检查范围";
             return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
-                ? "当前没有可显示的结果，可切换评级或显示已忽略" : healthSession.Status;
+                ? "当前没有可显示的结果，可在筛选里切换评级或显示已忽略" : healthSession.Status;
         }
     }
-    public string HealthStatus => IsTrayCheckPending ? "尚未检查图库" : healthSession.Status;
+    public string HealthStatus => IsTrayCheckPending ? "尚未检查Tray" : healthSession.Status;
     public AsyncRelayCommand StartConflictWorkScanCommand => IsConflictHealth ? StartHealthScanCommand : StartConflictScanCommand;
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
     public bool IsConflictWorkScanning => IsConflictHealth ? IsHealthScanning : IsConflictScanning;
@@ -81,11 +84,63 @@ public sealed partial class MainWindowViewModel
     public string ConflictWorkPhase => IsConflictHealth ? "" : ConflictPhase;
     public bool ConflictWorkIndeterminate => IsConflictHealth || ConflictIndeterminate;
 
+    internal HealthScopeDraft CreateHealthScopeDraft() => new(
+        new[]
+        {
+            new HealthScopeSource("Mods", ModsRoot, ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, ModsRoot ?? ""))?.IsEnabled ?? false),
+            new HealthScopeSource("Tray", TrayRoot, CheckTrayInHealth),
+        }.Concat(ConflictSources.Where(source => !PathRulesEqual(source.Path, ModsRoot ?? ""))
+            .Select(source => new HealthScopeSource("其他文件夹", source.Path, source.IsEnabled))), folderPicker);
+
+    internal bool ApplyHealthScope(HealthScopeDraft draft)
+    {
+        if (!CanEditSources) return false;
+        var mods = draft.Sources.Single(source => source.Kind == "Mods");
+        var tray = draft.Sources.Single(source => source.Kind == "Tray");
+        var normalizedMods = NormalizePathOrNull(mods.Path);
+        var normalizedTray = NormalizePathOrNull(tray.Path);
+        if (draft.Sources.Any(source => source.Path is not null && NormalizePathOrNull(source.Path) is null))
+        { ShowHealthActionError("文件夹路径无效"); return false; }
+        var changedMods = !PathRulesEqual(ModsRoot ?? "", normalizedMods ?? "");
+        if ((changedMods || !PathRulesEqual(TrayRoot ?? "", normalizedTray ?? ""))
+            && !TryUpdateSettings(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray, Sources = [] }))
+        { ShowHealthActionError(SettingsFeedback); return false; }
+
+        var desired = draft.Sources.Where(source => source.Kind != "Tray" && source.Path is not null)
+            .Select(source => (Path: NormalizePathOrNull(source.Path)!, Enabled: source.IsEnabled)).ToList();
+        if (changedMods && normalizedMods is not null)
+        {
+            // 检查页更改 Mods 会加入或启用新位置，旧来源仍保留。
+            var old = ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, mods.OriginalPath ?? ""));
+            if (old is not null) desired.Add((old.Path, old.IsEnabled));
+        }
+        var byPath = desired.GroupBy(source => source.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Any(source => source.Enabled), StringComparer.OrdinalIgnoreCase);
+        // 先加入新来源，再移除旧来源，避免路径替换途中短暂清空而重置结果。
+        foreach (var (path, enabled) in byPath)
+        {
+            var source = ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, path));
+            if (source is null) ConflictSources.Add(new(path, enabled));
+            else source.IsEnabled = enabled;
+        }
+        foreach (var source in ConflictSources.Where(source => !byPath.ContainsKey(source.Path)).ToArray()) ConflictSources.Remove(source);
+        CheckTrayInHealth = tray.IsEnabled;
+        RefreshAvailability();
+        return true;
+    }
+
     private void InitializeHealth()
     {
-        DeleteHealthFileCommand = new(value => HealthFileActionTask = DeleteHealthFileAsync(value));
-        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = ToggleHealthFileEnabledAsync(value));
-        IgnoreHealthCommand = new(ToggleHealthIgnored);
+        InitializeHealthSelection();
+        DeleteHealthFileCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
+            ? DeleteSelectedHealthFilesAsync() : DeleteHealthFileAsync(value));
+        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
+            ? DisableSelectedHealthFilesAsync() : ToggleHealthFileEnabledAsync(value));
+        IgnoreHealthCommand = new(value =>
+        {
+            if (HealthActionAppliesToSelection(value)) IgnoreSelectedHealthFiles();
+            else ToggleHealthIgnored(value);
+        });
         ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); RefreshHealthResults(); });
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
             _ => FailHealthSession(healthSession), () => !IsBusy
@@ -96,7 +151,7 @@ public sealed partial class MainWindowViewModel
             try { settingsSupport.OpenFolder(tray.TrayRoot); }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
                 or UnauthorizedAccessException or ArgumentException)
-            { ShowHealthActionError("无法打开图库文件夹，请确认该位置仍然存在"); }
+            { ShowHealthActionError("无法打开Tray文件夹，请确认该位置仍然存在"); }
         });
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>
@@ -136,14 +191,14 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(HealthActionErrorText));
     }
 
-    private void ResetHealthSession()
+    private void ResetHealthSession(bool preserveCompleted = false)
     {
         healthCancellation?.Cancel();
         if (lastDeleteOwner == "health") ClearFileActionHistory();
         lastDeleteHealthSession = null;
         healthActionErrorText = "";
         OnPropertyChanged(nameof(HealthActionErrorText));
-        healthSession = new();
+        healthSession = new() { HasCompletedScan = preserveCompleted && healthSession.HasCompletedScan };
         RefreshHealthResults();
     }
 
@@ -153,6 +208,7 @@ public sealed partial class MainWindowViewModel
         session.ReplaceReport(report, GetHealthSourceWarnings());
         session.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
         RefreshHealthDisabledFiles();
+        session.HasCompletedScan = true;
         session.State = HealthRunState.Complete;
         session.Status = report.HasNoProblems ? "没有发现问题"
             : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
@@ -162,8 +218,14 @@ public sealed partial class MainWindowViewModel
     internal HealthGroupHeader? ToggleHealthGroup(HealthGroupHeader header)
     {
         var updated = healthSession.ToggleExpanded(header);
-        if (updated is not null) OnPropertyChanged(nameof(HealthRows));
+        if (updated is not null) OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
         return updated;
+    }
+
+    internal void ToggleHealthTray()
+    {
+        healthSession.ToggleTrayExpanded();
+        OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
     }
 
     internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
@@ -185,6 +247,7 @@ public sealed partial class MainWindowViewModel
     {
         if (HealthReport is null || !healthSession.UpdateSourceWarnings(GetHealthSourceWarnings())) return;
         OnPropertyChanged(nameof(HealthRows));
+        OnPropertyChanged(nameof(HealthSections));
         OnPropertyChanged(nameof(ShowHealthPlaceholder));
         OnPropertyChanged(nameof(HealthPlaceholderText));
     }
@@ -207,8 +270,9 @@ public sealed partial class MainWindowViewModel
         var useGameInfo = UseGameBaseInfo;
         var configuredGameRoot = savedGameRoot;
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
-        ResetHealthSession();
+        ResetHealthSession(preserveCompleted: true);
         var session = healthSession;
+        session.CaptureSources(sources.Select(source => source.Path));
         using var cancellation = new CancellationTokenSource();
         healthCancellation = cancellation;
         session.State = HealthRunState.Scanning;
@@ -296,8 +360,9 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshHealthResults()
     {
+        RefreshHealthSelection();
         OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
-            nameof(IsHealthComplete), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
+            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),

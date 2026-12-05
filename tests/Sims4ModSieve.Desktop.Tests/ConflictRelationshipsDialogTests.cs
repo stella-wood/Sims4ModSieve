@@ -428,7 +428,7 @@ public sealed class ConflictRelationshipsDialogTests
         var file = model.ConflictRows.First(row => row.OwnerKey == card.Key && row.File is not null);
         list.ScrollIntoView(file);
         await WpfTestHost.LayoutAsync(window);
-        var actions = Descendants<Button>(list).Where(button => ReferenceEquals(button.DataContext, file) && button.Style == ((ConflictPage)Descendants<ConflictPage>(window).Single()).Resources["ConflictRowActionStyle"]).ToArray();
+        var actions = Descendants<Button>(list).Where(button => ReferenceEquals(button.DataContext, file) && button.Style == ((ConflictPage)Descendants<ConflictPage>(window).Single()).FindResource("ConflictRowActionStyle")).ToArray();
         Assert.AreEqual(3, actions.Length);
         foreach (var button in actions)
             foreach (var fraction in new[] { 0.05, 0.5, 0.95 })
