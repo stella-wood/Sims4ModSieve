@@ -725,5 +725,25 @@
         <Thickness x:Key="HealthResultsHeaderMargin">20,0</Thickness>
         <Thickness x:Key="HealthScopePadding">20</Thickness>
         <Thickness x:Key="HealthScopeRowMargin">0,0,0,12</Thickness>
+        <sys:Double x:Key="FontSizeSubtitle">16</sys:Double>
+        <SolidColorBrush x:Key="DividerBrush" Color="#D8D3CC" />
+        <Thickness x:Key="HealthSectionTitleMargin">0,12,0,8</Thickness>
+        <Thickness x:Key="HealthSectionDividerMargin">0,12,0,0</Thickness>
+        <Thickness x:Key="HealthFileSurfaceMargin">32,0,0,0</Thickness>
+        <Thickness x:Key="HealthFileSurfacePadding">12,8</Thickness>
+        <Style x:Key="HealthSectionDividerStyle" TargetType="Line">
+            <Setter Property="Height" Value="1" /><Setter Property="X2" Value="1" /><Setter Property="Stretch" Value="Fill" />
+            <Setter Property="Stroke" Value="{StaticResource DividerBrush}" /><Setter Property="StrokeDashArray" Value="2,4" />
+            <Setter Property="StrokeThickness" Value="1" /><Setter Property="Opacity" Value="0.78" />
+            <Setter Property="Margin" Value="{StaticResource HealthSectionDividerMargin}" />
+        </Style>
+        <Style x:Key="HealthFileSurfaceStyle" TargetType="Border" BasedOn="{StaticResource ConflictFileSurfaceStyle}">
+            <Setter Property="Margin" Value="{StaticResource HealthFileSurfaceMargin}" /><Setter Property="Padding" Value="{StaticResource HealthFileSurfacePadding}" />
+        </Style>
+        <Style x:Key="HealthLineIconStyle" TargetType="Path">
+            <Setter Property="Width" Value="{StaticResource HealthIconSize}" /><Setter Property="Height" Value="{StaticResource HealthIconSize}" />
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <Setter Property="StrokeThickness" Value="{StaticResource HealthIconStroke}" /><Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
     </Application.Resources>
 </Application>

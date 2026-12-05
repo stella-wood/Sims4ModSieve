@@ -46,6 +46,17 @@ public partial class HealthPage : UserControl
 
     private void ResultAction_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
 
+    private void HealthGroupContextMenu_Opening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not StackPanel { DataContext: HealthGroupHeader header, ContextMenu: { } menu }
+            || DataContext is not MainWindowViewModel model) { e.Handled = true; return; }
+        CloseFileMenu();
+        fileMenu = menu;
+        menu.Items.Clear();
+        menu.Items.Add(new MenuItem { Header = header.IgnoreMenuText, Command = model.IgnoreHealthCommand,
+            CommandParameter = header, Style = (Style)FindResource("FileMenuItemStyle") });
+    }
+
     private void HealthContextMenu_Opening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not Border { DataContext: HealthFindingRow row, ContextMenu: { } menu }
@@ -96,6 +107,11 @@ public partial class HealthPage : UserControl
         viewport.Restore(updated, top);
         if (restoreFocus && viewport.Container(updated) is { } item)
             ResultListViewport.FindChild<Button>(item)?.Focus();
+    }
+
+    private void HealthTrayGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel model) model.ToggleHealthTray();
     }
 
     private void HealthTrayTitle_Click(object sender, RoutedEventArgs e)

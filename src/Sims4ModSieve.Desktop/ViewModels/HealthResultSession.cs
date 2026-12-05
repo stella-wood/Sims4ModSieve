@@ -1,3 +1,4 @@
+using System.IO;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Tray;
@@ -9,6 +10,8 @@ internal enum HealthRunState { Initial, Scanning, Complete, Cancelled, Failed }
 internal sealed class HealthResultSession
 {
     private readonly List<(HealthGroupHeader Header, HealthFindingRow[] Findings)> groups = [];
+    private string[] sourceRoots = [];
+    private bool trayExpanded;
     private IReadOnlyList<HealthTrayEntryRow> trayEntries = [];
     private IReadOnlyList<HealthTrayNotice> trayNotices = [];
     private IReadOnlySet<string> sourceWarnings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -24,7 +27,6 @@ internal sealed class HealthResultSession
     public HealthCheckReport? Report { get; private set; }
     public IReadOnlyList<object> Rows { get; private set; } = [];
     public HealthIssueSeverity? SeverityFilter { get; private set; }
-    public bool HasSourceWarningsInRange { get; private set; }
     public bool ShowIgnored { get; private set; }
     public string ActionStatus { get; set; } = "";
 
@@ -163,10 +165,35 @@ internal sealed class HealthResultSession
         return Rows.OfType<HealthGroupHeader>().FirstOrDefault(row => row.GroupIndex == header.GroupIndex);
     }
 
+    public void CaptureSources(IEnumerable<string> paths) => sourceRoots = paths
+        .Select(Path.TrimEndingDirectorySeparator).OrderByDescending(path => path.Length).ToArray();
+
+    private string RelativePath(string path)
+    {
+        var root = sourceRoots.FirstOrDefault(root => StringComparer.OrdinalIgnoreCase.Equals(root, path)
+            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        return root is null ? path : Path.GetRelativePath(root, path);
+    }
+
+    public void ToggleTrayExpanded()
+    {
+        trayExpanded = !trayExpanded;
+        RebuildRows();
+    }
+
+    private static int SectionOf(HealthIssueKind kind) => kind switch
+    {
+        HealthIssueKind.DamagedFile or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 0,
+        HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 1,
+        HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
+        HealthIssueKind.ThumbnailCache => 3,
+        HealthIssueKind.OneDriveSource => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     private void RebuildRows()
     {
         var rows = new List<object>();
-        HasSourceWarningsInRange = false;
         foreach (var (header, allFindings) in groups)
         {
             if (SeverityFilter is { } severity && header.Severity != severity) continue;
@@ -179,10 +206,17 @@ internal sealed class HealthResultSession
                     IsFileIgnored = IsIgnored(row.Issue),
                     IsDisabled = disabledPaths.ContainsKey(row.Issue.Path),
                     CurrentPath = CurrentPath(row.Issue),
+                    DisplayPath = RelativePath(CurrentPath(row.Issue)),
                 }).ToArray();
             var hasDuplicates = findings.Length != allFindings.Length;
             if (findings.Length == 0) continue;
-            var currentHeader = header with { IsIgnored = groupIgnored, Count = findings.Length };
+            var count = findings.Select(row => row.Issue.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var currentHeader = header with
+            {
+                IsIgnored = groupIgnored, Count = count,
+                SizeText = header.Kind == HealthIssueKind.ThumbnailCache && findings[0].Issue.Size is { } size
+                    ? DuplicateGroupViewModel.FormatBytes(size) : null,
+            };
             if (header.IsFlatCard)
             {
                 // 未分析的卡片按位置平铺：卡头列全部原因，下面只放这一个位置
@@ -196,15 +230,33 @@ internal sealed class HealthResultSession
             if (hasDuplicates && !findings[^1].IsCardEnd)
                 rows[^1] = findings[^1] with { IsCardEnd = true };
         }
+        // 只重新安排显示顺序，组号、展开定位和忽略键继续指向原始组。
+        var sections = new[] { "读取", "文件结构", "下载与压缩包", "缓存", "环境" };
+        var projected = new List<object>();
+        for (var section = 0; section < sections.Length; section++)
+        {
+            var groupRows = new List<object>();
+            var include = false;
+            foreach (var row in rows)
+            {
+                if (row is HealthGroupHeader header) include = SectionOf(header.Kind) == section;
+                if (include) groupRows.Add(row);
+            }
+            if (groupRows.Count == 0) continue;
+            projected.Add(new HealthSectionHeader(sections[section], groupRows.OfType<HealthGroupHeader>().Count(), projected.Count > 0));
+            projected.AddRange(groupRows);
+        }
         var showTrayEntries = trayEntries.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Risk;
         var showTrayNotices = trayNotices.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Incomplete;
         if (showTrayEntries || showTrayNotices)
         {
-            rows.Add(new HealthTrayHeader());
-            if (showTrayEntries) rows.AddRange(trayEntries);
-            if (showTrayNotices) rows.AddRange(trayNotices);
+            projected.Add(new HealthSectionHeader("Tray", 1, projected.Count > 0));
+            projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Count : 0, trayExpanded,
+                showTrayEntries ? HealthIssueSeverity.Risk : HealthIssueSeverity.Incomplete));
+            if (showTrayEntries && trayExpanded) projected.AddRange(trayEntries);
+            if (showTrayNotices) projected.AddRange(trayNotices);
         }
-        Rows = rows;
+        Rows = projected;
     }
 
     private static IReadOnlyList<HealthTrayNotice> GetTrayNotices(TrayCcReport tray)
@@ -242,7 +294,17 @@ internal sealed class HealthResultSession
         .Distinct(StringComparer.Ordinal).ToArray();
 }
 
-public sealed record HealthTrayHeader;
+public sealed record HealthSectionHeader(string Title, int Count, bool HasDivider)
+{
+    public string ItemCountText => $"{Count} 项";
+}
+
+public sealed record HealthTrayHeader(int Count = 0, bool IsExpanded = false, HealthIssueSeverity Severity = HealthIssueSeverity.Risk)
+{
+    public string Title => "可能缺少 CC 或资料片";
+    public string ItemCountText => $"{Count} 条目";
+    public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + "Tray " + Title;
+}
 public sealed record HealthTrayNotice(string Text);
 
 public sealed record HealthTrayEntryRow(TrayCheckedEntry CheckedEntry, IReadOnlyList<TrayReference> Missing)
@@ -285,6 +347,7 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
     int GroupIndex, int Count, bool IsExpanded = false, IReadOnlyList<string>? Reasons = null)
 {
     public bool IsIgnored { get; init; }
+    public string? SizeText { get; init; }
     public string IgnoreMenuText => IsIgnored ? "取消整组忽略" : "忽略整组";
     public string Key => $"health/{GroupIndex}";
     /// <summary>未分析（读取未完成、检查范围问题）按位置平铺显示，不折叠。</summary>
@@ -293,7 +356,8 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
     public IEnumerable<string> AdditionalReasons => Reasons?.Skip(1) ?? [];
     public string GroupLabel => $"第 {GroupIndex} 组";
     public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + GroupLabel + " " + Title + " " + SeverityLabel;
-    public string ItemCountText => $"{Count} 项";
+    public string ItemCountText => SizeText ?? $"{Count} " + (Kind == HealthIssueKind.EmptyDirectory ? "文件夹"
+        : Kind is HealthIssueKind.OneDriveSource or HealthIssueKind.ScanScope ? "位置" : "文件");
     public string SeverityLabel => Severity switch
     {
         HealthIssueSeverity.Abnormal => "异常",
@@ -309,9 +373,11 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
     public bool IsDisabled { get; init; }
     public bool IsFileIgnored { get; init; }
     public string CurrentPath { get; init; } = Issue.Path;
+    public string DisplayPath { get; init; } = Issue.Path;
     public string IgnoreMenuText => IsFileIgnored ? "取消忽略" : "忽略";
     public string DisableMenuText => IsDisabled ? "启用" : "禁用";
     public bool CanOfferFileActions => Issue.TargetKind == HealthTargetKind.File;
+    public bool CanOfferIgnore => Issue.TargetKind != HealthTargetKind.Directory;
     public bool CanOfferDelete => CanOfferFileActions
         || Issue.TargetKind == HealthTargetKind.Directory && Issue.Kind == HealthIssueKind.EmptyDirectory;
     public string StateText => IsDisabled ? "已禁用" : IsIgnored ? "已忽略" : "";

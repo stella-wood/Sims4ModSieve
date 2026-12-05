@@ -160,7 +160,7 @@ CLI 提供扫描、报告和默认 Mods 目录设置，也支持查看已禁用�
 
 `Sims4ModSieve.Cli.exe game-index build --game-root "E:\The Sims 4"` 建立或复用本机的游戏本体索引快照，输出去重后的键数、库文件大小和耗时。可省略 `--game-root` 来沿用设置或上次读取的位置。安装目录离线时可继续使用该位置的快照。桌面端可在「设置 → 常规 → 游戏本体」管理安装位置和查看快照状态。[游戏本体索引](src/Sims4ModSieve.Caching/README.md#游戏本体索引)
 
-`Sims4ModSieve.Cli.exe tray list` 只读列出「设置 → 常规」中已保存的 Tray 文件夹内的图库条目、资源编号、出现次数和读取状态。[图库读取规则](docs/architecture/架构概览-v4.md#图库读取)
+`Sims4ModSieve.Cli.exe tray list` 只读列出「设置 → 常规」中已保存的 Tray 文件夹内的Tray条目、资源编号、出现次数和读取状态。[Tray读取规则](docs/architecture/架构概览-v4.md#tray读取)
 
 整文件哈希、package 索引和资源内容共用已保存的扫描并发设置；没有可读并发设置时用自动档。标准错误输出各读取阶段的并发决定。存储探测和有限预算规则见[自动并发](docs/architecture/性能优化与缓存架构.md#41-自动并发)。
 

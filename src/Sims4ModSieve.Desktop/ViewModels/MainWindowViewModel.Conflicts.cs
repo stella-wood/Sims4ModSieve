@@ -439,6 +439,7 @@ public sealed partial class MainWindowViewModel
         ScanPerformance.Stage? renderingTiming = null;
         ResetConflictSession();
         var healthForScan = healthSession;
+        healthForScan.CaptureSources(sources.Select(source => source.Path));
         healthForScan.State = HealthRunState.Scanning;
         healthForScan.Status = "随基础排查检查中…";
         var generation = conflictGeneration;

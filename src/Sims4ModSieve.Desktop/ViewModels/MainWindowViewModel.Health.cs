@@ -211,6 +211,12 @@ public sealed partial class MainWindowViewModel
         return updated;
     }
 
+    internal void ToggleHealthTray()
+    {
+        healthSession.ToggleTrayExpanded();
+        OnPropertyChanged(nameof(HealthRows));
+    }
+
     internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
     {
         if (!healthSession.SelectSeverity(severity)) return false;
@@ -254,6 +260,7 @@ public sealed partial class MainWindowViewModel
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
         ResetHealthSession();
         var session = healthSession;
+        session.CaptureSources(sources.Select(source => source.Path));
         using var cancellation = new CancellationTokenSource();
         healthCancellation = cancellation;
         session.State = HealthRunState.Scanning;

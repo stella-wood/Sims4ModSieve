@@ -701,7 +701,7 @@ public sealed class SettingsPageTests
     {
         using var files = new Scenario();
         var mods = files.Folder("我的游戏与自定义内容", "这是用于验证中文长路径可读性和省略显示的文件夹", "Mods");
-        var tray = files.Folder("图库与家庭存档", "Tray");
+        var tray = files.Folder("Tray与家庭存档", "Tray");
         files.Folder("Documents", "Electronic Arts", "The Sims 4", "Mods");
         files.Store.Save(new(mods, []));
         var picker = new Picker(null, tray);
