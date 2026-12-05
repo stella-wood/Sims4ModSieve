@@ -203,10 +203,13 @@
                         </Border>
                         <ListBox x:Name="ConflictSourcesList" Grid.Row="2" ItemsSource="{Binding Sources, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource VirtualListBoxStyle}">
                             <ListBox.ItemTemplate><DataTemplate>
-                                <Grid Margin="{StaticResource CheckThickness0_0_0_10}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <CheckBox Margin="{StaticResource CheckThickness0_3_10_0}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanEditSources, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" />
-                                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="{StaticResource CheckBrush9A6A32}" FontSize="{StaticResource CheckSize10}" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
-                                    <Button Grid.Column="2" Content="×" Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness8_2}" />
+                                <Grid Margin="{StaticResource CheckThickness0_0_0_10}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <CheckBox Margin="{StaticResource CheckThickness0_3_10_0}" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanEditSources, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" />
+                                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="{StaticResource CheckBrush9A6A32}" FontSize="{StaticResource CheckSize10}" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
+                                    <Button Grid.Column="2" Content="更改" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}"
+                                        Command="{Binding ChangePathCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}"
+                                        AutomationProperties.Name="更改路径" Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Grid.Column="3" Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="移除检查文件夹" Content="×" Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness8_2}" />
                                 </Grid>
                             </DataTemplate></ListBox.ItemTemplate></ListBox>
 <ContentPresenter Grid.Row="3" Content="{TemplateBinding Footer}" />
@@ -246,5 +249,17 @@
 <Style x:Key="CheckSelectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DataTextStyle}">
     <Setter Property="Margin" Value="{StaticResource CheckThickness10_0_0_0}" /><Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="{StaticResource CheckSize10}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+</Style>
+<GridLength x:Key="HealthSidebarColumn">56</GridLength>
+<Thickness x:Key="HealthTitleInset">20,0,0,0</Thickness>
+<Thickness x:Key="HealthPathInset">24,0,16,0</Thickness>
+<Thickness x:Key="HealthRescanInset">16,0,0,0</Thickness>
+<Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
+<Style x:Key="CheckToolbarPathStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+</Style>
+<Style x:Key="CheckToolbarPathLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource CheckToolbarPathStyle}">
+    <Setter Property="Margin" Value="{StaticResource CheckThickness0_0_8_0}" />
 </Style>
 </ResourceDictionary>

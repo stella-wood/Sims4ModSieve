@@ -98,4 +98,23 @@ public sealed class SharedCheckControlsTests
         }
         finally { window.Close(); }
     });
+    [TestMethod]
+    public Task ToolbarPathKeepsTailAndFullTooltipWhenWindowNarrows() => WpfTestHost.RunAsync(async () =>
+    {
+        const string path = @"C:\Users\Player\Documents\Electronic Arts\The Sims 4\Mods";
+        var text = new TailPathText { FullPath = path };
+        var window = new Window { Content = text, Width = 220, Height = 100 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            Assert.StartsWith("…", text.Text);
+            Assert.EndsWith(@"\Mods", text.Text);
+            Assert.AreEqual(path, text.ToolTip);
+            window.Width = 1200;
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(path, text.Text);
+        }
+        finally { window.Close(); }
+    });
 }

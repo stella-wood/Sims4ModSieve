@@ -50,6 +50,9 @@ public sealed partial class MainWindowViewModel
     public bool IsConflictHealth => IsConflictVisible && conflictSection == "health";
     public bool IsConflictWorkPage => IsConflictBasic || IsConflictHealth;
     public bool IsHealthScanning => healthSession.State == HealthRunState.Scanning;
+    public bool HasCompletedHealthScan => healthSession.HasCompletedScan;
+    public bool ShowHealthRescan => HasCompletedHealthScan && !IsHealthScanning;
+    public bool ShowHealthStart => !HasCompletedHealthScan && !IsHealthScanning;
     public bool IsHealthComplete => healthSession.State == HealthRunState.Complete;
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
@@ -187,14 +190,14 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(HealthActionErrorText));
     }
 
-    private void ResetHealthSession()
+    private void ResetHealthSession(bool preserveCompleted = false)
     {
         healthCancellation?.Cancel();
         if (lastDeleteOwner == "health") ClearFileActionHistory();
         lastDeleteHealthSession = null;
         healthActionErrorText = "";
         OnPropertyChanged(nameof(HealthActionErrorText));
-        healthSession = new();
+        healthSession = new() { HasCompletedScan = preserveCompleted && healthSession.HasCompletedScan };
         RefreshHealthResults();
     }
 
@@ -204,6 +207,7 @@ public sealed partial class MainWindowViewModel
         session.ReplaceReport(report, GetHealthSourceWarnings());
         session.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
         RefreshHealthDisabledFiles();
+        session.HasCompletedScan = true;
         session.State = HealthRunState.Complete;
         session.Status = report.HasNoProblems ? "没有发现问题"
             : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
@@ -264,7 +268,7 @@ public sealed partial class MainWindowViewModel
         var useGameInfo = UseGameBaseInfo;
         var configuredGameRoot = savedGameRoot;
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
-        ResetHealthSession();
+        ResetHealthSession(preserveCompleted: true);
         var session = healthSession;
         session.CaptureSources(sources.Select(source => source.Path));
         using var cancellation = new CancellationTokenSource();
@@ -356,7 +360,7 @@ public sealed partial class MainWindowViewModel
     {
         RefreshHealthSelection();
         OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
-            nameof(IsHealthComplete), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
+            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthRows), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),

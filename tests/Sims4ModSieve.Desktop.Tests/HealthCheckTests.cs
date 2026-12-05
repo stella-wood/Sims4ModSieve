@@ -26,6 +26,82 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthCheckTests
 {
     [TestMethod]
+    public Task HealthStartAndRescanFollowSessionLifecycle() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var start = (Button)page.FindName("HealthStartButton");
+            var rescan = (Button)page.FindName("HealthRescanButton");
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+            Assert.IsFalse(Descendants<Button>(page).Any(button => button.Command == model.AddSourceCommand));
+            fixture.Packages.Fail = true;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+            fixture.Packages.Fail = false;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(start.IsVisible);
+            Assert.IsTrue(rescan.IsVisible);
+            fixture.Packages.Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var scan = model.StartHealthScanCommand.ExecuteAsync();
+            try
+            {
+                await WpfTestHost.LayoutAsync(window);
+                Assert.IsTrue(model.IsHealthScanning);
+                Assert.IsFalse(start.IsVisible);
+                Assert.IsFalse(rescan.IsVisible);
+            }
+            finally { fixture.Packages.Gate.TrySetResult(); await scan; }
+            fixture.Packages.Fail = true;
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(rescan.IsVisible);
+            Assert.IsFalse(start.IsVisible);
+            model.ConflictSources.Clear();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(start.IsVisible);
+            Assert.IsFalse(rescan.IsVisible);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthScopeUsesSharedCardAndRemovalStaysInDraftUntilConfirm() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        var original = model.ModsRoot;
+        var dialog = new HealthScopeDialog(model);
+        dialog.Show();
+        try
+        {
+            await WpfTestHost.LayoutAsync(dialog);
+            var card = Descendants<CheckScopeCard>(dialog).Single();
+            Assert.IsTrue(card.CanChangePaths);
+            var draft = (HealthScopeDraft)dialog.DataContext;
+            Assert.AreSame(draft.Sources, card.Sources);
+            var mods = draft.Sources.Single(source => source.Kind == "Mods");
+            draft.RemoveCommand.Execute(mods);
+            Assert.IsNull(mods.Path);
+            Assert.IsFalse(mods.IsEnabled);
+            Assert.AreEqual(original, model.ModsRoot);
+            Assert.IsTrue(Directory.Exists(original));
+        }
+        finally { dialog.Close(); }
+        Assert.AreEqual(original, model.ModsRoot);
+    });
+
+    [TestMethod]
     public Task HealthSubpageBackAndFilterKeepSession() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();

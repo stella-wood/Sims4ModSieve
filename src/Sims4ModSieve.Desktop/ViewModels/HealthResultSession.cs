@@ -28,6 +28,7 @@ internal sealed class HealthResultSession
     private readonly Dictionary<string, string> disabledPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RecycleBinItem> deletedDirectories = new(StringComparer.Ordinal);
 
+    public bool HasCompletedScan { get; set; }
     public HealthRunState State { get; set; }
     public string Status { get; set; } = "尚未检查";
     public HealthCheckReport? Report { get; private set; }

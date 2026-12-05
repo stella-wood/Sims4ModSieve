@@ -246,3 +246,5 @@
 | `CheckColumn54` | `54` |
 
 `CheckChildInset`（20,6,0,6）用于 Tray 条目缩进，`CheckNoticeInset`（29,6,0,6）对齐说明与组头圆点，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
+
+健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP）和 `HealthTitleInset`（左 20 DIP）对齐。`HealthPathInset` 为 24,0,16,0，`HealthRescanInset` 为 16,0,0,0，`HealthStartInset` 为 0,16,0,0。路径用 `CheckToolbarPathStyle` 与 `TailPathText`，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。
