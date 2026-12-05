@@ -24,6 +24,18 @@ internal static class XamlGuard
                         Add(element, XmlPath(element) + "=" + element.Value.Trim(), "属性元素直接写入色值 " + element.Value.Trim(),
                             "请改为颜色/画刷令牌引用");
                 }
+                if (rule == "B7")
+                {
+                    const string fix = "中文字体（等线、微软雅黑）没有半粗字面，SemiBold 会被渲染成 Bold；请用 Normal，层级靠字号和颜色区分，确需强调用 Bold";
+                    foreach (var attribute in element.Attributes().Where(attribute => IsFontWeightName(attribute.Name.LocalName) && IsHalfBold(attribute.Value)))
+                        Add(attribute, XmlPath(element) + "/@" + attribute.Name + "=" + attribute.Value, "字重写成 " + attribute.Value, fix);
+                    if (element.Name.LocalName == "Setter" && element.Attribute("Property") is { } property && IsFontWeightName(property.Value)
+                        && element.Attribute("Value") is { } value && IsHalfBold(value.Value))
+                        Add(value, XmlPath(element) + "/@Value=" + value.Value, "Setter 字重写成 " + value.Value, fix);
+                    if (!element.HasElements && IsFontWeightName(element.Name.LocalName) && element.Name.LocalName.Contains('.') && IsHalfBold(element.Value))
+                        Add(element, XmlPath(element) + "=" + element.Value.Trim(), "属性元素字重写成 " + element.Value.Trim(), fix);
+                    continue;
+                }
                 if (rule != "B4") continue;
                 foreach (var attribute in element.Attributes().Where(attribute => attribute.Name.LocalName == "Run.Text"
                     || (element.Name == Presentation + "Run" && attribute.Name.LocalName == "Text")))
@@ -53,6 +65,10 @@ internal static class XamlGuard
         else if (binding.Name.LocalName is "Binding" or "MultiBinding" && binding.Attribute("Mode") is null
             && !binding.Elements().Any(child => child.Name.LocalName.EndsWith(".Mode", StringComparison.Ordinal))) yield return binding;
     }
+
+    private static bool IsFontWeightName(string name) => name == "FontWeight" || name.EndsWith(".FontWeight", StringComparison.Ordinal);
+
+    private static bool IsHalfBold(string value) => value.Trim() is "SemiBold" or "DemiBold";
 
     private static bool IsColor(string value) => Regex.IsMatch(value.Trim(), "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
 

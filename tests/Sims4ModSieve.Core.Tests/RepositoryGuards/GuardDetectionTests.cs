@@ -103,6 +103,30 @@ public sealed class GuardDetectionTests
     }
 
     [TestMethod]
+    public void SemiBoldGuardChecksAttributesSettersAndPropertyElementsButNotFontFamilyNames()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("Probe.xaml", Xaml("""
+            <StackPanel>
+              <StackPanel.Resources>
+                <Style TargetType="TextBlock">
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                  <Setter Property="TextBlock.FontWeight" Value="DemiBold" />
+                  <Setter Property="FontWeight" Value="Bold" />
+                  <Setter Property="FontFamily" Value="Bahnschrift SemiBold, Microsoft YaHei UI" />
+                </Style>
+              </StackPanel.Resources>
+              <TextBlock FontWeight="SemiBold" />
+              <TextBlock FontWeight="Normal" />
+              <TextBlock><TextBlock.FontWeight>SemiBold</TextBlock.FontWeight></TextBlock>
+              <Run FontWeight="Bold" />
+            </StackPanel>
+            """));
+        var findings = XamlGuard.Scan(repository.Root, "B7");
+        Assert.HasCount(4, findings, string.Join(Environment.NewLine, findings));
+    }
+
+    [TestMethod]
     public void BaselineIsIndependentOfLineNumbersAndCannotHideDuplicateViolations()
     {
         var finding = new GuardFinding("B3", "Probe.xaml", 20, "key", "problem", "fix");
