@@ -59,4 +59,43 @@ public sealed class SharedCheckControlsTests
         }
         finally { window.Close(); }
     });
+    [TestMethod]
+    public Task SharedFileRowKeepsUnavailableActionsVisible() => WpfTestHost.RunAsync(async () =>
+    {
+        var row = new CheckFileRow { DataContext = new { Selection = new ConflictSelectionCell(), IsIgnored = false },
+            HasRelationships = false, CanIgnore = false, CanDelete = false, IgnoreText = "忽略", DeleteText = "删除" };
+        var window = new Window { Content = row, Width = 600, Height = 200 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var actions = Descendants<Button>(row).Where(button => button.IsVisible).ToArray();
+            Assert.AreEqual(3, actions.Length);
+            Assert.IsTrue(actions[0].IsEnabled);
+            Assert.IsFalse(actions[1].IsEnabled);
+            Assert.IsFalse(actions[2].IsEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task SharedSelectionBarShowsHealthActionsOnlyInMultiSelect() => WpfTestHost.RunAsync(async () =>
+    {
+        var delete = new RelayCommand(_ => { });
+        var disable = new RelayCommand(_ => { });
+        var ignore = new RelayCommand(_ => { });
+        var bar = new CheckSelectionBar { ShowIgnore = true, DeleteCommand = delete, DisableCommand = disable, IgnoreCommand = ignore };
+        var window = new Window { Content = bar, Width = 700, Height = 200 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(Descendants<Button>(bar).Any(button => button.IsVisible));
+            bar.IsMultiSelect = true;
+            await WpfTestHost.LayoutAsync(window);
+            CollectionAssert.AreEqual(new object[] { delete, disable, ignore },
+                Descendants<Button>(bar).Where(button => button.IsVisible).Select(button => (object)button.Command).ToArray());
+        }
+        finally { window.Close(); }
+    });
 }

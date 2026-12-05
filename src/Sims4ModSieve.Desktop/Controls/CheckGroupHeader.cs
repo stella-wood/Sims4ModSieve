@@ -51,6 +51,13 @@ public class CheckGroupHeader : Control
         nameof(IsSelected), typeof(bool?), typeof(CheckGroupHeader), new PropertyMetadata(false));
     public bool? IsSelected { get => (bool?)GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
 
+    public static readonly DependencyProperty FolderActionProperty = DependencyProperty.Register(
+        nameof(FolderAction), typeof(bool), typeof(CheckGroupHeader), new PropertyMetadata(false));
+    public bool FolderAction { get => (bool)GetValue(FolderActionProperty); set => SetValue(FolderActionProperty, value); }
+    public static readonly DependencyProperty ActionTooltipProperty = DependencyProperty.Register(
+        nameof(ActionTooltip), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata("忽略／取消忽略本组"));
+    public string ActionTooltip { get => (string)GetValue(ActionTooltipProperty); set => SetValue(ActionTooltipProperty, value); }
+
     public event RoutedEventHandler? ExpandClick;
     public event RoutedEventHandler? SelectionClick;
     public override void OnApplyTemplate()

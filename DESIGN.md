@@ -109,7 +109,7 @@
 
 基础排查和健康性检查共用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。健康性检查范围小窗的 Tray 勾选使用原生复选框样式。
 
-健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件区用 `HealthFileSurfaceStyle`，边距 `HealthFileSurfaceMargin`（左 32）、内边距 `HealthFileSurfacePadding`（横 12、纵 8）。行操作图标复用 `ConflictRowActionStyle`，图形用 `HealthLineIconStyle` 与 `HealthIconSize`。
+健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 SemiBold 字体及靠上排列的三个图标，不另设健康页文件样式。
 
 未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
@@ -175,7 +175,7 @@
 
 健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathMaxWidth`（360）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
 
-健康文件多选复用基础排查的选择状态、复选框和 `ConflictMultiSelectToggleStyle`；复选框与文件正文间距使用 `HealthSelectionGap`（右 8 DIP）。批量操作按钮沿用主／次按钮样式，放在大卡顶部同一行。
+健康文件多选复用基础排查的选择状态、复选框和 `ConflictMultiSelectToggleStyle`；复选框间距由 `CheckFileRow` 统一提供。`CheckSelectionBar` 放在大卡底部，左侧为已勾选数量，右侧为删除、禁用、忽略。
 
 ## 检查页共用组件
 
@@ -244,3 +244,5 @@
 | `CheckColumn32` | `32` |
 | `CheckColumn48` | `48` |
 | `CheckColumn54` | `54` |
+
+`CheckChildInset`（20,6,0,6）用于 Tray 条目缩进，`CheckNoticeInset`（29,6,0,6）对齐说明与组头圆点，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。

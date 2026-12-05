@@ -424,6 +424,7 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
     public bool CanOfferDelete => CanOfferFileActions
         || Issue.TargetKind == HealthTargetKind.Directory && Issue.Kind == HealthIssueKind.EmptyDirectory;
     public string StateText => IsDisabled ? "已禁用" : IsIgnored ? "已忽略" : "";
+    public bool HasSummary => !IsFlatCard;
     public bool IsFlatCard => Issue.Kind is HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope;
     public string FileName { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Issue.Path));
 }

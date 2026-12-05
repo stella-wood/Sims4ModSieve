@@ -11,7 +11,6 @@ namespace Sims4ModSieve.Desktop;
 
 public partial class HealthPage : UserControl
 {
-    private Window? filterPopupWindow;
     private ContextMenu? fileMenu;
     private readonly DispatcherTimer healthToastTimer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(4) };
 
@@ -141,38 +140,5 @@ public partial class HealthPage : UserControl
             && model.SelectHealthSeverity(button.CommandParameter as HealthIssueSeverity?))
             ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();
     }
-
-    private void HealthFilterPopup_Opened(object? sender, EventArgs e)
-    {
-        filterPopupWindow = Window.GetWindow(this);
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown), true);
-        filterPopupWindow.PreviewKeyDown += FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged += FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated += FilterPopupWindow_LocationChanged;
-    }
-
-    private void HealthFilterPopup_Closed(object? sender, EventArgs e)
-    {
-        if (filterPopupWindow is null) return;
-        filterPopupWindow.RemoveHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(FilterPopupWindow_PreviewMouseDown));
-        filterPopupWindow.PreviewKeyDown -= FilterPopupWindow_PreviewKeyDown;
-        filterPopupWindow.LocationChanged -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow.Deactivated -= FilterPopupWindow_LocationChanged;
-        filterPopupWindow = null;
-    }
-
-    private void FilterPopupWindow_PreviewMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (!HealthFilterButton.IsMouseOver && HealthFilterPopup.Child?.IsMouseOver != true)
-            HealthFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) HealthFilterPopup.IsOpen = false;
-    }
-
-    private void FilterPopupWindow_LocationChanged(object? sender, EventArgs e) => HealthFilterPopup.IsOpen = false;
 
 }

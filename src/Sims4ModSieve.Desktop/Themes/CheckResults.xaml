@@ -169,11 +169,12 @@
                         </WrapPanel>
                     </Grid>
                 </Button>
-                <Button x:Name="HeaderAction" Grid.Column="3" Style="{StaticResource ConflictRowActionStyle}" ToolTip="忽略／取消忽略本组" AutomationProperties.Name="忽略／取消忽略本组"
+                <Button x:Name="HeaderAction" Grid.Column="3" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{TemplateBinding ActionTooltip}" AutomationProperties.Name="{TemplateBinding ActionTooltip}"
 
-                        Command="{Binding ActionCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
+                        Command="{Binding ActionCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path x:Name="HeaderActionIcon" Style="{StaticResource ConflictEyeStyle}" /></Button>
             </Grid>
             <ControlTemplate.Triggers>
+                <Trigger Property="FolderAction" Value="True"><Setter TargetName="HeaderActionIcon" Property="Data" Value="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" /></Trigger>
                 <Trigger Property="ShowGroupLabel" Value="False"><Setter TargetName="GroupLabel" Property="Visibility" Value="Collapsed" /></Trigger>
                 <Trigger Property="ShowAction" Value="False"><Setter TargetName="HeaderAction" Property="Visibility" Value="Collapsed" /></Trigger>
                 <Trigger Property="State" Value="Abnormal"><Setter TargetName="StateDot" Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></Trigger>
@@ -233,4 +234,17 @@
                         </Grid>
                     </Border></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="CheckFilterSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness1}" /><Setter Property="CornerRadius" Value="{StaticResource CheckCornerRadius4}" /><Setter Property="Padding" Value="{StaticResource CheckThickness12_10_16_10}" /></Style>
+<Thickness x:Key="CheckChildInset">20,6,0,6</Thickness>
+<Thickness x:Key="CheckNoticeInset">29,6,0,6</Thickness>
+<GridLength x:Key="CheckFilterColumn">72</GridLength>
+<Thickness x:Key="CheckFilterSeparatorMargin">0,8,0,4</Thickness>
+<Style x:Key="CheckFilterSeparatorStyle" TargetType="Border">
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness0_1_0_0}" />
+    <Setter Property="Margin" Value="{StaticResource CheckFilterSeparatorMargin}" />
+</Style>
+<Thickness x:Key="CheckThickness10_0_0_0">10,0,0,0</Thickness>
+<Style x:Key="CheckSelectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DataTextStyle}">
+    <Setter Property="Margin" Value="{StaticResource CheckThickness10_0_0_0}" /><Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{StaticResource CheckSize10}" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+</Style>
 </ResourceDictionary>

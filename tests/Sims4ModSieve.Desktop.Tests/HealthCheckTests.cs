@@ -119,7 +119,7 @@ public sealed class HealthCheckTests
             await model.StartHealthScanCommand.ExecuteAsync();
             model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
             await WpfTestHost.LayoutAsync(window);
-            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface");
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface");
             var buttons = Descendants<Button>(surface).Where(button => button.IsVisible).ToArray();
             CollectionAssert.AreEqual(new[] { "打开所在文件夹", "忽略", "删除" }, buttons.Select(AutomationProperties.GetName).ToArray());
             foreach (var button in buttons)
@@ -259,14 +259,14 @@ public sealed class HealthCheckTests
             var toggle = Descendants<System.Windows.Controls.Primitives.ToggleButton>(window).Single(button => button.Name == "HealthMultiSelectButton");
             await WpfTestHost.ClickAsync(toggle);
             Assert.IsTrue(model.IsHealthMultiSelect);
-            var boxes = Descendants<CheckBox>(window).Where(box => box.Name == "HealthFileSelection" && box.IsVisible).ToArray();
+            var boxes = Descendants<CheckBox>(window).Where(box => box.Name == "FileSelection" && box.IsVisible).ToArray();
             Assert.AreEqual(1, boxes.Length);
             Assert.AreEqual(HealthIssueKind.UnextractedArchive, ((HealthFindingRow)boxes[0].DataContext).Issue.Kind);
             await WpfTestHost.ClickAsync(boxes[0]);
             Assert.AreEqual(1, model.HealthSelectedCount);
-            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface"
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface"
                 && border.DataContext is HealthFindingRow { Issue.Kind: HealthIssueKind.UnextractedArchive });
-            await WpfTestHost.ClickAsync(Descendants<TextBlock>(surface).Single(text => text.Name == "FindingName"));
+            await WpfTestHost.ClickAsync(Descendants<TextBlock>(surface).Single(text => text.Name == "Title"));
             Assert.AreEqual(0, model.HealthSelectedCount);
             await WpfTestHost.ClickAsync(boxes[0]);
             await WpfTestHost.ClickAsync(toggle);
@@ -749,7 +749,7 @@ public sealed class HealthCheckTests
             .Select(row => row.Issue.Path).ToArray());
         Assert.IsFalse(Descendants<Button>(window).Any(button => button.IsVisible && button.Name == "HealthGroupChevron"
             && button.DataContext is HealthGroupHeader { IsFlatCard: true }));
-        Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "HealthFileSurface"));
+        Assert.AreEqual(3, Descendants<Border>(window).Count(border => border.IsVisible && border.Name == "FileSurface"));
         foreach (var reason in unread.SelectMany(header => header.Reasons!))
             Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == reason));
 
@@ -837,7 +837,7 @@ public sealed class HealthCheckTests
             && button.DataContext is HealthGroupHeader { Kind: HealthIssueKind.DamagedFile });
         chevron.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, chevron));
         await WpfTestHost.LayoutAsync(window);
-        var surface = Descendants<Border>(window).First(border => border.Name == "HealthFileSurface"
+        var surface = Descendants<Border>(window).First(border => border.Name == "FileSurface"
             && border.DataContext is HealthFindingRow row && row.Issue.Path == path);
         Assert.AreEqual(path, surface.ToolTip);
         await WpfTestHost.MoveMouseAsync(surface);
@@ -1048,7 +1048,7 @@ public sealed class HealthCheckTests
         {
             list.ScrollIntoView(finding);
             await WpfTestHost.LayoutAsync(window);
-            var surface = Descendants<Border>(window).Single(border => border.Name == "HealthFileSurface" && ReferenceEquals(border.DataContext, finding));
+            var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, finding));
             var row = (HealthFindingRow)surface.DataContext;
             opening.Invoke(page, [surface, null]);
             var items = surface.ContextMenu.Items.OfType<MenuItem>().ToArray();
