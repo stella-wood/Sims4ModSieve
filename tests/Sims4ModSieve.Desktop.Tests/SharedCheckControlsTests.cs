@@ -111,7 +111,7 @@ public sealed class SharedCheckControlsTests
         try
         {
             await WpfTestHost.LayoutAsync(window);
-            Assert.StartsWith("…", text.Text);
+            Assert.StartsWith("...", text.Text);
             Assert.EndsWith(@"\Mods", text.Text);
             Assert.AreEqual(path, text.ToolTip);
             window.Width = 1200;

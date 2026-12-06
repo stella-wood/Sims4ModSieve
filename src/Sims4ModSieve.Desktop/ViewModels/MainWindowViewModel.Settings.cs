@@ -127,6 +127,8 @@ public sealed partial class MainWindowViewModel
     public bool HasTrayFolderCandidate => defaultFolderCandidate?.Kind == "Tray";
     public bool HasGameFolderCandidate => defaultFolderCandidate?.Kind == "Game";
 
+    public event Action? GameInfoSettingsRequested;
+
     private RelayCommand SettingsCommand(Action action) => new(_ =>
     {
         if (!IsBusy) action();
@@ -140,6 +142,11 @@ public sealed partial class MainWindowViewModel
             if (IsBusy) return;
             ShowSettings();
             if (section is "files") SelectSettingsSection("files");
+            else if (section is "game")
+            {
+                SelectSettingsSection("general");
+                GameInfoSettingsRequested?.Invoke();
+            }
         }, _ => !IsBusy);
         SelectSettingsSectionCommand = new(section =>
         {

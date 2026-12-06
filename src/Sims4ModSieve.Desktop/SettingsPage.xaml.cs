@@ -25,7 +25,17 @@ public partial class SettingsPage : UserControl
         var popupGap = (double)FindResource("AboutUpdatePopupGap");
         AboutUpdatePopup.CustomPopupPlacementCallback = (popupSize, targetSize, _) =>
             [new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, -popupSize.Height - popupGap), PopupPrimaryAxis.Horizontal)];
+        DataContextChanged += SettingsPage_DataContextChanged;
     }
+
+    private void SettingsPage_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is MainWindowViewModel oldModel) oldModel.GameInfoSettingsRequested -= ScrollToGameInfo;
+        if (e.NewValue is MainWindowViewModel newModel) newModel.GameInfoSettingsRequested += ScrollToGameInfo;
+    }
+
+    private void ScrollToGameInfo() =>
+        Dispatcher.BeginInvoke(() => GameIndexGroup.BringIntoView(), DispatcherPriority.Loaded);
 
     private void AboutContent_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {

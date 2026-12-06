@@ -33,6 +33,7 @@
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#624D89" />
         <SolidColorBrush x:Key="HoverTextBrush" Color="#603B8C" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6E0ED" />
+        <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#F5F2F8" />
         <SolidColorBrush x:Key="BorderBrush" Color="#D5D0CA" />
         <SolidColorBrush x:Key="ComboBoxFillBrush" Color="#F2F1EF" />
         <SolidColorBrush x:Key="ComboBoxActiveFillBrush" Color="#E9E6E2" />
@@ -719,7 +720,7 @@
         <sys:Double x:Key="HealthScopeWidth">620</sys:Double>
         <sys:Double x:Key="HealthScopeMaxHeight">520</sys:Double>
         <Thickness x:Key="HealthPageMargin">28,18,28,28</Thickness>
-        <Thickness x:Key="HealthToolbarMargin">0,0,18,16</Thickness>
+        <Thickness x:Key="HealthToolbarMargin">0,0,0,16</Thickness>
         <Thickness x:Key="HealthItemGap">8,0,0,0</Thickness>
         <Thickness x:Key="HealthPopupPadding">12</Thickness>
         <Thickness x:Key="HealthChoiceMargin">0,4</Thickness>
