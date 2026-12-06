@@ -480,6 +480,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         scanCancellation?.Cancel();
         conflictCancellation?.Cancel();
+        healthCancellation?.Cancel();
     }
 
     private async Task<CachingStableFileHasher?> OpenScanCacheAsync() => scanCacheDirectory is { } directory

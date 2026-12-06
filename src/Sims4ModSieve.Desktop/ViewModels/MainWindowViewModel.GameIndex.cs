@@ -20,7 +20,6 @@ public sealed partial class MainWindowViewModel
 
     public RelayCommand ChooseGameRootCommand { get; private set; } = null!;
     public RelayCommand OpenGameFolderCommand { get; private set; } = null!;
-    public AsyncRelayCommand ReadGameIndexCommand { get; private set; } = null!;
 
     public bool UseGameBaseInfo
     {
@@ -57,7 +56,7 @@ public sealed partial class MainWindowViewModel
 
             var version = status.OfflineNotice ?? $"版本 {snapshot.GameVersion ?? "未知"}";
             var readTime = status.ReadAtUtc is { } time ? $" · 读取于 {time.ToLocalTime():yyyy-MM-dd HH:mm}" : string.Empty;
-            var complete = snapshot.IsComplete ? string.Empty : " · 快照不完整，未命中为未知。可重新读取游戏本体";
+            var complete = snapshot.IsComplete ? string.Empty : " · 快照不完整，未命中为未知。下次健康检查将复查";
             return version + readTime + complete;
         }
     }
@@ -66,8 +65,6 @@ public sealed partial class MainWindowViewModel
     {
         ChooseGameRootCommand = SettingsCommand(ChooseGameRoot);
         OpenGameFolderCommand = SettingsCommand(() => RunFolderOperation("Game", () => settingsSupport.OpenFolder(GameInstallRoot ?? string.Empty)));
-        ReadGameIndexCommand = new(ReadGameIndexAsync, _ => GameIndexFeedback = "无法读取游戏本体，请重试",
-            () => !IsBusy && UseGameBaseInfo && gameResourceIndex is not null && GameInstallRoot is not null);
     }
 
     private void ApplyGameIndexSettings(DuplicateSettings? settings)
@@ -94,7 +91,6 @@ public sealed partial class MainWindowViewModel
     {
         OnPropertiesChanged(nameof(GameInstallRoot), nameof(HasGameInstallRoot),
             nameof(GameInstallRootDisplay), nameof(ChooseGameRootText), nameof(GameIndexStatusText));
-        ReadGameIndexCommand?.RaiseCanExecuteChanged();
     }
 
     private void ChooseGameRoot() => RunFolderOperation("Game", () =>
@@ -103,7 +99,7 @@ public sealed partial class MainWindowViewModel
         if (path is not null) SaveGameRoot(path);
     });
 
-    private void SaveGameRoot(string path)
+    private void SaveGameRoot(string path, bool refreshIndexStatus = true)
     {
         var normalized = NormalizePathOrNull(path);
         if (!GamePackageInventory.IsInstallationAvailable(normalized))
@@ -115,7 +111,7 @@ public sealed partial class MainWindowViewModel
         {
             GameIndexFeedback = string.Empty;
             CancelDefaultFolderCandidate();
-            RefreshGameIndexStatus();
+            if (refreshIndexStatus) RefreshGameIndexStatus();
         }
         else
         {
@@ -124,31 +120,57 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private async Task ReadGameIndexAsync()
+    private async Task<GameIndexSnapshot?> ReadGameIndexAsync(HealthResultSession session, CancellationToken token)
     {
-        var index = gameResourceIndex!;
-        var root = savedGameRoot;
+        if (!UseGameBaseInfo || gameResourceIndex is not { } index) return null;
+
         GameIndexFeedback = string.Empty;
-        using var cancellation = new CancellationTokenSource();
-        scanCancellation = cancellation;
-        IsBusy = true;
         try
         {
-            var status = await Task.Run(() => index.Inspect(root), cancellation.Token);
-            if (status.IsInstallationAvailable)
+            if (savedGameRoot is null)
             {
-                gameIndexProgress = status.Snapshot is null ? "第一次读取游戏本体，以后不用" : "正在检查游戏本体…";
-                NotifyGameIndexStatus();
-                (status, _) = await Task.Run(() => index.PrepareAsync(status,
-                    gameIndexReader ?? LlamaLogicPackageIndexReader.CreateDefault(), cancellation.Token), cancellation.Token);
+                var candidate = await Task.Run(() => settingsSupport.FindDefaultFolder("Game"), token);
+                token.ThrowIfCancellationRequested();
+                if (candidate is null || !GamePackageInventory.IsInstallationAvailable(candidate)) return null;
+                SaveGameRoot(candidate, refreshIndexStatus: false);
             }
+
+            if (savedGameRoot is not { } root) return null;
+            var (status, version) = await Task.Run(() =>
+            {
+                var inspected = index.Inspect(root);
+                return (inspected, inspected.IsInstallationAvailable ? GamePackageInventory.ReadVersion(root).Version : null);
+            }, token);
+            token.ThrowIfCancellationRequested();
             gameIndexStatus = status;
+            if (!status.IsInstallationAvailable
+                || status.Snapshot is { IsComplete: true } snapshot && (version is null || version == snapshot.GameVersion))
+                return status.Snapshot;
+
+            gameIndexProgress = status.Snapshot is null ? "第一次读取游戏本体信息，请耐心等待…" : "正在检查游戏本体…";
+            session.Status = gameIndexProgress;
+            OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus), nameof(GameIndexStatusText));
+            var (prepared, build) = await Task.Run(() => index.PrepareAsync(status,
+                gameIndexReader ?? LlamaLogicPackageIndexReader.CreateDefault(), token), token);
+            gameIndexStatus = prepared;
+            if (build is null)
+            {
+                GameIndexFeedback = "游戏安装目录已无法访问，未能读取游戏本体";
+                return null;
+            }
+            if (build.Issues.Count != 0)
+                GameIndexFeedback = $"游戏本体未完整读取：{build.Issues[0]}";
+            return prepared.Snapshot;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException
+            or System.Security.SecurityException or ArgumentException)
+        {
+            GameIndexFeedback = $"无法读取游戏本体：{exception.Message}";
+            return null;
         }
         finally
         {
             gameIndexProgress = null;
-            scanCancellation = null;
-            IsBusy = false;
             NotifyGameIndexStatus();
         }
     }

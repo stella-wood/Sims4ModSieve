@@ -26,13 +26,13 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class SettingsPageTests
 {
     [TestMethod]
-    public Task GameIndexCardPromptsToReadAnOlderSnapshotAgain() => WpfTestHost.RunAsync(async () =>
+    public Task GameIndexCardUpdatesAfterHealthCheckReplacesAnOlderSnapshot() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();
         var game = files.Folder("Game");
         var data = files.Folder("Game", "Data");
         File.WriteAllBytes(Path.Combine(data, "base.package"), new DbpfFixtureBuilder().AddResource().Build());
-        files.Store.Update(settings => settings with { GameRoot = game });
+        files.Store.Update(settings => settings with { GameRoot = game, ModsRoot = files.Folder("Mods") });
         var snapshot = new GameResourceIndex(files.Store.DataDirectory);
         await snapshot.RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
         using (var connection = new SqliteConnection($"Data Source={Path.Combine(files.Store.DataDirectory, "cache", "game-index.sqlite3")};Pooling=False"))
@@ -52,10 +52,12 @@ public sealed class SettingsPageTests
             await WpfTestHost.LayoutAsync(window);
             var status = (Button)Descendants<SettingsPage>(window).Single().FindName("GameSnapshotInfo");
             StringAssert.Contains((string)status.ToolTip, "快照不完整");
-            StringAssert.Contains((string)status.ToolTip, "可重新读取游戏本体");
-            Assert.IsTrue(model.ReadGameIndexCommand.CanExecute(null));
+            StringAssert.Contains((string)status.ToolTip, "下次健康检查将复查");
 
-            await model.ReadGameIndexCommand.ExecuteAsync();
+            model.OpenConflictCommand.Execute(null);
+            model.OpenConflictSectionCommand.Execute("health");
+            await model.StartHealthScanCommand.ExecuteAsync();
+            model.OpenSettingsCommand.Execute(null);
             await WpfTestHost.LayoutAsync(window);
             Assert.IsFalse(((string)status.ToolTip).Contains("快照不完整", StringComparison.Ordinal));
         }
@@ -63,7 +65,7 @@ public sealed class SettingsPageTests
     });
 
     [TestMethod]
-    public Task GameIndexCardBuildsOnRequestAndShowsTheSavedSnapshotWhenOffline() => WpfTestHost.RunAsync(async () =>
+    public Task GameIndexCardShowsTheHealthCheckSnapshotWhenReadyAndOffline() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();
         var unavailable = Path.Combine(files.Root, "游戏安装路径很长时只显示部分路径", "Unavailable");
@@ -74,7 +76,7 @@ public sealed class SettingsPageTests
         var exePath = Path.Combine(files.Folder("Game", "Game", "Bin"), "TS4_x64.exe");
         File.Copy(typeof(SettingsPageTests).Assembly.Location, exePath);
         var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(exePath).FileVersion;
-        files.Store.Update(current => current with { GameRoot = unavailable });
+        files.Store.Update(current => current with { GameRoot = unavailable, ModsRoot = files.Folder("Mods") });
         var reader = new WaitingIndexReader();
         var picker = new Picker(null, invalid, root);
         string? defaultRoot = root;
@@ -144,20 +146,28 @@ public sealed class SettingsPageTests
             model.ApplyDefaultFolderCandidateCommand.Execute(null);
             Assert.AreEqual(root, files.Store.Load()!.GameRoot);
 
-            var reading = model.ReadGameIndexCommand.ExecuteAsync();
+            model.OpenConflictCommand.Execute(null);
+            model.OpenConflictSectionCommand.Execute("health");
+            var reading = model.StartHealthScanCommand.ExecuteAsync();
             await reader.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             await WpfTestHost.LayoutAsync(window);
-            Assert.AreEqual("第一次读取游戏本体，以后不用", status.ToolTip);
-            Assert.IsTrue(model.CancelScanCommand.CanExecute(null));
-            Assert.IsFalse(model.ReadGameIndexCommand.CanExecute(null) || choose.IsEnabled || toggle.IsEnabled);
+            Assert.IsTrue(Descendants<TextBlock>(window).Any(text => text.IsVisible && text.Text == "第一次读取游戏本体信息，请耐心等待…"));
+            Assert.IsTrue(model.CancelHealthScanCommand.CanExecute(null));
+            Assert.IsFalse(model.CanEditGameIndexSettings);
             SaveReview(window, "game-index-reading.png");
             reader.Release.TrySetResult();
             await reading;
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
             StringAssert.Contains((string)status.ToolTip, $"版本 {version} · 读取于 ");
             SaveReview(window, "game-index-ready.png");
 
             Directory.Move(root, Path.Combine(files.Root, "Offline"));
-            await model.ReadGameIndexCommand.ExecuteAsync();
+            model.OpenConflictCommand.Execute(null);
+            model.OpenConflictSectionCommand.Execute("health");
+            await model.StartHealthScanCommand.ExecuteAsync();
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
             StringAssert.Contains((string)status.ToolTip, $"用的是上次读取的游戏本体信息（版本 {version}）");
             Assert.AreEqual(string.Empty, model.GameIndexFeedback);
             Assert.AreEqual(1, reader.ReadCount);
@@ -168,7 +178,6 @@ public sealed class SettingsPageTests
             await WpfTestHost.LayoutAsync(window);
             Assert.IsFalse(files.Store.Load()!.UseGameBaseInfo);
             Assert.AreEqual(GameIndexStatus.NoInformation, status.ToolTip);
-            Assert.IsFalse(model.ReadGameIndexCommand.CanExecute(null));
             provider.Toggle();
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(files.Store.Load()!.UseGameBaseInfo);
@@ -190,9 +199,10 @@ public sealed class SettingsPageTests
         var before = new ResourceKey(1, 0, 1);
         var replacement = new ResourceKey(2, 0, 2);
         File.WriteAllBytes(package, new DbpfFixtureBuilder().AddResource(type: before.Type, instanceLo: (uint)before.Instance).Build());
-        files.Store.Update(current => current with { GameRoot = root });
+        files.Store.Update(current => current with { GameRoot = root, ModsRoot = files.Folder("Mods") });
         var index = new GameResourceIndex(files.Store.DataDirectory);
         var original = await index.RefreshAsync(root, LlamaLogicPackageIndexReader.CreateDefault());
+        File.Copy(typeof(SettingsPageTests).Assembly.Location, Path.Combine(files.Folder("Game", "Game", "Bin"), "TS4_x64.exe"));
         File.WriteAllBytes(package, new DbpfFixtureBuilder().AddResource(type: replacement.Type, instanceLo: (uint)replacement.Instance)
             .AddResource(type: replacement.Type, instanceLo: 3).Build());
 
@@ -204,8 +214,9 @@ public sealed class SettingsPageTests
         WpfTestHost.ShowOffScreen(window);
         try
         {
-            model.OpenSettingsCommand.Execute(null);
-            var reading = model.ReadGameIndexCommand.ExecuteAsync();
+            model.OpenConflictCommand.Execute(null);
+            model.OpenConflictSectionCommand.Execute("health");
+            var reading = model.StartHealthScanCommand.ExecuteAsync();
             await reader.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             window.Close();
             await reading;
