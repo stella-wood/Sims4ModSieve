@@ -301,6 +301,7 @@ public partial class ConflictPage : UserControl
         }
 
         var top = viewport.Top(item);
+        var itemWidth = item.ActualWidth;
         FinishGroupAnimation();
         var original = model.ConflictRows;
         // 先完成位置恢复，再让刷新任务的调用方继续滚动。
@@ -310,7 +311,7 @@ public partial class ConflictPage : UserControl
                 && ReferenceEquals(model.ConflictRows, replacement);
             if (!IsCurrent() || replacement.FirstOrDefault(candidate => candidate.Key == row.Key) is not { } updated) return;
             if (row.IsCardStart && SystemParameters.ClientAreaAnimation && updated.IsExpanded != row.IsExpanded)
-                AnimateGroup(viewport, updated, row.IsExpanded ? original : replacement, replacement, top, IsCurrent);
+                AnimateGroup(viewport, updated, row.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent);
             else if (updated.IsTechnicalToggle && !updated.IsExpanded)
                 resultTransitions.Position(viewport, updated, top);
             else
@@ -319,15 +320,22 @@ public partial class ConflictPage : UserControl
     }
 
     private void AnimateGroup(ResultListViewport viewport, ConflictResultRow header, IReadOnlyList<ConflictResultRow> expandedRows,
-        IReadOnlyList<ConflictResultRow> replacement, double top, Func<bool> isCurrent)
+        IReadOnlyList<ConflictResultRow> replacement, double top, double itemWidth, Func<bool> isCurrent)
     {
         var group = expandedRows.SkipWhile(row => row.Key != header.Key);
-        var expandedHeader = group.First();
         var children = group.Skip(1).TakeWhile(row => !row.IsCardStart).ToArray();
+        var hasDivider = header.IsCardEnd || children.Any(row => row.IsCardEnd);
         var content = new StackPanel();
-        var body = new Border { Child = content, ClipToBounds = true, Height = 0, IsHitTestVisible = false };
+        var body = new Border { Child = content, ClipToBounds = true, Height = header.IsExpanded ? 0 : double.NaN, IsHitTestVisible = false };
         var animationItem = new ListBoxItem { Content = body, Tag = header, Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        var previewHeader = header with { IsCardEnd = expandedHeader.IsCardEnd };
+        var dividerItem = hasDivider ? new ListBoxItem
+        {
+            Content = new System.Windows.Shapes.Line { Style = (Style)FindResource("ConflictCardDividerStyle") },
+            Focusable = false,
+            IsHitTestVisible = false,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        } : null;
+        var previewHeader = header.IsCardEnd ? header with { IsCardEnd = false } : header;
         var preview = new ObservableCollection<object>();
         var headerIndex = 0;
         foreach (var row in replacement)
@@ -337,23 +345,30 @@ public partial class ConflictPage : UserControl
                 headerIndex = preview.Count;
                 preview.Add(previewHeader);
                 preview.Add(animationItem);
+                if (dividerItem is not null) preview.Add(dividerItem);
             }
             else if (row.IsCardStart || row.OwnerKey != header.Key) preview.Add(row);
         }
 
         ConflictRowsList.SetCurrentValue(ItemsControl.ItemsSourceProperty, preview);
         viewport.Restore(previewHeader, top);
-        // 只布置动画期间会进入视口的行，大组的其余行继续由列表虚拟化。
+        // 在可视树内测量子行，确保能解析页面资源；底部分隔线放到动画外随动，避免收起结束弹跳。
         var title = viewport.Container(previewHeader);
-        var width = title?.ActualWidth ?? ConflictRowsList.ActualWidth;
+        var width = title?.ActualWidth ?? (itemWidth > 0 ? itemWidth : ConflictRowsList.ActualWidth);
         var height = 0d;
         foreach (var row in children)
         {
-            var contentRow = new ContentPresenter { Content = row, ContentTemplate = ConflictRowsList.ItemTemplate };
+            var previewRow = row.IsCardEnd ? row with { IsCardEnd = false } : row;
+            var contentRow = new ContentPresenter { Content = previewRow, ContentTemplate = ConflictRowsList.ItemTemplate };
             content.Children.Add(contentRow);
             contentRow.Measure(new Size(width, double.PositiveInfinity));
             height += contentRow.DesiredSize.Height;
             if (height >= viewport.Height) break;
+        }
+        if (!header.IsExpanded)
+        {
+            body.Height = height;
+            viewport.Restore(previewHeader, top);
         }
 
         finishGroupAnimation = () =>
@@ -371,6 +386,7 @@ public partial class ConflictPage : UserControl
                 return;
             }
             // 保留标题控件，动画结束时仍可接住紧接的一次点击。
+            if (dividerItem is not null) preview.RemoveAt(headerIndex + 2);
             preview.RemoveAt(headerIndex + 1);
             if (previewHeader.IsCardEnd != header.IsCardEnd) preview[headerIndex] = header;
             if (header.IsExpanded)

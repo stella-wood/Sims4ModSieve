@@ -23,15 +23,15 @@ public sealed class ResultGroupMotionTests
         const double fullHeight = 900;
         const double visibleHeight = 150;
         var expansion = (AnimationClock)ResultListViewport.CreateHeightAnimation(0, fullHeight, true, visibleHeight).CreateClock(true);
-        Assert.IsTrue(HeightAt(expansion, 0, fullHeight, 80) is > 0 and < visibleHeight);
-        Assert.AreEqual(visibleHeight, HeightAt(expansion, 0, fullHeight, 135), 0.001);
-        Assert.IsTrue(HeightAt(expansion, 0, fullHeight, 160) is > visibleHeight and < fullHeight);
-        Assert.AreEqual(fullHeight, HeightAt(expansion, 0, fullHeight, 190), 0.001);
+        Assert.IsTrue(HeightAt(expansion, 0, fullHeight, 100) is > 0 and < visibleHeight);
+        Assert.AreEqual(visibleHeight, HeightAt(expansion, 0, fullHeight, 200), 0.001);
+        Assert.IsTrue(HeightAt(expansion, 0, fullHeight, 240) is > visibleHeight and < fullHeight);
+        Assert.AreEqual(fullHeight, HeightAt(expansion, 0, fullHeight, 280), 0.001);
 
         var smallGroup = (AnimationClock)ResultListViewport.CreateHeightAnimation(0, visibleHeight, true, 0).CreateClock(true);
-        Assert.AreEqual(visibleHeight * 0.875, HeightAt(smallGroup, 0, visibleHeight, 95), 0.001, "短组沿用原展开曲线");
+        Assert.AreEqual(visibleHeight * 0.875, HeightAt(smallGroup, 0, visibleHeight, 140), 0.001, "短组沿用原展开曲线");
         var collapse = (AnimationClock)ResultListViewport.CreateHeightAnimation(fullHeight, 0, false, visibleHeight).CreateClock(true);
-        Assert.AreEqual(fullHeight * 0.875, HeightAt(collapse, fullHeight, 0, 70), 0.001, "收起沿用原曲线");
+        Assert.AreEqual(fullHeight * 0.125, HeightAt(collapse, fullHeight, 0, 110), 0.001, "收起沿用缓出曲线");
         return Task.CompletedTask;
 
         static double HeightAt(AnimationClock clock, double from, double to, double milliseconds)
@@ -115,7 +115,7 @@ public sealed class ResultGroupMotionTests
                 toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
                 toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             }
-            await Task.Delay(300);
+            await Task.Delay(420);
             await WpfTestHost.LayoutAsync(window);
         }
         finally { CompositionTarget.Rendering -= Record; }

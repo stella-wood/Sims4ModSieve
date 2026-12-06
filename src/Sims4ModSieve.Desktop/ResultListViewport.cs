@@ -87,8 +87,8 @@ internal sealed class ResultListViewport(ListBox list, ScrollViewer scroll, Scro
 
     internal static AnimationTimeline CreateHeightAnimation(double from, double to, bool expanding, double visibleHeight)
     {
-        var duration = TimeSpan.FromMilliseconds(expanding ? 190 : 140);
-        var easing = new CubicEase { EasingMode = expanding ? EasingMode.EaseOut : EasingMode.EaseIn };
+        var duration = TimeSpan.FromMilliseconds(expanding ? 280 : 220);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         if (expanding && from < visibleHeight && visibleHeight < to)
         {
             return new DoubleAnimationUsingKeyFrames
@@ -96,7 +96,7 @@ internal sealed class ResultListViewport(ListBox list, ScrollViewer scroll, Scro
                 Duration = duration,
                 KeyFrames =
                 [
-                    new EasingDoubleKeyFrame(visibleHeight, TimeSpan.FromMilliseconds(135), easing),
+                    new EasingDoubleKeyFrame(visibleHeight, TimeSpan.FromMilliseconds(200), easing),
                     new EasingDoubleKeyFrame(to, duration, new CubicEase { EasingMode = EasingMode.EaseIn }),
                 ],
             };

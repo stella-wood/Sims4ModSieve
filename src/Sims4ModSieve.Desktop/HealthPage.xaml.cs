@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using System.Windows.Data;
 using Sims4ModSieve.Core.Health;
@@ -12,6 +14,16 @@ namespace Sims4ModSieve.Desktop;
 public partial class HealthPage : UserControl
 {
     private ContextMenu? fileMenu;
+    private Action? finishGroupAnimation;
+    private bool sectionScrollActive;
+    private bool internalScrollUpdate;
+    private double lastInternalScrollOffset = double.NaN;
+    private TimeSpan? sectionScrollFrame;
+    private double sectionScrollRemaining;
+    private double sectionScrollVelocity;
+    private HealthSectionHeader? sectionScrollTarget;
+    private MainWindowViewModel? sectionScrollModel;
+    private string? pinnedSectionTitle;
     private readonly DispatcherTimer healthToastTimer = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(4) };
 
     public HealthPage()
@@ -19,34 +31,203 @@ public partial class HealthPage : UserControl
         InitializeComponent();
         HealthRowsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(HealthResults_ScrollChanged));
         HealthRowsList.LayoutUpdated += (_, _) => UpdateCurrentSection();
+        HealthRowsList.PreviewMouseWheel += (_, _) => CancelUserSectionScroll();
+        HealthRowsList.PreviewMouseDown += (_, _) => CancelUserSectionScroll();
+        HealthRowsList.PreviewKeyDown += (_, _) => CancelUserSectionScroll();
         healthToastTimer.Tick += (_, _) => HideHealthActionToast();
-        ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) => CloseFileMenu();
+        ((INotifyCollectionChanged)HealthRowsList.Items).CollectionChanged += (_, _) =>
+        {
+            CloseFileMenu();
+            if (!sectionScrollActive) pinnedSectionTitle = null;
+        };
         IsVisibleChanged += (_, _) => { if (!IsVisible) CloseTransientContent(); };
         Unloaded += (_, _) => CloseTransientContent();
+        DataContextChanged += (_, _) => { FinishGroupAnimation(); CancelUserSectionScroll(); };
     }
 
     private void HealthSection_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: HealthSectionLink { IsAvailable: true } link }
             || DataContext is not MainWindowViewModel model
-            || model.HealthRows.OfType<HealthSectionHeader>().FirstOrDefault(header => header.Title == link.Title) is not { } section
-            || ResultListViewport.Capture(HealthRowsList) is not { } viewport) return;
+            || model.HealthRows.OfType<HealthSectionHeader>().FirstOrDefault(header => header.Title == link.Title) is not { } section) return;
+        FinishGroupAnimation();
+        StopSectionScroll();
+        if (ResultListViewport.Capture(HealthRowsList) is not { } viewport) return;
+        pinnedSectionTitle = link.Title;
         HealthSectionNav.SelectedItem = link;
-        viewport.RestoreAfterLayout(section, 0,
-            () => IsVisible && ReferenceEquals(DataContext, model) && model.HealthRows.Contains(section));
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            RestoreSection(viewport, section);
+            HealthRowsList.Dispatcher.BeginInvoke(() =>
+            {
+                if (IsVisible && ReferenceEquals(DataContext, model) && model.HealthRows.Contains(section) && pinnedSectionTitle == link.Title)
+                    RestoreSection(viewport, section);
+            }, DispatcherPriority.Loaded);
+            return;
+        }
+        StartSectionScroll(viewport, section, model);
     }
 
-    private void HealthResults_ScrollChanged(object sender, ScrollChangedEventArgs e) => UpdateCurrentSection();
+    private void RestoreSection(ResultListViewport viewport, HealthSectionHeader section)
+    {
+        internalScrollUpdate = true;
+        try
+        {
+            viewport.Restore(section, 0);
+            lastInternalScrollOffset = viewport.Scroll.VerticalOffset;
+        }
+        finally { internalScrollUpdate = false; }
+    }
+
+    private void StartSectionScroll(ResultListViewport viewport, HealthSectionHeader section, MainWindowViewModel model)
+    {
+        var scroll = viewport.Scroll;
+        var startOffset = scroll.VerticalOffset;
+        double targetOffset;
+        if (viewport.Container(section) is { } existing)
+        {
+            targetOffset = Math.Clamp(startOffset + viewport.Top(existing), 0, scroll.ScrollableHeight);
+        }
+        else
+        {
+            var index = HealthRowsList.Items.IndexOf(section);
+            var count = Math.Max(1, HealthRowsList.Items.Count);
+            targetOffset = index < 0 ? startOffset : Math.Clamp(scroll.ExtentHeight * index / count, 0, scroll.ScrollableHeight);
+        }
+        var remaining = targetOffset - startOffset;
+        if (Math.Abs(remaining) < 0.5)
+        {
+            RestoreSection(viewport, section);
+            return;
+        }
+        sectionScrollTarget = section;
+        sectionScrollModel = model;
+        sectionScrollRemaining = remaining;
+        sectionScrollVelocity = 0;
+        sectionScrollFrame = null;
+        lastInternalScrollOffset = startOffset;
+        sectionScrollActive = true;
+        CompositionTarget.Rendering += SectionScroll_Rendering;
+    }
+
+    private void SectionScroll_Rendering(object? sender, EventArgs e)
+    {
+        if (!IsVisible || sectionScrollTarget is not { } target || !ReferenceEquals(DataContext, sectionScrollModel)
+            || ResultListViewport.Capture(HealthRowsList) is not { } viewport)
+        {
+            StopSectionScroll();
+            return;
+        }
+        var frame = ((RenderingEventArgs)e).RenderingTime;
+        if (sectionScrollFrame is not { } previous)
+        {
+            sectionScrollFrame = frame;
+            AdvanceSectionScroll(viewport, target, 1d / 60d);
+            return;
+        }
+        if (frame <= previous) return;
+        sectionScrollFrame = frame;
+        AdvanceSectionScroll(viewport, target, Math.Min((frame - previous).TotalSeconds, 0.05));
+    }
+
+    private void AdvanceSectionScroll(ResultListViewport viewport, HealthSectionHeader target, double elapsed)
+    {
+        var scroll = viewport.Scroll;
+        // 目标板块实例化后按实时视口位置重算剩余距离，抵消虚拟化行高重估。
+        if (viewport.Container(target) is { } container)
+        {
+            var exactTarget = Math.Clamp(scroll.VerticalOffset + viewport.Top(container), 0, scroll.ScrollableHeight);
+            sectionScrollRemaining = exactTarget - scroll.VerticalOffset;
+        }
+        const double rate = 40;
+        var remaining = sectionScrollRemaining;
+        var motion = (sectionScrollVelocity - rate * remaining) * elapsed;
+        var decay = Math.Exp(-rate * elapsed);
+        sectionScrollRemaining = (remaining - motion) * decay;
+        sectionScrollVelocity = (sectionScrollVelocity - rate * motion) * decay;
+        var step = remaining - sectionScrollRemaining;
+        var next = Math.Clamp(scroll.VerticalOffset + step, 0, scroll.ScrollableHeight);
+        var finished = (Math.Abs(sectionScrollRemaining) < 0.5 && Math.Abs(sectionScrollVelocity) < 5)
+            || Math.Abs(next - scroll.VerticalOffset) < 0.01;
+        if (finished)
+        {
+            StopSectionScroll();
+            RestoreSection(viewport, target);
+        }
+        else
+        {
+            internalScrollUpdate = true;
+            try
+            {
+                scroll.ScrollToVerticalOffset(next);
+                scroll.UpdateLayout();
+                lastInternalScrollOffset = scroll.VerticalOffset;
+            }
+            finally { internalScrollUpdate = false; }
+        }
+    }
+
+    private void StopSectionScroll()
+    {
+        CompositionTarget.Rendering -= SectionScroll_Rendering;
+        sectionScrollActive = false;
+        sectionScrollFrame = null;
+        sectionScrollRemaining = 0;
+        sectionScrollVelocity = 0;
+        sectionScrollTarget = null;
+        sectionScrollModel = null;
+    }
+
+    private void CancelUserSectionScroll()
+    {
+        StopSectionScroll();
+        pinnedSectionTitle = null;
+        lastInternalScrollOffset = double.NaN;
+    }
+
+    private void HealthResults_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (internalScrollUpdate) return;
+        if (sectionScrollActive)
+        {
+            if (e.OriginalSource is ScrollViewer scroll && !double.IsNaN(lastInternalScrollOffset)
+                && (scroll.ScrollableHeight > 0 && e.VerticalOffset >= scroll.ScrollableHeight - 0.5 && lastInternalScrollOffset < scroll.ScrollableHeight - 10
+                    || e.VerticalOffset <= 0.5 && lastInternalScrollOffset > 10))
+            {
+                CancelUserSectionScroll();
+                UpdateCurrentSection();
+            }
+            return;
+        }
+        if (pinnedSectionTitle is not null && Math.Abs(e.VerticalChange) > 0
+            && (double.IsNaN(lastInternalScrollOffset) || Math.Abs(e.VerticalOffset - lastInternalScrollOffset) > Math.Abs(e.ExtentHeightChange) + 2.0))
+        {
+            pinnedSectionTitle = null;
+            lastInternalScrollOffset = double.NaN;
+        }
+        UpdateCurrentSection();
+    }
 
     private void UpdateCurrentSection()
     {
-        if (!IsVisible || DataContext is not MainWindowViewModel model
+        if (!IsVisible || sectionScrollActive || DataContext is not MainWindowViewModel model
             || ResultListViewport.Capture(HealthRowsList) is not { } viewport) return;
-        var first = viewport.VisibleItems.FirstOrDefault();
+        if (pinnedSectionTitle is not null)
+        {
+            var pinned = model.HealthSections.FirstOrDefault(link => link.IsAvailable && link.Title == pinnedSectionTitle);
+            if (pinned is not null)
+            {
+                HealthSectionNav.SelectedItem = pinned;
+                return;
+            }
+            pinnedSectionTitle = null;
+        }
+        var first = viewport.VisibleItems.FirstOrDefault(item => viewport.Top(item) + item.ActualHeight > 1)
+            ?? viewport.VisibleItems.FirstOrDefault();
         var index = first is null ? -1 : HealthRowsList.ItemContainerGenerator.IndexFromContainer(first);
-        var title = index < 0 ? null : model.HealthRows.Take(index + 1).OfType<HealthSectionHeader>().LastOrDefault()?.Title;
+        var title = index < 0 ? null : HealthRowsList.Items.Cast<object>().Take(index + 1).OfType<HealthSectionHeader>().LastOrDefault()?.Title;
         if (viewport.Scroll.ScrollableHeight > 0 && viewport.Scroll.VerticalOffset >= viewport.Scroll.ScrollableHeight - 0.5)
-            title = model.HealthRows.OfType<HealthSectionHeader>().LastOrDefault()?.Title;
+            title = HealthRowsList.Items.OfType<HealthSectionHeader>().LastOrDefault()?.Title;
         HealthSectionNav.SelectedItem = model.HealthSections.FirstOrDefault(link => link.IsAvailable && link.Title == title);
     }
 
@@ -55,6 +236,8 @@ public partial class HealthPage : UserControl
         HealthFilterPopup.IsOpen = false;
         CloseFileMenu();
         HideHealthActionToast();
+        FinishGroupAnimation();
+        CancelUserSectionScroll();
     }
 
     private void CloseFileMenu()
@@ -158,19 +341,165 @@ public partial class HealthPage : UserControl
     {
         if (sender is not Button { DataContext: HealthGroupHeader header } button
             || DataContext is not MainWindowViewModel model) return;
-        var viewport = ResultListViewport.Capture(HealthRowsList);
-        var top = viewport?.Container(header) is { } container ? viewport.Top(container) : 0;
+        CancelUserSectionScroll();
         var restoreFocus = button.IsKeyboardFocused;
-        if (model.ToggleHealthGroup(header) is not { } updated || viewport is null) return;
-        viewport.Restore(updated, top);
-        if (restoreFocus && viewport.Container(updated) is { } item)
-            ResultListViewport.FindChild<Button>(item)?.Focus();
+        if (ResultListViewport.Capture(HealthRowsList) is not { } viewport || viewport.Container(header) is not { } item)
+        {
+            FinishGroupAnimation();
+            model.ToggleHealthGroup(header);
+            return;
+        }
+
+        var top = viewport.Top(item);
+        var itemWidth = item.ActualWidth;
+        FinishGroupAnimation();
+        var original = model.HealthRows;
+        if (model.ToggleHealthGroup(header) is not { } updated) return;
+        var replacement = model.HealthRows;
+        bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
+            && ReferenceEquals(model.HealthRows, replacement);
+        if (SystemParameters.ClientAreaAnimation && updated.IsExpanded != header.IsExpanded)
+        {
+            AnimateGroup(viewport, updated, header.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
+                row => row is HealthFindingRow, updated.IsExpanded, restoreFocus);
+        }
+        else
+        {
+            viewport.Restore(updated, top);
+            if (restoreFocus && viewport.Container(updated) is { } restored)
+                ResultListViewport.FindChild<Button>(restored)?.Focus();
+        }
     }
 
     private void HealthTrayGroup_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel model) model.ToggleHealthTray();
+        if (DataContext is not MainWindowViewModel model) return;
+        CancelUserSectionScroll();
+        if (sender is not Button { DataContext: HealthTrayHeader header } button
+            || ResultListViewport.Capture(HealthRowsList) is not { } viewport || viewport.Container(header) is not { } item)
+        {
+            FinishGroupAnimation();
+            model.ToggleHealthTray();
+            return;
+        }
+
+        var restoreFocus = button.IsKeyboardFocused;
+        var top = viewport.Top(item);
+        var itemWidth = item.ActualWidth;
+        FinishGroupAnimation();
+        var original = model.HealthRows;
+        model.ToggleHealthTray();
+        var replacement = model.HealthRows;
+        if (replacement.OfType<HealthTrayHeader>().FirstOrDefault() is not { } updated) return;
+        bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
+            && ReferenceEquals(model.HealthRows, replacement);
+        if (SystemParameters.ClientAreaAnimation && updated.IsExpanded != header.IsExpanded)
+        {
+            AnimateGroup(viewport, updated, header.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
+                row => row is HealthTrayEntryRow, updated.IsExpanded, restoreFocus);
+        }
+        else
+        {
+            viewport.Restore(updated, top);
+            if (restoreFocus && viewport.Container(updated) is { } restored)
+                ResultListViewport.FindChild<Button>(restored)?.Focus();
+        }
     }
+
+    private void AnimateGroup(ResultListViewport viewport, object header, IReadOnlyList<object> expandedRows,
+        IReadOnlyList<object> replacement, double top, double itemWidth, Func<bool> isCurrent, Func<object, bool> isChild, bool isExpanded, bool restoreFocus)
+    {
+        var headerKey = GroupKey(header);
+        var group = expandedRows.SkipWhile(row => GroupKey(row) != headerKey);
+        var children = group.Skip(1).TakeWhile(isChild).ToArray();
+        if (children.Length == 0)
+        {
+            viewport.Restore(header, top);
+            if (restoreFocus && viewport.Container(header) is { } restored)
+                ResultListViewport.FindChild<Button>(restored)?.Focus();
+            return;
+        }
+
+        var content = new StackPanel();
+        var measureWidth = itemWidth > 0 ? itemWidth : HealthRowsList.ActualWidth;
+        var height = 0d;
+        foreach (var row in children)
+        {
+            var template = TryFindResource(new DataTemplateKey(row.GetType())) as DataTemplate;
+            var contentRow = new ContentPresenter { Content = row, ContentTemplate = template };
+            content.Children.Add(contentRow);
+            contentRow.Measure(new Size(measureWidth, double.PositiveInfinity));
+            height += contentRow.DesiredSize.Height;
+            if (height >= viewport.Height) break;
+        }
+        // 收起时初始高度必须保持为展开高度，避免替换数据源后先闪缩到 0 再跳回。
+        var body = new Border { Child = content, ClipToBounds = true, Height = isExpanded ? 0 : height, IsHitTestVisible = false };
+        var animationItem = new ListBoxItem { Content = body, Tag = header, Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var preview = new ObservableCollection<object>();
+        var headerIndex = 0;
+        var skippingChildren = false;
+        foreach (var row in replacement)
+        {
+            if (GroupKey(row) == headerKey)
+            {
+                headerIndex = preview.Count;
+                preview.Add(header);
+                preview.Add(animationItem);
+                skippingChildren = true;
+            }
+            else if (skippingChildren && isChild(row))
+            {
+                continue;
+            }
+            else
+            {
+                skippingChildren = false;
+                preview.Add(row);
+            }
+        }
+
+        HealthRowsList.SetCurrentValue(ItemsControl.ItemsSourceProperty, preview);
+        viewport.Restore(header, top);
+        if (restoreFocus && viewport.Container(header) is { } focused)
+            ResultListViewport.FindChild<Button>(focused)?.Focus();
+        var title = viewport.Container(header);
+
+        finishGroupAnimation = () =>
+        {
+            body.BeginAnimation(HeightProperty, null);
+            body.ClearValue(HeightProperty);
+            if (!ReferenceEquals(HealthRowsList.ItemsSource, preview)) return;
+            var currentItem = viewport.Container(header);
+            var position = currentItem is null ? top : viewport.Top(currentItem);
+            if (isExpanded && content.Children.Count < children.Length)
+            {
+                // 大组一次发布剩下的虚拟行，避免逐条更新列表。
+                HealthRowsList.GetBindingExpression(ItemsControl.ItemsSourceProperty)?.UpdateTarget();
+                if (isCurrent()) viewport.Restore(header, position);
+                return;
+            }
+            // 保留标题控件，动画结束时仍可接住紧接的一次点击。
+            preview.RemoveAt(headerIndex + 1);
+            if (isExpanded)
+                for (var index = 0; index < children.Length; index++) preview.Insert(headerIndex + 1 + index, children[index]);
+        };
+        var visibleHeight = title is null ? 0 : viewport.VisibleExpansionHeight(title, height);
+        ResultListViewport.AnimateHeight(body, isExpanded ? 0 : height, isExpanded ? height : 0, isExpanded, visibleHeight, FinishGroupAnimation);
+    }
+
+    private void FinishGroupAnimation()
+    {
+        var finish = finishGroupAnimation;
+        finishGroupAnimation = null;
+        finish?.Invoke();
+    }
+
+    private static string? GroupKey(object row) => row switch
+    {
+        HealthGroupHeader header => header.Key,
+        HealthTrayHeader tray => tray.Key,
+        _ => null,
+    };
 
     private void HealthTrayTitle_Click(object sender, RoutedEventArgs e)
     {
@@ -180,6 +509,8 @@ public partial class HealthPage : UserControl
 
     private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)
     {
+        FinishGroupAnimation();
+        CancelUserSectionScroll();
         if (sender is System.Windows.Controls.Primitives.ButtonBase button && DataContext is MainWindowViewModel model
             && model.SelectHealthSeverity(button.CommandParameter as HealthIssueSeverity?))
             ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();

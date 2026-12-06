@@ -38,7 +38,8 @@
 | `AccentBrush` | `#6F5A91` | 主要强调紫、主按钮 | 已有 |
 | `AccentHoverBrush` | `#624D89` | 主按钮悬停 | 在 `PrimaryButtonStyle` 里写死 |
 | `HoverTextBrush` | `#603B8C` | 文字悬停变色（导航、筛选标签等），新增同类效果都用它 | 已有 |
-| `AccentSoftBrush` | `#E6E0ED` | 浅紫底：标签、首页图标底 | 已有（`#EEE9F3` 待确认是否并入） |
+| `AccentSoftBrush` | `#E6E0ED` | 浅紫底：标签、首页图标底、侧栏选中态 | 已有（`#EEE9F3` 待确认是否并入） |
+| `AccentSoftHoverBrush` | `#F5F2F8` | 更浅的紫底：侧栏图标悬停与焦点态 | 已有 |
 | `AccentLightBrush` | `#A892C5` | 「选择 / 更改」这类轻量路径操作。只用于这类辅助操作，不当正文、按钮或错误色 | 待迁移（12 处） |
 
 ### 状态色
