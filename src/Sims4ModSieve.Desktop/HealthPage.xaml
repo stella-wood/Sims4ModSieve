@@ -218,6 +218,7 @@
                             <Button x:Name="HealthStartButton" Content="开始检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
                                 Visibility="{Binding ShowHealthStart, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
+                                Foreground="{StaticResource AccentBrush}"
                                 Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
                     </Grid>

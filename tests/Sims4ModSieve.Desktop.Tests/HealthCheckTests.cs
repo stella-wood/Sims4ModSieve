@@ -20,6 +20,7 @@ using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
 using Sims4ModSieve.Packages;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
+using static Sims4ModSieve.Desktop.Tests.SettingsViewModelTests;
 
 namespace Sims4ModSieve.Desktop.Tests;
 
@@ -586,6 +587,152 @@ public sealed class HealthCheckTests
 
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task HealthBuildsGameIndexFromSavedOrDiscoveredFolderAndReusesIt(bool discoverFolder) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture(saveGameRoot: !discoverFolder);
+        var reader = new GameIndexReader();
+        var model = fixture.OpenHealth(reader, defaultFolder: fixture.Game);
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        Assert.AreEqual(fixture.Game, fixture.Files.Store.Load()!.GameRoot);
+        Assert.AreEqual(discoverFolder ? 1 : 0, fixture.DefaultFolderSearches);
+        CollectionAssert.AreEqual(new[] { fixture.Package }, reader.Paths);
+        Assert.AreEqual(TrayGameInfo.Available, model.HealthReport!.Tray!.GameInfo);
+        Assert.AreEqual(0, model.HealthReport.Tray.PossiblyMissingEntryCount);
+        StringAssert.Contains(model.GameIndexStatusText, "读取于");
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        Assert.HasCount(1, reader.Paths);
+        Assert.AreEqual(discoverFolder ? 1 : 0, fixture.DefaultFolderSearches);
+        Assert.AreEqual(TrayGameInfo.Available, model.HealthReport!.Tray!.GameInfo);
+    });
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task HealthSkipsGameIndexAndShowsSettingsLinkWhenDisabledOrNoFolderFound(bool enabled) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture(saveGameRoot: !enabled, useGameBaseInfo: enabled);
+        var reader = new GameIndexReader();
+        var model = fixture.OpenHealth(reader);
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+
+            Assert.IsEmpty(reader.Paths);
+            Assert.AreEqual(enabled ? 1 : 0, fixture.DefaultFolderSearches);
+            Assert.AreEqual(enabled ? null : fixture.Game, fixture.Files.Store.Load()!.GameRoot);
+            Assert.AreEqual(enabled ? TrayGameInfo.Unavailable : TrayGameInfo.Disabled, model.HealthReport!.Tray!.GameInfo);
+            var settingsLink = Descendants<Button>(window).Single(button => button.IsVisible && button.Name == "TrayGoToSettingsButton");
+            Assert.AreEqual("去设置", AutomationProperties.GetName(settingsLink));
+            ((IInvokeProvider)new ButtonAutomationPeer(settingsLink).GetPattern(PatternInterface.Invoke)!).Invoke();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.IsSettingsVisible && model.IsFoldersSettings);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task HealthRechecksChangedGameVersionAndDoesNotUseOldSnapshotAfterFailure(bool fail) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture();
+        var original = await fixture.Index.RefreshAsync(fixture.Game, LlamaLogicPackageIndexReader.CreateDefault());
+        var executable = Path.Combine(fixture.Files.Folder("Game", "Game", "Bin"), "TS4_x64.exe");
+        File.Copy(typeof(HealthCheckTests).Assembly.Location, executable);
+        var version = GamePackageInventory.ReadVersion(fixture.Game).Version;
+        Assert.IsNotNull(version);
+        Assert.AreNotEqual(original.Snapshot.GameVersion, version);
+        var reader = new GameIndexReader(fail ? (_, _) => throw new IOException("测试读取失败") : null);
+        var model = fixture.OpenHealth(reader);
+        var progress = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.HealthStatus)) progress.Add(model.HealthStatus);
+        };
+        File.WriteAllText(Path.Combine(fixture.Mods, "download.part"), "partial");
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        CollectionAssert.AreEqual(new[] { fixture.Package }, reader.Paths);
+        CollectionAssert.Contains(progress, "正在检查游戏本体…");
+        Assert.IsTrue(model.IsHealthComplete);
+        Assert.IsTrue(model.HealthReport!.Issues.Any(issue => issue.Path.EndsWith("download.part", StringComparison.Ordinal)));
+        Assert.AreEqual(fail ? TrayGameInfo.Unavailable : TrayGameInfo.Available, model.HealthReport.Tray!.GameInfo);
+        Assert.AreEqual(fail ? original.Snapshot.GameVersion : version, fixture.Index.Inspect(fixture.Game).Snapshot!.GameVersion);
+        if (fail) StringAssert.Contains(model.GameIndexFeedback, "测试读取失败");
+        else StringAssert.Contains(model.GameIndexStatusText, $"版本 {version}");
+    });
+
+    [TestMethod]
+    public Task HealthRechecksOnlyUnreadPackagesInAnUnchangedIncompleteGameIndex() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture();
+        var unread = Path.Combine(Path.GetDirectoryName(fixture.Package)!, "locked.package");
+        File.Copy(fixture.Package, unread);
+        var reader = new GameIndexReader((path, token) => path == unread
+            ? Task.FromResult(PackageReadResult.Failure(new(PackageReadIssueCode.IndexReadFailed, PackageReadStage.Access, path, "测试文件无法读取")))
+            : LlamaLogicPackageIndexReader.CreateDefault().ReadIndexAsync(path, token));
+        var model = fixture.OpenHealth(reader);
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        Assert.AreEqual(TrayGameInfo.Incomplete, model.HealthReport!.Tray!.GameInfo);
+        StringAssert.Contains(model.GameIndexFeedback, "测试文件无法读取");
+        CollectionAssert.AreEquivalent(new[] { fixture.Package, unread }, reader.Paths);
+        reader.Paths.Clear();
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        CollectionAssert.AreEqual(new[] { unread }, reader.Paths);
+        Assert.AreEqual(TrayGameInfo.Incomplete, model.HealthReport!.Tray!.GameInfo);
+    });
+
+    [TestMethod]
+    public Task CancellingHealthStopsGameIndexReadAndDoesNotPublishAPartialBuild() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture();
+        File.Copy(fixture.Package, Path.Combine(Path.GetDirectoryName(fixture.Package)!, "second.package"));
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reader = new GameIndexReader(async (path, token) =>
+        {
+            if (path != fixture.Package)
+            {
+                started.TrySetResult(token);
+                await release.Task.WaitAsync(token);
+            }
+            return await LlamaLogicPackageIndexReader.CreateDefault().ReadIndexAsync(path, token);
+        });
+        var model = fixture.OpenHealth(reader);
+        var scan = model.StartHealthScanCommand.ExecuteAsync();
+        try
+        {
+            var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.AreEqual("第一次读取游戏本体信息，请耐心等待…", model.HealthStatus);
+            Assert.IsTrue(model.CancelHealthScanCommand.CanExecute(null));
+            model.CancelHealthScanCommand.Execute(null);
+            Assert.IsTrue(token.IsCancellationRequested);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await scan.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        Assert.IsNull(model.HealthReport);
+        Assert.IsNull(fixture.Index.Inspect(fixture.Game).Snapshot);
+        Assert.AreEqual("检查已取消，本次检查未完成", model.HealthStatus);
+        Assert.IsFalse(model.IsBusy);
+    });
 
     [TestMethod]
     public Task CheckedTrayUsesUnselectedModsAndRendersReadOnlyMissingDetails() => WpfTestHost.RunAsync(async () =>
@@ -1548,6 +1695,55 @@ public sealed class HealthCheckTests
                 if (item.TargetKind == FileActionTargetKind.EmptyDirectory) Directory.Move(item.RecycledPath!, item.OriginalPath);
                 else File.Move(item.RecycledPath!, item.OriginalPath);
             return Task.FromResult(new FileActionBatchResult(items.Select(item => item.OriginalPath).ToArray(), [], false));
+        }
+    }
+
+    private sealed class GameIndexFixture : IDisposable
+    {
+        public Scenario Files { get; } = new();
+        public string Game { get; }
+        public string Mods { get; }
+        public string Package { get; }
+        public GameResourceIndex Index { get; }
+        public int DefaultFolderSearches { get; private set; }
+
+        public GameIndexFixture(bool saveGameRoot = true, bool useGameBaseInfo = true)
+        {
+            Game = Files.Folder("Game");
+            Mods = Files.Folder("Mods");
+            var tray = Files.Folder("Tray");
+            Package = Path.Combine(Files.Folder("Game", "Data"), "base.package");
+            File.WriteAllBytes(Package, new DbpfFixtureBuilder().AddResource(type: 0x0354796A, instanceLo: 42).Build());
+            File.WriteAllBytes(Path.Combine(tray, "0x0!0x12.householdbinary"), [1, 0, 0, 0, 6, 0, 0, 0, 10, 4, 50, 2, 80, 42]);
+            Files.Store.Save(new(Mods, [], tray) { GameRoot = saveGameRoot ? Game : null, UseGameBaseInfo = useGameBaseInfo });
+            Index = new(Files.Store.DataDirectory);
+        }
+
+        public MainWindowViewModel OpenHealth(GameIndexReader reader, string? defaultFolder = null)
+        {
+            var support = new SettingsSupportService(Files.Root, Files.Folder("Documents"), findDefaultGameFolder: () =>
+            {
+                DefaultFolderSearches++;
+                return defaultFolder;
+            });
+            var model = Files.Model(support: support, gameIndexReader: reader);
+            model.OpenConflictCommand.Execute(null);
+            model.OpenConflictSectionCommand.Execute("health");
+            return model;
+        }
+
+        public void Dispose() => Files.Dispose();
+    }
+
+    private sealed class GameIndexReader(Func<string, CancellationToken, Task<PackageReadResult>>? read = null) : IPackageIndexReader
+    {
+        public List<string> Paths { get; } = [];
+
+        public Task<PackageReadResult> ReadIndexAsync(string packagePath, CancellationToken cancellationToken = default)
+        {
+            Paths.Add(packagePath);
+            return read?.Invoke(packagePath, cancellationToken)
+                ?? LlamaLogicPackageIndexReader.CreateDefault().ReadIndexAsync(packagePath, cancellationToken);
         }
     }
 

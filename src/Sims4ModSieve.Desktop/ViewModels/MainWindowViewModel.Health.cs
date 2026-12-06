@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
@@ -275,7 +276,6 @@ public sealed partial class MainWindowViewModel
         var modsRoot = ModsRoot;
         var trayRoot = CheckTrayInHealth ? TrayRoot : null;
         var useGameInfo = UseGameBaseInfo;
-        var configuredGameRoot = savedGameRoot;
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
         ResetHealthSession(preserveCompleted: true);
         var session = healthSession;
@@ -288,9 +288,13 @@ public sealed partial class MainWindowViewModel
         RefreshHealthResults();
         try
         {
+            var token = cancellation.Token;
+            var gameSnapshot = await ReadGameIndexAsync(session, token);
+            token.ThrowIfCancellationRequested();
+            session.Status = "正在检查文件结构与读取状态…";
+            OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
             var report = await Task.Run(async () =>
             {
-                var token = cancellation.Token;
                 var elapsed = Stopwatch.StartNew();
                 var trayEntries = Array.Empty<TrayEntry>();
                 var trayReadFailed = false;
@@ -312,7 +316,7 @@ public sealed partial class MainWindowViewModel
                 var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
                 if (trayRoot is null) return health;
 
-                var (gameMatches, gameInfo) = FindTrayGameMatches(queries, useGameInfo, configuredGameRoot, token);
+                var (gameMatches, gameInfo) = FindTrayGameMatches(queries, useGameInfo, gameSnapshot, token);
                 var tray = TrayCcCheck.Compare(trayRoot, trayEntries, packages.TrayMods, gameMatches, gameInfo, token)
                     with { Elapsed = elapsed.Elapsed, FolderReadFailed = trayReadFailed };
                 return health with
@@ -348,15 +352,15 @@ public sealed partial class MainWindowViewModel
     }
 
     private (IReadOnlySet<ResourceInstanceQuery>, TrayGameInfo) FindTrayGameMatches(
-        IReadOnlySet<ResourceInstanceQuery> queries, bool useGameInfo, string? configuredRoot, CancellationToken token)
+        IReadOnlySet<ResourceInstanceQuery> queries, bool useGameInfo, GameIndexSnapshot? snapshot, CancellationToken token)
     {
         if (!useGameInfo) return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Disabled);
-        if (queries.Count != 0)
+        if (snapshot is not null)
         {
             try
             {
                 if (gameResourceIndex?.FindPresentInstances(queries, token) is { } matches
-                    && (configuredRoot is null || StringComparer.OrdinalIgnoreCase.Equals(configuredRoot, matches.Snapshot.GameRoot)))
+                    && snapshot == matches.Snapshot)
                     return (matches.PresentQueries,
                         matches.Snapshot.IsComplete ? TrayGameInfo.Available : TrayGameInfo.Incomplete);
             }

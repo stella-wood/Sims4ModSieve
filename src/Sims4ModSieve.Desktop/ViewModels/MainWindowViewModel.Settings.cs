@@ -386,7 +386,6 @@ public sealed partial class MainWindowViewModel
             CancelDefaultFolderCandidateCommand, OpenModsFolderCommand, OpenTrayFolderCommand, OpenLogFolderCommand,
             OpenFeedbackCommand, OpenProjectCommand, OpenAfdianCommand, OpenLicenseCommand,
             ChooseGameRootCommand, OpenGameFolderCommand);
-        RaiseCanExecuteChanged(RefreshDiagnosticsCommand, CopyDiagnosticsCommand, CopyScanTimingCommand,
-            ClearCacheCommand, ReadGameIndexCommand);
+        RaiseCanExecuteChanged(RefreshDiagnosticsCommand, CopyDiagnosticsCommand, CopyScanTimingCommand, ClearCacheCommand);
     }
 }
