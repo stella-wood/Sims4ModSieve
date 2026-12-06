@@ -32,7 +32,7 @@ public sealed class SettingsPageTests
         var game = files.Folder("Game");
         var data = files.Folder("Game", "Data");
         File.WriteAllBytes(Path.Combine(data, "base.package"), new DbpfFixtureBuilder().AddResource().Build());
-        files.Store.Update(settings => settings with { GameRoot = game, ModsRoot = files.Folder("Mods") });
+        files.Store.Update(settings => settings with { GameRoot = game, ModsRoot = files.Folder("Mods"), TrayRoot = files.Folder("Tray") });
         var snapshot = new GameResourceIndex(files.Store.DataDirectory);
         await snapshot.RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
         using (var connection = new SqliteConnection($"Data Source={Path.Combine(files.Store.DataDirectory, "cache", "game-index.sqlite3")};Pooling=False"))
@@ -76,7 +76,7 @@ public sealed class SettingsPageTests
         var exePath = Path.Combine(files.Folder("Game", "Game", "Bin"), "TS4_x64.exe");
         File.Copy(typeof(SettingsPageTests).Assembly.Location, exePath);
         var version = System.Diagnostics.FileVersionInfo.GetVersionInfo(exePath).FileVersion;
-        files.Store.Update(current => current with { GameRoot = unavailable, ModsRoot = files.Folder("Mods") });
+        files.Store.Update(current => current with { GameRoot = unavailable, ModsRoot = files.Folder("Mods"), TrayRoot = files.Folder("Tray") });
         var reader = new WaitingIndexReader();
         var picker = new Picker(null, invalid, root);
         string? defaultRoot = root;
@@ -199,7 +199,7 @@ public sealed class SettingsPageTests
         var before = new ResourceKey(1, 0, 1);
         var replacement = new ResourceKey(2, 0, 2);
         File.WriteAllBytes(package, new DbpfFixtureBuilder().AddResource(type: before.Type, instanceLo: (uint)before.Instance).Build());
-        files.Store.Update(current => current with { GameRoot = root, ModsRoot = files.Folder("Mods") });
+        files.Store.Update(current => current with { GameRoot = root, ModsRoot = files.Folder("Mods"), TrayRoot = files.Folder("Tray") });
         var index = new GameResourceIndex(files.Store.DataDirectory);
         var original = await index.RefreshAsync(root, LlamaLogicPackageIndexReader.CreateDefault());
         File.Copy(typeof(SettingsPageTests).Assembly.Location, Path.Combine(files.Folder("Game", "Game", "Bin"), "TS4_x64.exe"));
