@@ -614,6 +614,23 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task HealthDoesNotReadGameIndexWhenTrayIsNotChecked() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new GameIndexFixture();
+        var reader = new GameIndexReader();
+        var model = fixture.OpenHealth(reader);
+        model.CheckTrayInHealth = false;
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+
+        Assert.IsTrue(model.IsHealthComplete);
+        Assert.IsEmpty(reader.Paths);
+        Assert.AreEqual(0, fixture.DefaultFolderSearches);
+        Assert.IsNull(model.HealthReport!.Tray);
+        Assert.IsNull(fixture.Index.Inspect(fixture.Game).Snapshot);
+    });
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task HealthSkipsGameIndexAndShowsSettingsLinkWhenDisabledOrNoFolderFound(bool enabled) => WpfTestHost.RunAsync(async () =>
