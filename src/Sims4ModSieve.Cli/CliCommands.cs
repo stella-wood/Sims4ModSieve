@@ -91,7 +91,7 @@ internal static class CliCommands
                 case "scan-conflicts" or "scan-scripts" or "scan-duplicates":
                     return await ScanAsync(command, operands, settings, output, error, documentsDirectory, conflictGroupingMemoryBudgetBytes, storageProfile, applicationDirectory);
                 case var fileCommand when CliFileCommands.IsFileCommand(fileCommand):
-                    return await new CliFileCommands(settings.DataDirectory, recycleBin ?? new WindowsRecycleBinAdapter(),
+                    return await new CliFileCommands(settings, recycleBin ?? new WindowsRecycleBinAdapter(),
                         applicationDirectory).RunAsync(command, operands, output, error);
                 default:
                     throw new ArgumentException($"未知命令或参数：{string.Join(' ', args)}。请运行 --help。");

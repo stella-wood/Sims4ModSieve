@@ -1,25 +1,29 @@
 using System.Text.Json;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Settings;
 using Sims4ModSieve.FileOperations;
 
 namespace Sims4ModSieve.Cli;
 
-internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter bin, string? applicationDirectory)
+internal sealed class CliFileCommands(DuplicateSettingsStore settings, IRecycleBinAdapter bin, string? applicationDirectory)
 {
     internal const string LogFileName = "cli-file-operations.jsonl";
+    private const string MissingRootsError = "没有可操作的目录，请用 --mods-root 或 --source 指定";
+    private const string OutsideRootsError = "不在 Mods 或扫描来源内，未操作";
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly string dataDirectory = settings.DataDirectory;
     private readonly ApplicationDirectoryGuard guard = new(applicationDirectory);
-    private readonly FileManagementStore history = new(dataDirectory);
-    private readonly ModDisableService disabled = new(dataDirectory, applicationDirectory);
+    private readonly FileManagementStore history = new(settings.DataDirectory);
+    private readonly ModDisableService disabled = new(settings.DataDirectory, applicationDirectory);
     private readonly PhysicalFileMetadataAccess metadata = new();
 
     private static readonly (string Command, string Syntax, string Description, string Example)[] Help =
     [
         ("list-disabled", "", "查看已禁用文件", "list-disabled --json -"),
-        ("disable", "--path <文件> [--path <文件> …] [--apply]", "禁用文件，改名加 .off", "disable --path \"D:\\Mods\\mod.package\""),
-        ("restore", "(--path <原路径或禁用路径> … | --all) [--apply]", "恢复已禁用文件", "restore --all"),
-        ("recycle", "--path <文件> … [--apply --expect-sha256 <哈希> …]", "移入 Windows 回收站", "recycle --path \"D:\\Mods\\mod.package\""),
+        ("disable", "--path <文件> [--path <文件> …] [--source <目录> …] [--mods-root <目录>] [--apply]", "禁用文件，改名加 .off", "disable --path \"D:\\Mods\\mod.package\""),
+        ("restore", "(--path <原路径或禁用路径> … | --all) [--source <目录> …] [--mods-root <目录>] [--apply]", "恢复已禁用文件", "restore --all"),
+        ("recycle", "--path <文件> … [--source <目录> …] [--mods-root <目录>] [--apply --expect-sha256 <哈希> …]", "移入 Windows 回收站", "recycle --path \"D:\\Mods\\mod.package\""),
         ("undo", "[--apply]", "撤回最近一批删除", "undo --json -"),
     ];
 
@@ -31,6 +35,11 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         {
             var syntax = item.Syntax.Length == 0 ? item.Command : $"{item.Command} {item.Syntax}";
             output.WriteLine($"{syntax} [--json -]  {item.Description}。例：Sims4ModSieve.Cli {item.Example}");
+        }
+        if (command is null or "disable" or "restore" or "recycle")
+        {
+            output.WriteLine("  --source <目录>  临时允许操作的目录，可重复指定，与已保存的 Mods 和扫描来源合并");
+            output.WriteLine("  --mods-root <目录>  覆盖已保存的 Mods 目录；disable、restore、recycle 只允许操作允许目录内的文件");
         }
         if (command != "list-disabled") output.WriteLine("  默认预览文件和大小。--apply 才执行。回收时按路径顺序提供每个文件的 SHA-256。");
     }
@@ -145,13 +154,18 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         }
 
         var paths = options.All ? state.Records.Select(record => record.DisabledPath).ToArray() : options.Paths.ToArray();
+        var allowedRoots = ResolveAllowedRoots(options);
+        if (allowedRoots.Length == 0)
+            throw new IOException(MissingRootsError);
+        var restoreExternalRoots = command == "restore" ? ExpandExternalRoots(allowedRoots) : allowedRoots;
         for (var index = 0; index < paths.Length; index++)
         {
             var target = new Target(paths[index]);
             targets.Add(target);
             try
             {
-                target.Path = ValidatePath(target.Path, allowDisabled: command == "restore", checkDirectoryLinks: command != "restore");
+                target.Path = ValidatePath(target.Path, allowDisabled: command == "restore", checkDirectoryLinks: command != "restore",
+                    allowedRoots: command == "restore" ? restoreExternalRoots : allowedRoots);
                 if (command == "restore")
                 {
                     ModDisableService.TryGetExternalOriginalPath(target.Path, out var original);
@@ -166,8 +180,9 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
                     if (original is not null && !Paths.Equals(matchedPath, record.DisabledPath))
                         throw new IOException("找不到匹配的禁用记录");
                     if (record.IsExternal) disabled.EnsureExternalPaths(record);
-                    target.Path = ValidatePath(record.DisabledPath, allowDisabled: true, checkDirectoryLinks: !record.IsExternal);
-                    target.Destination = ValidatePath(record.OriginalPath, checkDirectoryLinks: !record.IsExternal);
+                    var recordRoots = record.IsExternal ? restoreExternalRoots : allowedRoots;
+                    target.Path = ValidatePath(record.DisabledPath, allowDisabled: true, checkDirectoryLinks: !record.IsExternal, allowedRoots: recordRoots);
+                    target.Destination = ValidatePath(record.OriginalPath, checkDirectoryLinks: !record.IsExternal, allowedRoots: recordRoots);
                     target.RecordId = record.Id;
                     target.Stamp = ReadStamp(target);
                     if (target.Stamp != new FileStamp(record.Size, record.LastWriteTimeUtc, record.Identity))
@@ -251,7 +266,8 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
 
     private FileActionService CreateFileActions() => new(bin, metadata, history, disabled, applicationDirectory);
 
-    private string ValidatePath(string value, bool allowDisabled = false, bool checkDirectoryLinks = true, bool historicalDirectory = false)
+    private string ValidatePath(string value, bool allowDisabled = false, bool checkDirectoryLinks = true,
+        bool historicalDirectory = false, IReadOnlyList<string>? allowedRoots = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
@@ -263,12 +279,75 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
             throw new IOException("不支持设备路径、备用数据流或含有末尾空格或点的路径");
         if (!historicalDirectory && !ModDisableService.IsModPath(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
             throw new IOException("只能操作 .package 或 .ts4script 文件；.off 请用 restore");
+        if (allowedRoots is not null && !IsWithinAnyRoot(path, allowedRoots))
+            throw new IOException(OutsideRootsError);
         // A junction in a parent could redirect the operation outside the checked path.
         if (checkDirectoryLinks)
             for (var parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
                 if ((File.GetAttributes(parent) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != FileAttributes.Directory)
                     throw new IOException("不支持经过目录链接的文件操作");
         return path;
+    }
+
+    private string[] ResolveAllowedRoots(Options options)
+    {
+        var saved = TryLoadSettings();
+        var roots = new List<string>();
+        var modsRoot = options.ModsRoot ?? saved?.ModsRoot;
+        if (!string.IsNullOrWhiteSpace(modsRoot))
+            roots.Add(NormalizeDirectoryPath(modsRoot));
+        if (saved?.Sources is not null)
+            foreach (var source in saved.Sources)
+                if (!string.IsNullOrWhiteSpace(source.Path))
+                    roots.Add(NormalizeDirectoryPath(source.Path));
+        foreach (var source in options.Sources)
+            roots.Add(NormalizeDirectoryPath(source));
+        return roots.Distinct(Paths).ToArray();
+    }
+
+    private static string[] ExpandExternalRoots(IReadOnlyList<string> roots)
+    {
+        var expanded = new List<string>(roots);
+        foreach (var root in roots)
+        {
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                var resolved = Path.GetDirectoryName(ModDisableService.ResolveFileParent(Path.Combine(root, "_")));
+                if (!string.IsNullOrWhiteSpace(resolved))
+                    expanded.Add(NormalizeDirectoryPath(resolved));
+            }
+            catch (Exception exception) when (IsFileError(exception)) { }
+        }
+        return expanded.Distinct(Paths).ToArray();
+    }
+
+    // 设置读不出来时当作没有保存的目录，只用本次命令传入的 --mods-root / --source。
+    private DuplicateSettings? TryLoadSettings()
+    {
+        try { return settings.Load(); }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        { return null; }
+    }
+
+    private static string NormalizeDirectoryPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try { return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)); }
+        catch (Exception exception) when (exception is NotSupportedException or PathTooLongException)
+        { throw new ArgumentException($"目录路径无效：{path}", exception); }
+    }
+
+    private static bool IsWithinAnyRoot(string path, IReadOnlyList<string> roots)
+    {
+        foreach (var root in roots)
+        {
+            var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+            if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && path.Length > prefix.Length)
+                return true;
+        }
+        return false;
     }
 
     private FileStamp ReadStamp(Target target)
@@ -345,6 +424,8 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
         public bool Apply => apply;
         public bool JsonOutput { get; private set; }
         public bool All { get; private set; }
+        public string? ModsRoot { get; private set; }
+        public List<string> Sources { get; } = [];
         public List<string> Paths { get; } = [];
         public List<string> Hashes { get; } = [];
 
@@ -357,6 +438,8 @@ internal sealed class CliFileCommands(string dataDirectory, IRecycleBinAdapter b
                     case "--apply" when command != "list-disabled": break;
                     case "--all" when command == "restore": All = true; break;
                     case "--path" when command is "disable" or "restore" or "recycle": Paths.Add(Value()); break;
+                    case "--source" when command is "disable" or "restore" or "recycle": Sources.Add(NormalizeDirectoryPath(Value())); break;
+                    case "--mods-root" when command is "disable" or "restore" or "recycle": ModsRoot = NormalizeDirectoryPath(Value()); break;
                     case "--expect-sha256" when command == "recycle": Hashes.Add(Value()); break;
                     case "--json":
                         if (Value() != "-") throw new ArgumentException("文件操作的 JSON 请用 --json - 输出到标准输出。");

@@ -114,8 +114,8 @@ public sealed class CliFileCommandsTests
         var settings = new DuplicateSettingsStore(temp.Path);
         var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
         var live = temp.WriteFile("live.package", "live");
-        var disable = await Run(settings, bin, ["disable", "--path", live]);
-        var recycle = await Run(settings, bin, ["recycle", "--path", live]);
+        var disable = await Run(settings, bin, ["disable", "--source", temp.Path, "--path", live]);
+        var recycle = await Run(settings, bin, ["recycle", "--source", temp.Path, "--path", live]);
         Assert.AreEqual("preview", disable.Status(0));
         Assert.AreEqual("preview", recycle.Status(0));
         Assert.AreEqual(4L, disable.File(0)["size"]!.GetValue<long>());
@@ -131,7 +131,7 @@ public sealed class CliFileCommandsTests
         var before = Directory.GetFiles(settings.DataDirectory).ToDictionary(path => path, File.ReadAllText);
 
         var list = await Run(settings, bin, ["list-disabled"]);
-        var restore = await Run(settings, bin, ["restore", "--all"]);
+        var restore = await Run(settings, bin, ["restore", "--source", temp.Path, "--all"]);
         var undo = await Run(settings, bin, ["undo"]);
         Assert.AreEqual(1, list.Files.Count);
         Assert.AreEqual("listed", list.Status(0));
@@ -155,7 +155,7 @@ public sealed class CliFileCommandsTests
         using var temp = new TempDirectory();
         var settings = new DuplicateSettingsStore(temp.Path);
         var path = temp.WriteFile("共享.ts4script", "content");
-        var cliDisable = await Run(settings, null, ["disable", "--path", path, "--apply"]);
+        var cliDisable = await Run(settings, null, ["disable", "--source", temp.Path, "--path", path, "--apply"]);
         Assert.AreEqual(0, cliDisable.ExitCode);
         Assert.IsTrue(File.Exists(path + ".off"));
 
@@ -167,7 +167,7 @@ public sealed class CliFileCommandsTests
         Assert.AreEqual(0, (await Run(settings, null, ["list-disabled"])).Files.Count);
 
         await model.DisableFilesAsync([path]);
-        var restored = await Run(settings, null, ["restore", "--path", path + ".off", "--apply"]);
+        var restored = await Run(settings, null, ["restore", "--source", temp.Path, "--path", path + ".off", "--apply"]);
         Assert.AreEqual(0, restored.ExitCode);
         Assert.AreEqual("completed", restored.Status(0));
         Assert.AreEqual("content", File.ReadAllText(path));
@@ -184,16 +184,17 @@ public sealed class CliFileCommandsTests
         var stamped = File.GetLastWriteTimeUtc(changed);
         var expected = Hash(changed);
         var other = temp.WriteFile("Mods/other.ts4script", "keep processing");
-        var scan = await Run(settings, bin, ["scan-duplicates", "--source", Path.GetDirectoryName(changed)!]);
+        var mods = Path.GetDirectoryName(changed)!;
+        var scan = await Run(settings, bin, ["scan-duplicates", "--source", mods]);
         Assert.AreEqual(0, scan.ExitCode);
         Assert.IsTrue(File.Exists(Path.Combine(settings.DataDirectory, "cache", "sha256.sqlite3")));
         File.WriteAllText(changed, "new!");
         File.SetLastWriteTimeUtc(changed, stamped);
-        var missingHash = await Run(settings, bin, ["recycle", "--path", other, "--apply"]);
+        var missingHash = await Run(settings, bin, ["recycle", "--source", mods, "--path", other, "--apply"]);
         Assert.AreEqual(2, missingHash.ExitCode);
         Assert.IsTrue(File.Exists(other));
 
-        var result = await Run(settings, bin, ["recycle", "--path", changed, "--path", other,
+        var result = await Run(settings, bin, ["recycle", "--source", mods, "--path", changed, "--path", other,
             "--expect-sha256", expected, "--expect-sha256", Hash(other), "--apply"]);
         Assert.AreEqual(3, result.ExitCode);
         Assert.AreEqual("failed", result.Status(0));
@@ -226,7 +227,7 @@ public sealed class CliFileCommandsTests
         var arguments = paths.SelectMany(path => new[] { "--path", path }).ToArray();
         var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
 
-        var result = await Run(settings, bin, ["disable", .. arguments, "--path", allowed, "--apply"], application);
+        var result = await Run(settings, bin, ["disable", "--source", temp.Path, .. arguments, "--path", allowed, "--apply"], application);
         Assert.AreEqual(3, result.ExitCode);
         for (var index = 0; index < paths.Length; index++) Assert.AreEqual("failed", result.Status(index));
         StringAssert.Contains(result.File(0)["messages"]![0]!.GetValue<string>(), "程序自身");
@@ -234,7 +235,7 @@ public sealed class CliFileCommandsTests
         Assert.IsTrue(File.Exists(allowed + ".off"));
 
         var hashes = paths.SelectMany(_ => new[] { "--expect-sha256", new string('0', 64) }).ToArray();
-        var recycled = await Run(settings, bin, ["recycle", .. arguments, .. hashes, "--apply"], application);
+        var recycled = await Run(settings, bin, ["recycle", "--source", temp.Path, .. arguments, .. hashes, "--apply"], application);
         Assert.AreEqual(3, recycled.ExitCode);
         for (var index = 0; index < paths.Length; index++) Assert.AreEqual("failed", recycled.Status(index));
         Assert.AreEqual(0, bin.DeleteBatches.Count);
@@ -249,7 +250,7 @@ public sealed class CliFileCommandsTests
         var settings = new DuplicateSettingsStore(temp.Path);
         Directory.CreateDirectory(settings.DataDirectory);
         var path = temp.WriteFile("blocked.package", "keep");
-        var args = new[] { "disable", "--path", path, "--apply" };
+        var args = new[] { "disable", "--source", temp.Path, "--path", path, "--apply" };
         using (File.Open(Path.Combine(settings.DataDirectory, ".file-management.lock"),
             FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         {
@@ -277,7 +278,7 @@ public sealed class CliFileCommandsTests
         var desktop = await DeleteWithDesktop(settings, bin, older);
         var first = temp.WriteFile("first.package", "one");
         var second = temp.WriteFile("second.ts4script", "two");
-        var deleted = await Run(settings, bin, ["recycle", "--path", first, "--expect-sha256", Hash(first),
+        var deleted = await Run(settings, bin, ["recycle", "--source", temp.Path, "--path", first, "--expect-sha256", Hash(first),
             "--path", second, "--expect-sha256", Hash(second), "--apply"]);
         Assert.AreEqual(0, deleted.ExitCode);
         Assert.AreEqual(3, (await desktop.GetRecentlyDeletedAsync()).Files.Count);
@@ -310,7 +311,7 @@ public sealed class CliFileCommandsTests
         var bin = new WindowsRecycleBinAdapter();
         try
         {
-            var deleted = await Run(settings, bin, ["recycle", "--path", path, "--expect-sha256", Hash(path), "--apply"]);
+            var deleted = await Run(settings, bin, ["recycle", "--source", temp.Path, "--path", path, "--expect-sha256", Hash(path), "--apply"]);
             Assert.AreEqual(0, deleted.ExitCode, deleted.Json.ToJsonString());
             Assert.IsFalse(File.Exists(path));
             var restored = await Run(settings, bin, ["undo", "--apply"]);
@@ -350,7 +351,7 @@ public sealed class CliFileCommandsTests
             try
             {
                 var result = await Run(new DuplicateSettingsStore(temp.Path), new WindowsRecycleBinAdapter(),
-                    ["recycle", "--path", path, "--expect-sha256", Hash(path), "--apply"]);
+                    ["recycle", "--source", temp.Path, "--path", path, "--expect-sha256", Hash(path), "--apply"]);
                 Assert.AreEqual(3, result.ExitCode, result.Json.ToJsonString());
                 Assert.AreEqual("failed", result.Status(0));
                 StringAssert.Contains(result.File(0)["messages"]![0]!.GetValue<string>(), reason);
@@ -474,8 +475,165 @@ public sealed class CliFileCommandsTests
         Assert.AreEqual(0, retried.ExitCode);
         Assert.IsTrue(Directory.Exists(second));
         Assert.AreEqual(older, new FileManagementStore(settings.DataDirectory).Load().Deleted.Single().Item.OriginalPath);
-        Assert.AreEqual(3, (await Run(settings, bin, ["recycle", "--path", first])).ExitCode);
-        Assert.AreEqual(3, (await Run(settings, bin, ["disable", "--path", second])).ExitCode);
+        Assert.AreEqual(3, (await Run(settings, bin, ["recycle", "--source", temp.Path, "--path", first])).ExitCode);
+        Assert.AreEqual(3, (await Run(settings, bin, ["disable", "--source", temp.Path, "--path", second])).ExitCode);
+    }
+
+    [TestMethod]
+    public async Task PathGuardAllowsWhitelistedRootsAndRejectsOutsideFilesWithPartialSuccess()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var inMods = temp.WriteFile("Mods/a.package", "mods");
+        var inSavedSource = temp.WriteFile("Extra/b.ts4script", "extra");
+        var inCliSource = temp.WriteFile("TempSource/c.package", "temp");
+        var outside = temp.WriteFile("Game/Data/ClientFullBuild0.package", "game");
+        var prefixSibling = temp.WriteFile("Mods2/sibling.package", "sibling");
+        var modsRoot = Path.GetDirectoryName(inMods)!;
+        var savedSourceRoot = Path.GetDirectoryName(inSavedSource)!;
+        var cliSourceRoot = Path.GetDirectoryName(inCliSource)!;
+        settings.Save(new(modsRoot, [new(savedSourceRoot, true)]));
+
+        var disable = await Run(settings, bin, [
+            "disable",
+            "--source", cliSourceRoot,
+            "--path", inMods,
+            "--path", inSavedSource,
+            "--path", inCliSource,
+            "--path", outside,
+            "--path", prefixSibling,
+            "--apply",
+        ]);
+        Assert.AreEqual(3, disable.ExitCode);
+        Assert.AreEqual("completed", disable.Status(0));
+        Assert.AreEqual("completed", disable.Status(1));
+        Assert.AreEqual("completed", disable.Status(2));
+        Assert.AreEqual("failed", disable.Status(3));
+        Assert.AreEqual("failed", disable.Status(4));
+        Assert.AreEqual("不在 Mods 或扫描来源内，未操作", disable.File(3)["messages"]![0]!.GetValue<string>());
+        Assert.AreEqual("不在 Mods 或扫描来源内，未操作", disable.File(4)["messages"]![0]!.GetValue<string>());
+        Assert.IsTrue(File.Exists(inMods + ".off"));
+        Assert.IsTrue(File.Exists(inSavedSource + ".off"));
+        Assert.IsTrue(File.Exists(inCliSource + ".off"));
+        Assert.AreEqual("game", File.ReadAllText(outside));
+        Assert.AreEqual("sibling", File.ReadAllText(prefixSibling));
+
+        // --mods-root overrides saved ModsRoot, so files in saved ModsRoot are rejected unless also passed via --source.
+        var overrideRestore = await Run(settings, bin, [
+            "restore",
+            "--mods-root", cliSourceRoot,
+            "--path", inMods + ".off",
+            "--path", inCliSource + ".off",
+            "--apply",
+        ]);
+        Assert.AreEqual(3, overrideRestore.ExitCode);
+        Assert.AreEqual("failed", overrideRestore.Status(0));
+        Assert.AreEqual("不在 Mods 或扫描来源内，未操作", overrideRestore.File(0)["messages"]![0]!.GetValue<string>());
+        Assert.AreEqual("completed", overrideRestore.Status(1));
+        Assert.IsTrue(File.Exists(inMods + ".off"));
+        Assert.AreEqual("temp", File.ReadAllText(inCliSource));
+
+        // Recycle also enforces whitelist and leaves outside files untouched.
+        var recycle = await Run(settings, bin, [
+            "recycle",
+            "--source", cliSourceRoot,
+            "--path", inCliSource,
+            "--expect-sha256", Hash(inCliSource),
+            "--path", outside,
+            "--expect-sha256", Hash(outside),
+            "--apply",
+        ]);
+        Assert.AreEqual(3, recycle.ExitCode);
+        Assert.AreEqual("completed", recycle.Status(0));
+        Assert.AreEqual("failed", recycle.Status(1));
+        Assert.AreEqual("不在 Mods 或扫描来源内，未操作", recycle.File(1)["messages"]![0]!.GetValue<string>());
+        Assert.IsFalse(File.Exists(inCliSource));
+        Assert.AreEqual("game", File.ReadAllText(outside));
+    }
+
+    [TestMethod]
+    public async Task PathGuardNormalizesCaseAndTrailingSeparators()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var file = temp.WriteFile("Mods/Nested/CaseTest.package", "case");
+        var modsRoot = Path.Combine(temp.Path, "mods") + Path.DirectorySeparatorChar;
+        settings.Save(new(modsRoot, []));
+
+        var uppercasePath = Path.Combine(temp.Path, "MODS", "nested", "CaseTest.package");
+        var result = await Run(settings, null, ["disable", "--path", uppercasePath, "--apply"]);
+        Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual("completed", result.Status(0));
+        Assert.IsTrue(File.Exists(file + ".off"));
+    }
+
+    [TestMethod]
+    public async Task PathGuardFallsBackToArgumentsWhenSettingsCorruptAndErrorsWhenNoRootsConfigured()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var file = temp.WriteFile("Mods/mod.package", "content");
+        var modsRoot = Path.GetDirectoryName(file)!;
+
+        // All three sources empty: error and do not touch the file.
+        var emptyRoots = await Run(settings, null, ["disable", "--path", file, "--apply"]);
+        Assert.AreEqual(3, emptyRoots.ExitCode);
+        Assert.AreEqual("failed", emptyRoots.Status(0));
+        Assert.AreEqual("没有可操作的目录，请用 --mods-root 或 --source 指定", emptyRoots.Json["errors"]![0]!.GetValue<string>());
+        Assert.AreEqual("content", File.ReadAllText(file));
+        Assert.IsFalse(File.Exists(file + ".off"));
+
+        // Corrupt settings: ignored as empty; fails without --source / --mods-root, succeeds with --source.
+        Directory.CreateDirectory(settings.DataDirectory);
+        File.WriteAllText(Path.Combine(settings.DataDirectory, "duplicate-settings.json"), "{ not valid json");
+        var corruptNoArgs = await Run(settings, null, ["disable", "--path", file, "--apply"]);
+        Assert.AreEqual(3, corruptNoArgs.ExitCode);
+        Assert.AreEqual("没有可操作的目录，请用 --mods-root 或 --source 指定", corruptNoArgs.Json["errors"]![0]!.GetValue<string>());
+        Assert.AreEqual("content", File.ReadAllText(file));
+
+        var corruptWithSource = await Run(settings, null, ["disable", "--source", modsRoot, "--path", file, "--apply"]);
+        Assert.AreEqual(0, corruptWithSource.ExitCode);
+        Assert.AreEqual("completed", corruptWithSource.Status(0));
+        Assert.IsTrue(File.Exists(file + ".off"));
+    }
+
+    [TestMethod]
+    public async Task UndoByHistoryRecordIsNotRestrictedByPathGuard()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var bin = new FileManagementTests.TemporaryRecycleBin(temp.CreateDirectory("Recycle"));
+        var file = temp.WriteFile("Outside/recorded.package", "recorded");
+        await DeleteWithDesktop(settings, bin, file);
+
+        // No saved ModsRoot, no saved Sources, and no --source / --mods-root passed.
+        var preview = await Run(settings, bin, ["undo"]);
+        Assert.AreEqual(0, preview.ExitCode);
+        Assert.AreEqual("preview", preview.Status(0));
+
+        var undo = await Run(settings, bin, ["undo", "--apply"]);
+        Assert.AreEqual(0, undo.ExitCode);
+        Assert.AreEqual("completed", undo.Status(0));
+        Assert.AreEqual("recorded", File.ReadAllText(file));
+    }
+
+    [TestMethod]
+    public async Task FileCommandHelpDocumentsSourceModsRootAndWhitelistLimit()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        foreach (var args in new[] { new[] { "--help" }, new[] { "disable", "--help" }, new[] { "restore", "--help" }, new[] { "recycle", "--help" } })
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var exitCode = await CliCommands.RunAsync(args, settings, output, error);
+            Assert.AreEqual(0, exitCode);
+            var text = output.ToString();
+            StringAssert.Contains(text, "--source <目录>");
+            StringAssert.Contains(text, "--mods-root <目录>");
+            StringAssert.Contains(text, "只允许操作允许目录内的文件");
+        }
     }
 
     private static async Task<FileActionService> DeleteWithDesktop(DuplicateSettingsStore settings, IRecycleBinAdapter bin, string path)
