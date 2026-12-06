@@ -306,7 +306,8 @@ public sealed partial class MainWindowViewModel
         try
         {
             var token = cancellation.Token;
-            var gameSnapshot = await ReadGameIndexAsync(session, token);
+            // Game index data is only used by the Tray check; skip reading it when Tray is not checked.
+            var gameSnapshot = trayRoot is null ? null : await ReadGameIndexAsync(session, token);
             token.ThrowIfCancellationRequested();
             session.Status = "正在检查文件结构与读取状态…";
             OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
