@@ -121,6 +121,7 @@ Get-Content -LiteralPath "<报告文件路径>" -Encoding utf8 | Select-Object -
 **文件操作准则：**
 
 - 所有文件操作都通过 Sieve 的命令执行，不要直接改名、移动或删除 mod 文件
+- `disable`、`restore` 和 `recycle` 只允许操作已保存的 Mods 文件夹、设置里的其他扫描来源，或本次通过 `--mods-root` / `--source` 传入目录内的文件（`--mods-root` 覆盖已保存的 Mods 目录）；目录外的文件会被拒绝并保持不变。三者都为空时会直接报错，需要通过 `--mods-root` 或 `--source` 指定。`undo` 按 Sieve 自己的回收站历史恢复，不受此限制
 - `disable` 和 `recycle` 接受 `.package` 和 `.ts4script`。账本里已禁用的文件用 `restore` 恢复
 - 移入回收站（`recycle --apply`）时，每个 `--path` 按顺序配一个 `--expect-sha256`，用最近一次扫描报告里该文件的 `sha256`。Sieve 会重新算一遍，对不上的文件会跳过，防止删错被换过的文件。禁用不需要哈希
 - 两者是按出现顺序一一配对的，错位不会删错文件，但会让对应的文件被悄悄跳过。所以每个 `--path` 后面紧跟它自己的 `--expect-sha256`，成对写；路径和哈希都从报告里同一个文件对象取。执行后核对 `files` 里每个文件的状态，有被跳过的要告诉玩家
@@ -129,9 +130,9 @@ Get-Content -LiteralPath "<报告文件路径>" -Encoding utf8 | Select-Object -
 | 要做什么     | 命令                                                   |
 | -------- | ---------------------------------------------------- |
 | 看已禁用的文件  | `list-disabled --json -`（只读）                         |
-| 禁用       | `disable --path "<文件>" --json -`                     |
-| 恢复       | `restore --path "<原路径或禁用路径>" --json -`，或 `--all` |
-| 移入回收站    | `recycle --path "<文件>" --json -`                     |
+| 禁用       | `disable --path "<文件>" [--source "<目录>"] --json -`   |
+| 恢复       | `restore --path "<原路径或禁用路径>" [--source "<目录>"] --json -`，或 `--all` |
+| 移入回收站    | `recycle --path "<文件>" [--source "<目录>"] --json -`   |
 | 撤回最近一批删除 | `undo --json -`                                      |
 
 每多一个文件就多写一次 `--path`。以上命令不加 `--apply` 都只是预览。
