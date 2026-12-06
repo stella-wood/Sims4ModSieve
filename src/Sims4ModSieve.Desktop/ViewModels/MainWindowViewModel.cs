@@ -1042,11 +1042,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private static string DistinctFailureMessages(IEnumerable<FileActionFailure> failures) =>
         string.Join("\n", failures.Select(failure => failure.Message).Distinct());
 
-    private void TryCopyText(string text, Action onError)
+    private void TryCopyText(string text, Action onError, Action? onSuccess = null)
     {
         try { conflictDetailsCopy(text); }
         catch (Exception exception) when (exception is System.Runtime.InteropServices.ExternalException or UnauthorizedAccessException)
-        { onError(); }
+        {
+            onError();
+            return;
+        }
+        onSuccess?.Invoke();
     }
 
     private static void RaiseCanExecuteChanged(params ReadOnlySpan<RelayCommand?> commands)

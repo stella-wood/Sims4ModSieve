@@ -246,7 +246,9 @@
 | `CheckColumn48` | `48` |
 | `CheckColumn54` | `54` |
 
-`CheckChildInset`（33,6,0,6）使 Tray 条目名与共用文件名对齐，`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
+`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
+
+Tray 条目使用 `ConflictFileSurfaceStyle` 的外边距，与组下的文件行共用左边界，行内沿用检查组的箭头、标题间距和文件名样式。`HealthTrayTypeIconTemplate` 使用 `CheckSize16`、`CheckSize1_2` 和 `MutedBrush`，房间图标的地面用 `SurfaceSunkenBrush`。`HealthTrayTypeLabelStyle` 用 `CheckBrushEAE7E2` 浅灰底、`CheckCornerRadius2` 和 `CheckThickness5_1`，文字用 `CheckSize10` 和 `MutedBrush`。缺件行的浅灰底色用 `HealthTrayReferenceRowMargin`（46,0,0,2），左边缘距展开箭头的点击区右沿 2 DIP。`CheckThickness12_10_10_10` 使缺件文字与文件名对齐。地块说明沿用文件行缩进，底色用 `SurfaceBrush`。复制编号沿用健康页文字链接样式及 `AccentLightBrush`。
 
 健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径、「更改」与「重新检查」成组靠右，`HealthPathInset`（右 12 DIP）和 `HealthRescanInset`（左 12 DIP）控制组内间距，`HealthRescanPadding` 为左右 16、上下 10 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。空文件夹单行使用 `HealthEmptyDirSurfacePadding`（12,6,10,6）；一行式状态说明动作与 Tray「去设置」链接分别使用 `HealthStatusActionStyle` 与 `HealthInlineLinkStyle`。
 

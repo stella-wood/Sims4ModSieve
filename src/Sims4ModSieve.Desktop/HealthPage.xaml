@@ -102,31 +102,58 @@
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayEntryRow}">
-            <StackPanel Background="{StaticResource SurfaceBrush}">
-                <Expander Margin="{StaticResource CheckChildInset}" Style="{StaticResource PlainExpanderStyle}"
-                          AutomationProperties.Name="{Binding Name}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
-                    <Expander.Header>
-                        <Button x:Name="TrayEntryTitle" Margin="{StaticResource ConflictCardTitleMargin}"
-                                Style="{StaticResource ConflictHeaderContentButtonStyle}" Padding="0" Focusable="False"
-                                AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding CheckedEntry.Entry.IdText}"
-                                Tag="{Binding RelativeSource={RelativeSource AncestorType=Expander}}" Click="HealthTrayTitle_Click">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource CheckFileNameTextStyle}" />
-                                <TextBlock FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap">
-                                    <Run Text="{Binding Type, Mode=OneWay}" /> · <Run Text="{Binding Summary, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </Button>
-                    </Expander.Header>
-                    <Border Style="{StaticResource ConflictFileSurfaceStyle}">
-                        <ItemsControl ItemsSource="{Binding Details}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" /></DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Border>
-                </Expander>
-            </StackPanel>
+            <Expander AutomationProperties.Name="{Binding Name}" IsExpanded="{Binding IsExpanded, Mode=OneWay}"
+                      Expanded="HealthTrayEntry_ExpansionChanged" Collapsed="HealthTrayEntry_ExpansionChanged">
+                <Expander.Template>
+                    <ControlTemplate TargetType="Expander">
+                        <Border Style="{StaticResource ConflictFileSurfaceStyle}" Background="{StaticResource SurfaceBrush}"
+                                Padding="{StaticResource CheckThickness0}">
+                            <Grid Margin="{StaticResource ConflictCardHeaderMargin}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource CheckColumn24}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Button x:Name="ChevronButton" Style="{StaticResource ConflictChevronButtonStyle}" VerticalAlignment="Center"
+                                        Padding="{StaticResource HealthGroupChevronInset}" Tag="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                        Click="HealthTrayTitle_Click" />
+                                <Button x:Name="TrayEntryTitle" Grid.Column="1" Margin="{StaticResource ConflictCardTitleMargin}"
+                                        Style="{StaticResource ConflictHeaderContentButtonStyle}" Focusable="False"
+                                        AutomationProperties.AutomationId="{Binding CheckedEntry.Entry.IdText}"
+                                        Tag="{Binding RelativeSource={RelativeSource TemplatedParent}}" Click="HealthTrayTitle_Click">
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter Content="{Binding EntryType}" ContentTemplate="{StaticResource HealthTrayTypeIconTemplate}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource CheckFileNameTextStyle}"
+                                                   Margin="{StaticResource HealthItemGap}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <Border Grid.Column="2" Style="{StaticResource HealthTrayTypeLabelStyle}">
+                                            <TextBlock Text="{Binding Type}" FontSize="{StaticResource CheckSize10}" Foreground="{StaticResource MutedBrush}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="3" Text="{Binding Summary}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}"
+                                                   Margin="{StaticResource HealthItemGap}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Expander.Template>
+            </Expander>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayReferenceRow}">
+            <Border Style="{StaticResource ConflictFileSurfaceStyle}" Margin="{StaticResource HealthTrayReferenceRowMargin}"
+                    Padding="{StaticResource CheckThickness12_10_10_10}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Text}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Content="复制编号" Style="{StaticResource HealthInlineLinkStyle}" Foreground="{StaticResource AccentLightBrush}"
+                            Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="复制编号"
+                            Command="{Binding DataContext.CopyHealthTrayReferenceCommand, RelativeSource={RelativeSource AncestorType=local:HealthPage}}"
+                            CommandParameter="{Binding}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthTrayMaterialNote}">
+            <Border Style="{StaticResource ConflictFileSurfaceStyle}" Background="{StaticResource SurfaceBrush}">
+                <TextBlock Text="墙纸、地板等建筑材质暂不检查" Style="{StaticResource ConflictProblemReasonStyle}" TextWrapping="Wrap" />
+            </Border>
         </DataTemplate>
     </UserControl.Resources>
     <Grid Margin="{StaticResource HealthPageMargin}">

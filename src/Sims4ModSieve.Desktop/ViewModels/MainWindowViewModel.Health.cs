@@ -26,6 +26,7 @@ public sealed partial class MainWindowViewModel
     public AsyncRelayCommand StartHealthScanCommand { get; private set; } = null!;
     public RelayCommand CancelHealthScanCommand { get; private set; } = null!;
     public RelayCommand CopyHealthPathCommand { get; private set; } = null!;
+    public RelayCommand CopyHealthTrayReferenceCommand { get; private set; } = null!;
     public RelayCommand OpenHealthFolderCommand { get; private set; } = null!;
     public RelayCommand DeleteHealthFileCommand { get; private set; } = null!;
     public RelayCommand ToggleHealthFileEnabledCommand { get; private set; } = null!;
@@ -160,6 +161,15 @@ public sealed partial class MainWindowViewModel
             if (TryHealthAction(value, out var issue))
                 TryCopyText(healthSession.CurrentPath(issue), () => ShowHealthActionError("无法复制路径，请重试"));
         });
+        CopyHealthTrayReferenceCommand = new RelayCommand(value =>
+        {
+            if (value is not HealthTrayReferenceRow reference) return;
+            TryCopyText(reference.Id, () => ShowHealthActionError("无法复制编号，请重试"), () =>
+            {
+                healthSession.ActionStatus = "编号已复制";
+                OnPropertyChanged(nameof(HealthFileActionStatusText));
+            });
+        });
         OpenHealthFolderCommand = new RelayCommand(value =>
         {
             if (!TryHealthAction(value, out var issue)) return;
@@ -234,6 +244,13 @@ public sealed partial class MainWindowViewModel
     {
         healthSession.ToggleTrayExpanded();
         OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
+    }
+
+    internal HealthTrayEntryRow? SetHealthTrayEntryExpanded(HealthTrayEntryRow entry, bool isExpanded)
+    {
+        var updated = healthSession.SetTrayEntryExpanded(entry, isExpanded);
+        if (updated is not null) OnPropertyChanged(nameof(HealthRows));
+        return updated;
     }
 
     internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
