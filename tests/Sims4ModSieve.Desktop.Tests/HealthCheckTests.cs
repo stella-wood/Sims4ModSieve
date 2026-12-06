@@ -753,7 +753,9 @@ public sealed class HealthCheckTests
         await new GameResourceIndex(settings.DataDirectory).RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
         using var fixture = new Fixture();
         string? openedFolder = null;
+        string? copied = null;
         var model = new MainWindowViewModel(fixture.Duplicates, new FolderPicker(), settings,
+            conflictDetailsCopy: text => copied = text,
             settingsSupport: new(openTarget: path => openedFolder = path),
             readHealthEnvironment: (_, _) => new([]));
         model.OpenConflictCommand.Execute(null);
@@ -785,22 +787,46 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             var row = model.HealthRows.OfType<HealthTrayEntryRow>().Single();
             Assert.AreEqual(TrayEntryType.Household, row.CheckedEntry.Entry.Type);
-            var expander = Descendants<Expander>(window).Single(control => ReferenceEquals(control.DataContext, row));
+            var list = (ListBox)Descendants<HealthPage>(window).Single().FindName("HealthRowsList");
+            Expander CurrentExpander() => Descendants<Expander>(list).Single(control => control.DataContext is HealthTrayEntryRow entry && entry.Key == row.Key);
+            var expander = CurrentExpander();
             Assert.IsNull(expander.ContextMenu);
             var titleButton = Descendants<Button>(expander).Single(button => button.Name == "TrayEntryTitle");
             var title = Descendants<TextBlock>(titleButton).Single(text => text.Text == row.Name);
             var titleCenter = title.TranslatePoint(new Point(title.ActualWidth / 2, title.ActualHeight / 2), expander);
             Assert.IsTrue(expander.InputHitTest(titleCenter) is DependencyObject hit &&
                 (ReferenceEquals(hit, titleButton) || titleButton.IsAncestorOf(hit)));
+            var animated = false;
+            void TrackTrayAnimation(object? sender, EventArgs args)
+            {
+                var body = list.Items.OfType<ListBoxItem>().SingleOrDefault(item => item.Tag is HealthTrayEntryRow)?.Content as Border;
+                if (body is { Height: > 0 } && DependencyPropertyHelper.GetValueSource(body, FrameworkElement.HeightProperty).IsAnimated)
+                    animated = true;
+            }
+            CompositionTarget.Rendering += TrackTrayAnimation;
+            try
+            {
+                titleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, titleButton));
+                if (SystemParameters.ClientAreaAnimation) await Task.Delay(330);
+            }
+            finally { CompositionTarget.Rendering -= TrackTrayAnimation; }
+            Assert.AreEqual(SystemParameters.ClientAreaAnimation, animated);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayEntryRow>().Single().IsExpanded);
+            Assert.IsTrue(Descendants<TextBlock>(list).Any(text => text.IsVisible && text.Text == "肤色 · 0x000000000000002A · 用了 1 次"));
+            var copyButton = Descendants<Button>(list).Single(button => button.IsVisible && AutomationProperties.GetName(button) == "复制编号");
+            copyButton.Command.Execute(copyButton.CommandParameter);
+            Assert.AreEqual("0x000000000000002A", copied);
+            Assert.AreEqual("编号已复制", model.HealthFileActionStatusText);
+            titleButton = Descendants<Button>(CurrentExpander()).Single(button => button.Name == "TrayEntryTitle");
             titleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, titleButton));
             await WpfTestHost.LayoutAsync(window);
-            Assert.IsTrue(row.IsExpanded);
-            Assert.IsTrue(Descendants<TextBlock>(expander).Any(text => text.IsVisible && text.Text == "肤色 · 0x000000000000002A · 1 次"));
-            titleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, titleButton));
-            Assert.IsFalse(row.IsExpanded);
-            var expand = (IExpandCollapseProvider)new ExpanderAutomationPeer(expander).GetPattern(PatternInterface.ExpandCollapse)!;
+            var collapsed = model.HealthRows.OfType<HealthTrayEntryRow>().Single();
+            Assert.IsFalse(collapsed.IsExpanded);
+            Assert.IsFalse(model.HealthRows.OfType<HealthTrayReferenceRow>().Any());
+            var expand = (IExpandCollapseProvider)new ExpanderAutomationPeer(CurrentExpander()).GetPattern(PatternInterface.ExpandCollapse)!;
             expand.Expand();
-            Assert.IsTrue(row.IsExpanded);
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayEntryRow>().Single().IsExpanded);
             var openFolder = Descendants<Button>(window).Single(button => button.IsVisible
                 && AutomationProperties.GetName(button) == "打开 Tray 文件夹");
             openFolder.Command.Execute(openFolder.CommandParameter);
@@ -817,6 +843,55 @@ public sealed class HealthCheckTests
             await model.StartHealthScanCommand.ExecuteAsync();
             Assert.IsNull(model.HealthReport!.Tray);
             Assert.IsTrue(File.Exists(household) && File.Exists(mod + ".off"));
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task TrayEntryRendersTypeIconsAndOnlyMissingReferenceDetails() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        TrayReference missing = new(TrayReferenceKind.Object, 0x80A86BF6AC9427B1, 8, false);
+        TrayReference unconfirmed = new(TrayReferenceKind.Object, 43, 1, true);
+        var tray = TrayCcCheck.Compare("Tray",
+            [new(1, "家庭样本", TrayEntryType.Household, [missing], TrayReadStatus.Complete, null),
+             new(2, "地块样本", TrayEntryType.Lot, [missing, unconfirmed], TrayReadStatus.Complete, null),
+             new(3, "房间样本", TrayEntryType.Room, [missing], TrayReadStatus.Complete, null)],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true), new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = new HealthResultSession { State = HealthRunState.Complete };
+        session.ReplaceReport(new([], true) { Tray = tray }, new HashSet<string>());
+        session.ToggleTrayExpanded();
+        session.SetTrayEntryExpanded(session.Rows.OfType<HealthTrayEntryRow>().Single(entry => entry.EntryType == TrayEntryType.Lot), true);
+        SetField(model, "healthSession", session);
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var list = (ListBox)Descendants<HealthPage>(window).Single().FindName("HealthRowsList");
+            foreach (var (type, key) in new[]
+            {
+                (TrayEntryType.Household, "HealthTrayHouseholdIcon"),
+                (TrayEntryType.Lot, "HealthTrayLotIcon"),
+                (TrayEntryType.Room, "HealthTrayRoomIcon"),
+            })
+            {
+                var entry = Descendants<Expander>(list).Single(control => control.DataContext is HealthTrayEntryRow row && row.EntryType == type);
+                var paths = Descendants<System.Windows.Shapes.Path>(entry);
+                var outline = paths.Single(path => path.Name == "TrayTypeOutline");
+                Assert.AreEqual(((Geometry)list.FindResource(key)).ToString(), outline.Data.ToString());
+                var floor = paths.Single(path => path.Name == "TrayRoomFloor");
+                Assert.AreEqual(type == TrayEntryType.Room, floor.IsVisible);
+                if (floor.IsVisible)
+                    Assert.AreEqual(((Geometry)list.FindResource("HealthTrayRoomFloor")).ToString(), floor.Data.ToString());
+            }
+
+            var texts = Descendants<TextBlock>(list).Where(text => text.IsVisible).Select(text => text.Text).ToArray();
+            CollectionAssert.Contains(texts, "物品 · 0x80A86BF6AC9427B1 · 用了 8 次");
+            CollectionAssert.Contains(texts, "墙纸、地板等建筑材质暂不检查");
+            Assert.IsFalse(texts.Any(text => text.Contains("字段尚未确认", StringComparison.Ordinal)));
         }
         finally { window.Close(); }
     });

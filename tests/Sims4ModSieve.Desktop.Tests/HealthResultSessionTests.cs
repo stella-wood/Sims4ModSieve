@@ -101,7 +101,7 @@ public sealed class HealthResultSessionTests
     }
 
     [TestMethod]
-    public void TrayLotDetailsListUncheckedMaterialsAndUnconfirmedFields()
+    public void TrayLotDetailsEndWithUncheckedMaterialsAndOmitUnconfirmedFields()
     {
         var tray = TrayCcCheck.Compare("Tray",
             [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false),
@@ -112,9 +112,29 @@ public sealed class HealthResultSessionTests
 
         Assert.IsFalse(session.Rows.OfType<HealthTrayNotice>().Any());
         session.ToggleTrayExpanded();
-        var details = session.Rows.OfType<HealthTrayEntryRow>().Single().Details.ToArray();
-        CollectionAssert.Contains(details, "1 项引用的字段尚未确认");
-        CollectionAssert.Contains(details, "墙纸、地板等建筑材质暂不检查");
+        var entry = session.Rows.OfType<HealthTrayEntryRow>().Single();
+        Assert.AreEqual(1, entry.CheckedEntry.UnconfirmedCount);
+        session.SetTrayEntryExpanded(entry, true);
+        Assert.AreEqual("物品 · 0x000000000000002A · 用了 1 次", session.Rows.OfType<HealthTrayReferenceRow>().Single().Text);
+        Assert.IsInstanceOfType<HealthTrayMaterialNote>(session.Rows[^1]);
+    }
+
+    [TestMethod]
+    public void TraySummaryCountsMissingReferencesByKindAndOmitsZeroes()
+    {
+        TrayReference[] missing =
+        [
+            new(TrayReferenceKind.Object, 1, 8, false),
+            new(TrayReferenceKind.SkinTone, 2, 1, false),
+            new(TrayReferenceKind.Clothing, 3, 7, false),
+            new(TrayReferenceKind.FaceModifier, 4, 2, false),
+            new(TrayReferenceKind.Clothing, 5, 1, false),
+        ];
+        var entry = new HealthTrayEntryRow(new(TrayEntry(1, TrayReadStatus.Complete), []), missing);
+
+        Assert.AreEqual("缺 5 件：衣服 2、捏脸调整 1、肤色 1、物品 1", entry.Summary);
+        var allKinds = entry with { Missing = [.. missing, new(TrayReferenceKind.GeneticPart, 6, 1, false)] };
+        Assert.AreEqual("缺 6 件：衣服 2、捏脸部件 1、捏脸调整 1、肤色 1、物品 1", allKinds.Summary);
     }
 
     [TestMethod]

@@ -396,7 +396,7 @@ public partial class HealthPage : UserControl
         if (SystemParameters.ClientAreaAnimation && updated.IsExpanded != header.IsExpanded)
         {
             AnimateGroup(viewport, updated, header.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
-                row => row is HealthTrayEntryRow, updated.IsExpanded, restoreFocus);
+                row => row is HealthTrayEntryRow or HealthTrayReferenceRow or HealthTrayMaterialNote, updated.IsExpanded, restoreFocus);
         }
         else
         {
@@ -498,6 +498,7 @@ public partial class HealthPage : UserControl
     {
         HealthGroupHeader header => header.Key,
         HealthTrayHeader tray => tray.Key,
+        HealthTrayEntryRow entry => entry.Key,
         _ => null,
     };
 
@@ -505,6 +506,42 @@ public partial class HealthPage : UserControl
     {
         if (sender is Button { Tag: Expander expander })
             expander.SetCurrentValue(Expander.IsExpandedProperty, !expander.IsExpanded);
+    }
+
+    private void HealthTrayEntry_ExpansionChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Expander { DataContext: HealthTrayEntryRow entry } expander
+            || expander.IsExpanded == entry.IsExpanded || DataContext is not MainWindowViewModel model) return;
+        var isExpanded = expander.IsExpanded;
+        CancelUserSectionScroll();
+        var restoreFocus = expander.IsKeyboardFocusWithin;
+        var viewport = ResultListViewport.Capture(HealthRowsList);
+        if (viewport?.Container(entry) is not { } item)
+        {
+            FinishGroupAnimation();
+            model.SetHealthTrayEntryExpanded(entry, isExpanded);
+            return;
+        }
+
+        var top = viewport.Top(item);
+        var itemWidth = item.ActualWidth;
+        FinishGroupAnimation();
+        var original = model.HealthRows;
+        if (model.SetHealthTrayEntryExpanded(entry, isExpanded) is not { } updated) return;
+        var replacement = model.HealthRows;
+        bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
+            && ReferenceEquals(model.HealthRows, replacement);
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            AnimateGroup(viewport, updated, entry.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
+                row => row is HealthTrayReferenceRow or HealthTrayMaterialNote, updated.IsExpanded, restoreFocus);
+        }
+        else
+        {
+            viewport.Restore(updated, top);
+            if (restoreFocus && viewport.Container(updated) is { } restored)
+                ResultListViewport.FindChild<Button>(restored)?.Focus();
+        }
     }
 
     private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)

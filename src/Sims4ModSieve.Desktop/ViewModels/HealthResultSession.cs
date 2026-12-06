@@ -18,7 +18,7 @@ internal sealed class HealthResultSession
         .DistinctBy(issue => issue.Path, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
 
     private bool trayExpanded;
-    private IReadOnlyList<HealthTrayEntryRow> trayEntries = [];
+    private HealthTrayEntryRow[] trayEntries = [];
     private IReadOnlyList<HealthTrayNotice> trayNotices = [];
     private bool showTrayNoGameInfo;
     private bool trayFolderReadFailed;
@@ -245,6 +245,16 @@ internal sealed class HealthResultSession
         RebuildRows();
     }
 
+    public HealthTrayEntryRow? SetTrayEntryExpanded(HealthTrayEntryRow entry, bool isExpanded)
+    {
+        var index = Array.IndexOf(trayEntries, entry);
+        if (index < 0 || entry.IsExpanded == isExpanded) return null;
+        var updated = entry with { IsExpanded = isExpanded };
+        trayEntries[index] = updated;
+        RebuildRows();
+        return updated;
+    }
+
     private static int SectionOf(HealthIssueKind kind) => kind switch
     {
         HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 0,
@@ -328,7 +338,7 @@ internal sealed class HealthResultSession
             projected.AddRange(groupRows);
             projected.AddRange(sectionStatusRows);
         }
-        var showTrayEntries = trayEntries.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Risk;
+        var showTrayEntries = trayEntries.Length > 0 && SeverityFilter is null or HealthIssueSeverity.Risk;
         var showTrayNotices = trayNotices.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Incomplete;
         var showNoGameInfo = showTrayNoGameInfo && SeverityFilter is null or HealthIssueSeverity.Incomplete;
         if (trayFolderReadFailed && showTrayNotices)
@@ -344,9 +354,18 @@ internal sealed class HealthResultSession
         else if (showTrayEntries || showTrayNotices)
         {
             projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
-            projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Count : 0, trayExpanded,
+            projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Length : 0, trayExpanded,
                 showTrayEntries ? HealthIssueSeverity.Risk : HealthIssueSeverity.Incomplete));
-            if (showTrayEntries && trayExpanded) projected.AddRange(trayEntries);
+            if (showTrayEntries && trayExpanded)
+            {
+                foreach (var entry in trayEntries)
+                {
+                    projected.Add(entry);
+                    if (!entry.IsExpanded) continue;
+                    projected.AddRange(entry.Details);
+                    if (entry.EntryType == TrayEntryType.Lot) projected.Add(new HealthTrayMaterialNote());
+                }
+            }
             if (showTrayNotices) projected.AddRange(trayNotices);
         }
         selectedPaths.IntersectWith(selectablePaths);
@@ -390,39 +409,39 @@ public sealed record HealthStatusRow(HealthIssue Issue, HealthIssueKind Kind, He
 
 public sealed record HealthTrayEntryRow(TrayCheckedEntry CheckedEntry, IReadOnlyList<TrayReference> Missing)
 {
-    public bool IsExpanded { get; set; }
+    public bool IsExpanded { get; init; }
+    public string Key => $"health/tray/{CheckedEntry.Entry.IdText}";
     public string Name => CheckedEntry.Entry.Name;
-    public string Type => CheckedEntry.Entry.Type switch
+    public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + Name;
+    public TrayEntryType EntryType => CheckedEntry.Entry.Type;
+    public string Type => EntryType switch
     {
         TrayEntryType.Household => "家庭",
         TrayEntryType.Lot => "地块",
         TrayEntryType.Room => "房间",
         _ => "未知类型",
     };
-    public string Summary => $"{Missing.Count} 项可能缺少 CC 或未安装的资料片";
-    public IEnumerable<string> Details
-    {
-        get
-        {
-            foreach (var reference in Missing)
-            {
-                var kind = reference.Kind switch
-                {
-                    TrayReferenceKind.Clothing => "衣服",
-                    TrayReferenceKind.GeneticPart => "捏脸部件",
-                    TrayReferenceKind.FaceModifier => "捏脸调整",
-                    TrayReferenceKind.SkinTone => "肤色",
-                    _ => "物品",
-                };
-                yield return $"{kind} · 0x{reference.Instance:X16} · {reference.Count} 次";
-            }
-            if (CheckedEntry.UnconfirmedCount > 0)
-                yield return $"{CheckedEntry.UnconfirmedCount} 项引用的字段尚未确认";
-            if (CheckedEntry.Entry.Type == TrayEntryType.Lot)
-                yield return "墙纸、地板等建筑材质暂不检查";
-        }
-    }
+    public string Summary => $"缺 {Missing.Count} 件：{string.Join("、", Missing.GroupBy(reference => reference.Kind)
+        .OrderBy(group => group.Key).Select(group => $"{HealthTrayReferenceRow.KindText(group.Key)} {group.Count()}"))}";
+    public IEnumerable<HealthTrayReferenceRow> Details => Missing.Select(reference => new HealthTrayReferenceRow(reference));
 }
+
+public sealed class HealthTrayReferenceRow(TrayReference reference)
+{
+    public string Id => $"0x{reference.Instance:X16}";
+    public string Text => $"{KindText(reference.Kind)} · {Id} · 用了 {reference.Count} 次";
+
+    internal static string KindText(TrayReferenceKind kind) => kind switch
+    {
+        TrayReferenceKind.Clothing => "衣服",
+        TrayReferenceKind.GeneticPart => "捏脸部件",
+        TrayReferenceKind.FaceModifier => "捏脸调整",
+        TrayReferenceKind.SkinTone => "肤色",
+        _ => "物品",
+    };
+}
+
+public sealed class HealthTrayMaterialNote;
 
 public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity Severity, string Title,
     int GroupIndex, int Count, bool IsExpanded = false, IReadOnlyList<string>? Reasons = null)
