@@ -429,7 +429,7 @@
                                                                                Text="{Binding GroupLabel}"
                                                                                Foreground="{StaticResource AccentBrush}"
                                                                                FontSize="11"
-                                                                               FontWeight="Normal" />
+                                                                               FontWeight="Bold" />
                                                                     <TextBlock DockPanel.Dock="Right" Margin="9,0,0,0"
                                                                                Text="{Binding CopyCountText}"
                                                                                Foreground="{StaticResource MutedBrush}"
