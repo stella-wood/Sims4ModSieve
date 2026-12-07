@@ -44,7 +44,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding FileName}" Style="{StaticResource CheckFileNameTextStyle}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" Margin="{StaticResource CheckThickness8_0_0_0}"
-                                       FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}"
+                                       FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource FilePathBrush}"
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False" />
                         </Grid>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

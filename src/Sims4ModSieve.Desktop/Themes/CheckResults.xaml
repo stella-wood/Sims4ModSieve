@@ -101,7 +101,7 @@
                             </WrapPanel>
                             <TextBlock local:SearchHighlight.Text="{Binding DisplayPath, RelativeSource={RelativeSource TemplatedParent}}" local:SearchHighlight.Brush="{StaticResource SearchPathHighlightBrush}"
                                        local:SearchHighlight.Query="{Binding SearchQuery, RelativeSource={RelativeSource TemplatedParent}}"
-                                       ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
+                                       ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource FilePathBrush}" IsHitTestVisible="False" />
                             <WrapPanel>
                                 <TextBlock Text="{Binding Metadata, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
                                 <TextBlock Text="已忽略" Margin="{StaticResource CheckThickness8_0_0_0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" />
