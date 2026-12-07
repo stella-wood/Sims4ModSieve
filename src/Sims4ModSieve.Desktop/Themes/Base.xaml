@@ -29,6 +29,8 @@
         </LinearGradientBrush>
         <SolidColorBrush x:Key="InkBrush" Color="#2B2927" />
         <SolidColorBrush x:Key="MutedBrush" Color="#706C67" />
+        <!-- 文件行里的完整路径：比 MutedBrush 淡一档，正文改常规字重后跟文件名拉开 -->
+        <SolidColorBrush x:Key="FilePathBrush" Color="#948F8A" />
         <SolidColorBrush x:Key="AccentBrush" Color="#6F5A91" />
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#624D89" />
         <SolidColorBrush x:Key="HoverTextBrush" Color="#603B8C" />
