@@ -39,6 +39,8 @@ jobs:
       SIMS4_SETTINGS_REVIEW_DIR: ${{ github.workspace }}/artifacts/ci/screenshots/settings
       SIMS4_WPF_FAILURE_DIR: ${{ github.workspace }}/artifacts/ci/screenshots/failures
       SIMS4_UPDATE_SCREENSHOTS: ${{ github.workspace }}/artifacts/ci/screenshots/update
+      # 真实回收站往返测试（#128）：托管机器上试开，跳过时 CI 不会变红。
+      SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST: "1"
 
     steps:
       - name: Check out repository
