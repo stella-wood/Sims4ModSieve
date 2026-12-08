@@ -84,20 +84,29 @@ Windows 本地的《模拟人生 4》Mod 整理工具，.NET 10 + WPF。SDK 版�
 
 ```text
 src/
-├─ Sims4ModSieve.Core/        业务逻辑，不依赖 WPF；第三方只用 SharpZipLib
+├─ Sims4ModSieve.Core/        业务逻辑，不依赖 WPF 或 SQLite；第三方只用 SharpZipLib
 │  ├─ Duplicates/              重复扫描、建议保留、来源发现与路径规则
 │  ├─ Conflicts/               TGI 候选冲突、资源内容比较、文件关系分组、处理预算
-│  ├─ Scripts/                 .ts4script 模块碰撞
+│  ├─ Scripts/                 .ts4script 模块碰撞与内容哈希
 │  ├─ Packages/                DBPF 预检与读取接口
+│  ├─ Health/                  只读收集扫描事实与健康性检查
+│  ├─ Tray/                    Tray 文件读取与 CC 引用对照
+│  ├─ GameLogs/                只读整理游戏报错与脚本调用栈线索，不判定肇因
+│  ├─ Settings/                扫描设置持久化与文件忽略记录
+│  ├─ Diagnostics/             扫描性能记录与并发决策
 │  └─ Reporting/               JSON / HTML 报告
-├─ Sims4ModSieve.Packages/    唯一引用 LlamaLogic.Packages；索引读取 + 自写资源内容读取
-├─ Sims4ModSieve.Desktop/     WPF：MainWindow.xaml、ViewModels/、Services/
-└─ Sims4ModSieve.Cli/         命令行报告
+├─ Sims4ModSieve.Packages/    依赖 Core；唯一引用 LlamaLogic.Packages，只读索引 + 自写资源内容读取
+├─ Sims4ModSieve.Caching/     依赖 Core，不依赖 WPF；SQLite 哈希缓存与游戏本体资源索引
+├─ Sims4ModSieve.FileOperations/  依赖 Core，不依赖 WPF；Windows 回收站删除与撤回、禁用与恢复、删除与忽略记录
+├─ Sims4ModSieve.Desktop/     WPF 界面与会话；调用 Core、Packages、Caching、FileOperations
+└─ Sims4ModSieve.Cli/         命令行扫描报告、日志分析、Tray 对照、游戏本体索引与文件操作；复用上述四个项目，不引用 Desktop 项目
 tests/
-├─ Sims4ModSieve.Core.Tests/      Linux 也能跑
-├─ Sims4ModSieve.Packages.Tests/  含真实样本测试
-├─ Sims4ModSieve.Desktop.Tests/   只能在 Windows 跑（STA）
-└─ fixtures/
+├─ Sims4ModSieve.Core.Tests/      业务规则、解析边界与仓库守卫；Linux 也能跑
+├─ Sims4ModSieve.Packages.Tests/  package 读取与冲突集成、游戏本体索引及相关 CLI；含真实样本测试
+├─ Sims4ModSieve.Caching.Tests/   哈希缓存命中、失效、事务与故障回退
+├─ Sims4ModSieve.Desktop.Tests/   界面、会话、文件操作与 CLI；只能在 Windows 跑（WPF 测试用 STA）
+├─ Sims4ModSieve.Benchmarks.Tests/  eng 下基准工具的结果快照、基线对照、复用统计与并发参数
+└─ fixtures/                    测试样本，不是项目
 ```
 
 依赖边界由 `RepositoryGuardTests.B1_DependencyBoundaries` 检查保证，包含项目引用、包引用和源码链接；唯一既有源码链接例外记录在检查白名单中。
