@@ -61,5 +61,33 @@
     "Line": 155,
     "Key": "UpdateCheckService.WriteHandoffAcceptanceAsync|System.IO.File.Delete|File.Delete(temporary)",
     "Reason": "更新器在自身下载目录内先写临时文件再改名发布交接确认，失败时清理该临时文件；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B8",
+    "File": "tests/Sims4ModSieve.Desktop.Tests/WindowsRecycleBinIntegrationTests.cs",
+    "Line": 278,
+    "Key": "WindowsRecycleBinIntegrationTests.UnicodeFileCanRoundTripThroughWindowsRecycleBin|Environment.GetEnvironmentVariable(\"SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST\") != \"1\"|Assert.Inconclusive(\"Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.\")",
+    "Reason": "真实 Windows 回收站文件往返测试仅在未开启回收站环境开关时跳过，CI 已常开；按文件、方法、环境条件和调用表达式精确放行，不允许无条件跳过。"
+  },
+  {
+    "Rule": "B8",
+    "File": "tests/Sims4ModSieve.Desktop.Tests/WindowsRecycleBinIntegrationTests.cs",
+    "Line": 230,
+    "Key": "WindowsRecycleBinIntegrationTests.PersistentHistoryValidatesExactRecycleItemAndNeverOverwrites|Environment.GetEnvironmentVariable(\"SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST\") != \"1\"|Assert.Inconclusive(\"Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.\")",
+    "Reason": "真实 Windows 回收站历史与恢复碰撞测试仅在未开启回收站环境开关时跳过，CI 已常开；按文件、方法、环境条件和调用表达式精确放行，不允许无条件跳过。"
+  },
+  {
+    "Rule": "B8",
+    "File": "tests/Sims4ModSieve.Desktop.Tests/WindowsRecycleBinIntegrationTests.cs",
+    "Line": 15,
+    "Key": "WindowsRecycleBinIntegrationTests.NestedEmptyDirectoryRoundTripsExactRecycleEntryAndRejectsRestoreCollisions|Environment.GetEnvironmentVariable(\"SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST\") != \"1\"|Assert.Inconclusive(\"Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.\")",
+    "Reason": "真实 Windows 回收站空文件夹往返测试仅在未开启回收站环境开关时跳过，CI 已常开；按文件、方法、环境条件和调用表达式精确放行，不允许无条件跳过。"
+  },
+  {
+    "Rule": "B8",
+    "File": "tests/Sims4ModSieve.Desktop.Tests/CliFileCommandsTests.cs",
+    "Line": 307,
+    "Key": "CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin|Environment.GetEnvironmentVariable(\"SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST\") != \"1\"|Assert.Inconclusive(\"Set SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST=1 to run the real Recycle Bin test.\")",
+    "Reason": "CLI 真实 Windows 回收站往返测试仅在未开启回收站环境开关时跳过，CI 已常开；按文件、方法、环境条件和调用表达式精确放行，不允许无条件跳过。"
   }
 ]
