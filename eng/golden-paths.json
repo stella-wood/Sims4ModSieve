@@ -14,9 +14,10 @@
       "InstallerChecksTests.RejectsGameAndConfiguredFoldersUsingDirectoryBoundaries",
       "UpdateCheckTests.HomeIconPopupAndDownloadWork",
       "UpdateDownloadTests.DownloadOnlyReturnsVerifiedCompleteInstaller",
-      "UpdateDownloadTests.FailedDownloadCanRetryAndSuccessfulHandoffRequestsClose"
+      "UpdateDownloadTests.FailedDownloadCanRetryAndSuccessfulHandoffRequestsClose",
+      "eng/test-installer.ps1: PreviousReleaseUpgradeVersionAndSettings"
     ],
-    "gaps": "现有类测试覆盖安装路径保护、更新入口与下载交接，安装器脚本另做隔离验证，仍缺干净 Windows 环境的正式安装和真实跨版本升级端到端验证。"
+    "gaps": "安装器脚本在干净 Windows 用户环境验证上一正式版到当前构建的程序替换与设置保留；本地无法下载时跳过，CI 下载失败时失败。仍缺真实 StartInstallerAsync 文件交接测试及完整应用内更新端到端验证。"
   },
   {
     "id": "desktop-scan",
