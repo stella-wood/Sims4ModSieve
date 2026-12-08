@@ -144,7 +144,7 @@ public sealed partial class MainWindowViewModel
             if (section is "files") SelectSettingsSection("files");
             else if (section is "game")
             {
-                SelectSettingsSection("general");
+                SelectSettingsSection("folders");
                 GameInfoSettingsRequested?.Invoke();
             }
         }, _ => !IsBusy);

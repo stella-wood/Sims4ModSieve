@@ -314,7 +314,8 @@ public sealed class ModDisableService(string? directory = null, string? applicat
         using (writeLock.Enter())
         {
             var records = ReadRecords();
-            var next = records.Where(record => !record.Recycled || record.RecycleEntry is null
+            // A restored file may still need its ledger update even though the recycle entry is gone.
+            var next = records.Where(record => !record.Recycled || record.RestorePending || record.RecycleEntry is null
                 || !ids.Contains(record.RecycleEntry.Id, StringComparer.Ordinal)).ToArray();
             if (next.Length != records.Length) Save(next);
         }

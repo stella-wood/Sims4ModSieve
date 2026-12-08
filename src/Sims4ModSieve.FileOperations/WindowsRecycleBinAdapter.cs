@@ -153,18 +153,40 @@ public sealed class WindowsRecycleBinAdapter : IRecycleBinAdapter
 
     private static void RequireRecycleEnabled(string path, FileActionTargetKind kind)
     {
-        using var policy = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer");
+        RequireRecyclePolicy(ReadNoRecycleFiles);
         var volume = new StringBuilder(512);
         var name = new StringBuilder(64);
         if (!GetVolumePathName(path, volume, volume.Capacity) || !GetVolumeNameForVolumeMountPoint(volume.ToString(), name, name.Capacity))
             throw new IOException("无法确定文件所在卷的回收站设置，未改动原文件");
         var volumeId = name.ToString()[10..^1]; // \\?\Volume{guid}\ → {guid}
         using var settings = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volumeId}");
-        if (policy?.GetValue("NoRecycleFiles") is int and not 0 || settings?.GetValue("NukeOnDelete") is int and not 0)
+        if (settings?.GetValue("NukeOnDelete") is int and not 0)
             throw new IOException("该卷的 Windows 回收站已禁用，未改动原文件");
         if (kind == FileActionTargetKind.File && settings?.GetValue("MaxCapacity") is int megabytes
             && new FileInfo(path).Length > (long)(uint)megabytes * 1024 * 1024)
             throw new IOException("文件超过该卷的 Windows 回收站容量，未改动原文件");
+    }
+
+    internal static void RequireRecyclePolicy(Func<RegistryHive, int?> readNoRecycleFiles)
+    {
+        if (readNoRecycleFiles(RegistryHive.CurrentUser).GetValueOrDefault() != 0
+            || readNoRecycleFiles(RegistryHive.LocalMachine).GetValueOrDefault() != 0)
+            throw new IOException("该卷的 Windows 回收站已禁用，未改动原文件");
+    }
+
+    private static int? ReadNoRecycleFiles(RegistryHive hive)
+    {
+        try
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+            using var policy = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer");
+            return policy?.GetValue("NoRecycleFiles") as int?;
+        }
+        catch (Exception exception) when (hive == RegistryHive.LocalMachine
+            && exception is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
     }
 
     private static FileActionBatchResult Restore(

@@ -14,6 +14,20 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class SettingsViewModelTests
 {
     [TestMethod]
+    public Task OpenGameSettingsSwitchesFromFilesToFolders() => WpfTestHost.RunAsync(() =>
+    {
+        using var files = new Scenario();
+        var model = files.Model(new Picker());
+        model.OpenSettingsCommand.Execute("files");
+        Assert.AreEqual("files", model.SettingsSection);
+
+        model.OpenSettingsCommand.Execute("game");
+
+        Assert.AreEqual("folders", model.SettingsSection);
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task ChangingDefaultModsPreservesBothDetectionSessions() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();

@@ -517,6 +517,67 @@ public sealed class FileActionServiceTests
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
     }
 
+    [TestMethod]
+    public async Task DisabledRestoreCanReconcileAfterLedgerWriteFailureAndHistoryRefresh()
+    {
+        using var temporary = new TempDirectory();
+        var path = temporary.WriteFile("restored.package", "mod contents");
+        var mods = new ModDisableService(temporary.Path);
+        Assert.IsEmpty(mods.Disable([path]).Failures);
+        var record = mods.Load().Records.Single();
+        var recycledPath = Path.Combine(temporary.Path, "recycled");
+        var entry = new DeletedFileRecord(Guid.NewGuid().ToString("N"), new(record.DisabledPath, [0, 0]),
+            record.Size, DateTime.UtcNow, record.LastWriteTimeUtc, record);
+        mods.PrepareRecycle([record]);
+        File.Move(record.DisabledPath, recycledPath);
+        mods.RememberRecycled(entry);
+        var store = new FileManagementStore(temporary.Path);
+        store.Update(data => data with { Deleted = [entry] });
+
+        var ledgerPath = Path.Combine(temporary.Path, "disabled-mods.json");
+        FileStream? ledgerLock = null;
+        FileStream? restoredFileLock = null;
+        try
+        {
+            var adapter = new FakeRecycleBinAdapter
+            {
+                AfterRestore = () =>
+                {
+                    File.Move(recycledPath, record.DisabledPath);
+                    // Allow reads but prevent replacing the ledger during restore.
+                    ledgerLock = File.Open(ledgerPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                },
+                Query = items =>
+                {
+                    if (File.Exists(recycledPath)) return new(items, [], []);
+                    restoredFileLock?.Dispose();
+                    return new([], items, []);
+                },
+            };
+            var actions = new FileActionService(adapter, new PhysicalFileMetadataAccess(), store, mods);
+
+            var restored = await actions.RestoreDeletedAsync([entry.Id]);
+
+            Assert.AreEqual(record.DisabledPath, restored.Failures.Single().Path);
+            StringAssert.Contains(restored.Failures.Single().Message, "禁用恢复记录未保存");
+            Assert.AreEqual("mod contents", File.ReadAllText(record.DisabledPath));
+            ledgerLock!.Dispose();
+            // Another process can briefly hold the restored file open while deletion history refreshes.
+            restoredFileLock = File.Open(record.DisabledPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            await actions.GetRecentlyDeletedAsync();
+
+            var recovered = new ModDisableService(temporary.Path).Load();
+            Assert.AreEqual(record.Id, recovered.Records.SingleOrDefault()?.Id, "刷新删除历史后仍应能从禁用账本找回文件记录");
+            Assert.IsEmpty(recovered.Failures);
+            Assert.IsEmpty(store.Load().Deleted);
+        }
+        finally
+        {
+            restoredFileLock?.Dispose();
+            ledgerLock?.Dispose();
+        }
+    }
+
     private sealed class FakeMetadataAccess : IFileMetadataAccess
     {
         private readonly Dictionary<string, FileStamp> stamps = new(StringComparer.OrdinalIgnoreCase);
@@ -557,6 +618,10 @@ public sealed class FileActionServiceTests
 
         public Exception? RestoreException { get; init; }
 
+        public Action? AfterRestore { get; init; }
+
+        public Func<IReadOnlyList<RecycleBinItem>, RecycleBinPresence>? Query { get; init; }
+
         public Func<string, string> ResultPath { get; init; } = path => path;
 
         public string? DeleteFailurePath { get; init; }
@@ -585,7 +650,7 @@ public sealed class FileActionServiceTests
 
         public Task<RecycleBinPresence> QueryAsync(IReadOnlyList<RecycleBinItem> items,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(new RecycleBinPresence(items, [], []));
+            Task.FromResult(Query?.Invoke(items) ?? new RecycleBinPresence(items, [], []));
 
         public Task<FileActionBatchResult> RestoreAsync(
             IReadOnlyList<RecycleBinItem> items,
@@ -593,6 +658,7 @@ public sealed class FileActionServiceTests
         {
             RestoreCalls++;
             if (RestoreCalls == RestoreFailureAt) throw RestoreException!;
+            AfterRestore?.Invoke();
             return Task.FromResult(new FileActionBatchResult(
                 items.Select(item => item.OriginalPath).ToArray(),
                 [],
