@@ -47,5 +47,19 @@
     "Line": 156,
     "Key": "UpdateCheckService.DiscardDownload|System.IO.Directory.Delete|Directory.Delete(directory)",
     "Reason": "更新器清理自身下载目录内的安装包、交接文件与空临时目录；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 151,
+    "Key": "UpdateCheckService.WriteHandoffAcceptanceAsync|System.IO.File.Move|File.Move(temporary, acceptance, overwrite: true)",
+    "Reason": "更新器在自身下载目录内先写临时文件再改名发布交接确认，失败时清理该临时文件；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
+  },
+  {
+    "Rule": "B2",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 155,
+    "Key": "UpdateCheckService.WriteHandoffAcceptanceAsync|System.IO.File.Delete|File.Delete(temporary)",
+    "Reason": "更新器在自身下载目录内先写临时文件再改名发布交接确认，失败时清理该临时文件；不是用户 Mods 文件操作。按文件、方法、API 和调用表达式精确放行。"
   }
 ]
