@@ -1,0 +1,184 @@
+[
+  {
+    "id": "install-upgrade-update",
+    "name": "安装、升级与更新",
+    "entry": "运行 Sims4ModSieve-<版本>-setup.exe；首页右下角更新图标 → 下载并重启更新；设置 → 关于 → 检查更新",
+    "touches": [
+      "%LOCALAPPDATA%/Programs/Sims4ModSieve/ 下的程序文件（或自选安装目录）",
+      "当前用户的安装登记、开始菜单和可选桌面快捷方式",
+      "%TEMP%/Sims4ModSieve-update-<随机值>/ 下的安装包与交接文件",
+      "%LOCALAPPDATA%/Sims4ModSieve/installer-check.log",
+      "%LOCALAPPDATA%/Sims4ModSieve/startup-version.txt"
+    ],
+    "guardedBy": [
+      "InstallerChecksTests.RejectsGameAndConfiguredFoldersUsingDirectoryBoundaries",
+      "UpdateCheckTests.HomeIconPopupAndDownloadWork",
+      "UpdateDownloadTests.DownloadOnlyReturnsVerifiedCompleteInstaller",
+      "UpdateDownloadTests.FailedDownloadCanRetryAndSuccessfulHandoffRequestsClose"
+    ],
+    "gaps": "现有类测试覆盖安装路径保护、更新入口与下载交接，安装器脚本另做隔离验证，仍缺干净 Windows 环境的正式安装和真实跨版本升级端到端验证。"
+  },
+  {
+    "id": "desktop-scan",
+    "name": "扫描",
+    "entry": "首页 → 重复文件检测 → 开始扫描；首页 → 冲突检测 → 基础排查 → 进入排查 → 开始扫描",
+    "touches": [
+      "%LOCALAPPDATA%/Sims4ModSieve/cache/sha256.sqlite3（含 SQLite 辅助文件）",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json（登记外部禁用）",
+      "%LOCALAPPDATA%/Sims4ModSieve/scan-performance-latest.log 和 application.log（含轮转日志）"
+    ],
+    "guardedBy": [
+      "DuplicateRunServiceTests.UsesStableSourceOrderFixedExtensionsAndModsRoot",
+      "ConflictScanFlowTests.RealTemporaryPackagesAndScriptsReachGroupedResultsAndKeepReadFailures",
+      "ConflictScanFlowTests.EachScannerUsesItsOwnCheckedFoldersAndClearsOnlyItsOwnResults",
+      "DesktopScanCacheEndToEndTests.ConflictScanPersistsCacheReusesResourcesAndReparsesChangedPackage"
+    ],
+    "gaps": "基础排查已有真实 SQLite 落盘、资源缓存复用和同大小文件变化失效的端到端测试，独立重复检测入口、缓存损坏回退与取消提交仍缺同等完整链路覆盖。"
+  },
+  {
+    "id": "result-grouping",
+    "name": "结果分组",
+    "entry": "完成重复文件检测或基础排查 → 查看结果卡片、类型和状态筛选、展开文件与技术明细",
+    "touches": [],
+    "guardedBy": [
+      "ConflictScanFlowTests.RealTemporaryPackagesAndScriptsReachGroupedResultsAndKeepReadFailures",
+      "ConflictV2SessionTests.DuplicateDescriptionsUseCurrentGroupCountAndKeepNavigation",
+      "ConflictDuplicateRelationTests.CopiesShareOneRelationGroupAndKeepPathsAndUndo"
+    ],
+    "gaps": "分组逻辑与界面交互已有分段测试，仍缺真实扫描后连续筛选、展开、跳转的完整桌面链路。"
+  },
+  {
+    "id": "disable-restore",
+    "name": "禁用与恢复",
+    "entry": "检测结果文件菜单或多选操作 → 禁用（改名加 .off）；设置 → 删除与忽略 → 已禁用 → 恢复",
+    "touches": [
+      "用户指定的 .package 或 .ts4script 文件名（添加或移除 .off）",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json"
+    ],
+    "guardedBy": [
+      "ModDisableViewModelTests.DisableAndRestoreUpdateBothCurrentSessionsWithoutRefillingNewScan",
+      "ModDisableViewModelTests.CancelledDisableAndRestoreKeepFilesAndLedgerUnchanged",
+      "ModDisableViewModelTests.FileMenuDisableEnableAndSettingsUseSameLedger"
+    ],
+    "gaps": "已有临时文件与会话测试，仍缺真实扫描、界面确认、禁用及重启后恢复串联的端到端验证。"
+  },
+  {
+    "id": "recycle-undo",
+    "name": "删除进回收站与撤回",
+    "entry": "检测结果 → 单文件或多选 → 移入回收站 → 撤回；设置 → 删除与忽略 → 删除历史 → 恢复",
+    "touches": [
+      "用户明确选择的文件及对应 Windows 回收站条目",
+      "%LOCALAPPDATA%/Sims4ModSieve/file-management.json",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json（处理已禁用文件时）"
+    ],
+    "guardedBy": [
+      "ConflictFileActionTests.SingleRowDeleteTargetsOnePathAndUndoSynchronizesBothExistingSessions",
+      "ConflictFileActionTests.PartialDeleteAndPartialUndoOnlyChangeSuccessfulPaths",
+      "WindowsRecycleBinIntegrationTests.UnicodeFileCanRoundTripThroughWindowsRecycleBin",
+      "WindowsRecycleBinIntegrationTests.PersistentHistoryValidatesExactRecycleItemAndNeverOverwrites"
+    ],
+    "gaps": "桌面交互测试与真实回收站测试分开，后者需要环境开关，普通 CI 缺少扫描到真实回收站再撤回的完整链路。"
+  },
+  {
+    "id": "health-check",
+    "name": "健康检查",
+    "entry": "首页 → 冲突检测 → 健康性检查 → 进入检查 → 开始扫描；检查结果可手动删除、禁用或忽略",
+    "touches": [
+      "%LOCALAPPDATA%/Sims4ModSieve/cache/game-index.sqlite3（启用游戏本体信息且需要建库时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/duplicate-settings.json（保存探测到的游戏位置时）",
+      "手动操作指定的文件、空文件夹及 Windows 回收站条目",
+      "%LOCALAPPDATA%/Sims4ModSieve/file-management.json（手动删除或忽略时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json（手动禁用时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/scan-performance-latest.log 和 application.log（含轮转日志）"
+    ],
+    "guardedBy": [
+      "HealthCheckTests.HealthStartAndRescanFollowSessionLifecycle",
+      "HealthCheckTests.HealthBatchDeleteKeepsChangedFileSelectedAndUndoRestoresOnlySuccessfulFiles",
+      "WindowsRecycleBinIntegrationTests.NestedEmptyDirectoryRoundTripsExactRecycleEntryAndRejectsRestoreCollisions"
+    ],
+    "gaps": "检查会话、文件操作和回收站分段覆盖，仍缺真实文件扫描到健康结果再操作并撤回的完整桌面链路。"
+  },
+  {
+    "id": "tray-missing-cc",
+    "name": "Tray 缺 CC",
+    "entry": "冲突检测 → 健康性检查 → 来源范围勾选 Tray → 开始扫描 → 展开可能缺少 CC 或未安装的资料片的 Tray条目",
+    "touches": [
+      "%LOCALAPPDATA%/Sims4ModSieve/duplicate-settings.json（保存 Tray 或探测到的游戏位置时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/cache/game-index.sqlite3（需要建库时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/scan-performance-latest.log 和 application.log（含轮转日志）"
+    ],
+    "guardedBy": [
+      "HealthCheckTests.CheckedTrayUsesUnselectedModsAndRendersReadOnlyMissingDetails",
+      "TrayCcCheckTests.CompareLeavesMissesUnknownWhenEitherInventoryCannotProveAbsence"
+    ],
+    "gaps": "已有临时 Mods、Tray、游戏索引及界面验证，仍缺不同 Tray 类型配合不完整游戏索引的完整桌面链路。"
+  },
+  {
+    "id": "settings",
+    "name": "设置",
+    "entry": "侧栏 → 设置 → 常规、删除与忽略、诊断与反馈、关于",
+    "touches": [
+      "%LOCALAPPDATA%/Sims4ModSieve/duplicate-settings.json",
+      "%LOCALAPPDATA%/Sims4ModSieve/file-management.json",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json",
+      "%LOCALAPPDATA%/Sims4ModSieve/cache/ 下的缓存文件（清除缓存时）",
+      "已禁用文件或删除历史对应的用户文件（手动恢复或删除时）"
+    ],
+    "guardedBy": [
+      "SettingsViewModelTests.ChangingDefaultModsPreservesBothDetectionSessions",
+      "SettingsViewModelTests.RestartUsesUpdatedModsWithoutRestoringSources",
+      "DuplicateSettingsStoreTests.GameIndexDefaultsOnAndSettingsUpdatesPreserveTheSavedChoice"
+    ],
+    "gaps": "设置保存与会话保留已有分段测试，仍缺通过真实设置界面修改、退出程序并重新启动后核对的进程级验证。"
+  },
+  {
+    "id": "uninstall",
+    "name": "卸载",
+    "entry": "Windows 设置 → 应用 → Sims 4 Mod Sieve → 卸载；按提示处理已禁用文件并选择是否保留工具数据",
+    "touches": [
+      "安装目录中的程序文件、卸载登记和快捷方式",
+      "%LOCALAPPDATA%/Sims4ModSieve/ 下的工具数据（明确选择删除时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/installer-check.log（卸载前检查）"
+    ],
+    "guardedBy": [
+      "InstallerChecksTests.UninstallChecksLedgerWithoutChangingFiles",
+      "InstallerChecksTests.UninstallReportCountsPendingModsAndListsDistinctCurrentFolders"
+    ],
+    "gaps": "类测试只守卸载前只读检查，实际卸载、数据保留与目录链接保护由安装器脚本另测，仍缺干净 Windows 环境的正式卸载端到端验证。"
+  },
+  {
+    "id": "cli-scan-file-operations",
+    "name": "CLI 扫描与文件操作",
+    "entry": "Sims4ModSieve.Cli.exe scan-duplicates / scan-conflicts / scan-scripts --source <目录> --json <报告>；disable / restore / recycle --path <文件> --source <目录>（先预览，再加 --apply）；undo --apply",
+    "touches": [
+      "指定的 JSON 或 HTML 扫描报告",
+      "%LOCALAPPDATA%/Sims4ModSieve/cache/sha256.sqlite3（未指定 --no-cache 时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/disabled-mods.json（登记外部禁用或执行操作时）",
+      "明确执行 --apply 时指定的文件名或对应 Windows 回收站条目",
+      "%LOCALAPPDATA%/Sims4ModSieve/file-management.json（删除或撤回时）",
+      "%LOCALAPPDATA%/Sims4ModSieve/cli-file-operations.jsonl（执行 --apply 时）"
+    ],
+    "guardedBy": [
+      "CliReadOnlyTests.ConflictAndScriptCommandsMatchDesktopCardsAndListWholeFileHashes",
+      "CliReadOnlyTests.DuplicateCommandBypassesCacheOnRequestAndFallsBackForBadDatabase",
+      "CliFileCommandsTests.FileCommandPreviewsAndListingLeaveFilesAndLedgersUntouched",
+      "CliFileCommandsTests.PathGuardAllowsWhitelistedRootsAndRejectsOutsideFilesWithPartialSuccess",
+      "CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin"
+    ],
+    "gaps": "已有命令入口集成测试，真实回收站往返需要环境开关，仍缺发布后的 CLI 可执行文件从扫描报告到操作与撤回的连续进程级验证。"
+  },
+  {
+    "id": "cli-log-analysis",
+    "name": "CLI 报错日志分析",
+    "entry": "Sims4ModSieve.Cli.exe analyze-logs --logs-root <游戏文档目录> --json <报告路径或->",
+    "touches": [
+      "指定的 JSON 分析报告（--json - 时只写标准输出）"
+    ],
+    "guardedBy": [
+      "CliGameLogCommandsTests.WritesRedactedJsonAndReportsPartialReadOnStandardError",
+      "CliGameLogCommandsTests.ShowsBothUnrecognizedMessagesAndCombinesCaseVariantsOfFrames",
+      "CliGameLogCommandsTests.LabelsOlderReportsUsingAnExistingVersionedSnapshotWithoutRebuilding"
+    ],
+    "gaps": "命令入口已有脱敏、部分读取失败和旧版本标记测试，仍缺发布后的 CLI 可执行文件读取多类日志并匹配脚本 mod 的进程级验证。"
+  }
+]
