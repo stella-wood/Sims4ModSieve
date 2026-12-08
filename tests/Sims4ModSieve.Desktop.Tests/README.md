@@ -45,3 +45,7 @@
 | CreditsTests | `ConsecutiveBurstsIncreaseLaunchSpeedUpToThirdAndResetAfterRest`、`PetalsStayUprightWhileRibbonsKeepFlipping`、`ConfettiButtonCompressesReboundsAndSettlesWithoutChangingHitArea`、`WholePageClicksCreateHeartsExceptFloatingConfettiButton`、`BurstFollowsReferenceMotionWithinPageAndFallsNaturally`、`CreditsClicksTriggerEffectsWithoutOverlayBlockingAndLeavingResets` | 键盘触发感谢名单效果与按钮按下状态 |
 | DuplicateGroupHeaderTests | `HeadersShowKeepFileNameAndCountAndSupportSelectionAndExpansion` | 组选择、展开与收起的键盘空格操作 |
 | SettingsPageTests | `AboutDocumentsToggleSwitchAndScrollWithKeyboardAndClick`、`SettingsControlsSupportKeyboardAndRectangularHitTargets` | 设置导航、文档开合与控件键盘操作 |
+
+## 更新安装器交接
+
+`UpdateInstallerHandoffTests` 调用 `StartInstallerAsync` 的 internal 重载，按次注入临时安装位置和假进程启动委托，不写真实安装登记、不启动安装器。测试复制带真实版本资源的程序集作为安装包，仍执行原有 SHA-256 和版本校验；后台假安装器先写 `.tmp` 再改名发布交接文件，出现 `.accepted` 后立即核对完整字节。成功用例验证正常返回、交接文件已删且没有 `.tmp` 残留；错误版本用例验证抛出「更新交接信息无效」且不生成确认。
