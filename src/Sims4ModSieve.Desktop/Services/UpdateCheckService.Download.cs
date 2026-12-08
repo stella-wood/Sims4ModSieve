@@ -114,6 +114,13 @@ public sealed partial class UpdateCheckService
     {
         using var registration = Registry.CurrentUser.OpenSubKey(UninstallKey);
         var installed = registration?.GetValue("InstallLocation") as string;
+        await StartInstallerAsync(download, applicationDirectory, installed, Process.Start, token);
+    }
+
+    // 按次注入，测试无需改真实安装登记或启动安装器，也不会改变其他调用的启动行为。
+    internal static async Task StartInstallerAsync(DownloadedUpdate download, string applicationDirectory,
+        string? installed, Func<ProcessStartInfo, Process?> startProcess, CancellationToken token = default)
+    {
         if (installed is null || !Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed))
             .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(applicationDirectory)), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("请先通过安装包安装工具，再使用应用内更新");
@@ -128,7 +135,7 @@ public sealed partial class UpdateCheckService
         foreach (var argument in new[] { "/SILENT", "/SP-", "/NORESTART", "/SIEVEHANDOFF=" + handoff,
             "/SIEVEWAITPID=" + Environment.ProcessId, "/DIR=" + applicationDirectory })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException("无法启动更新安装包");
+        using var process = startProcess(start) ?? throw new IOException("无法启动更新安装包");
         var watch = Stopwatch.StartNew();
         while (!File.Exists(handoff))
         {

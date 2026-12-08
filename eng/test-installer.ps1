@@ -45,12 +45,14 @@ public static class InstallerShortcutTarget {
 }
 '@
 
-function Run-Setup([string]$Name, [string]$Target = $app, [bool]$Success = $true, [string]$PathCheckFailure = '') {
+function Run-Setup([string]$Name, [string]$Target = $app, [bool]$Success = $true, [string]$PathCheckFailure = '',
+    [string]$Installer = $setup, [switch]$NoIcons) {
     $log = Join-Path $case "$Name.log"
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/MERGETASKS=desktopicon', ('/LOG="' + $log + '"'))
+    if ($NoIcons) { $arguments = @($arguments | Where-Object { $_ -ne '/MERGETASKS=desktopicon' }) + @('/TASKS=""', '/NOICONS') }
     if ($Target) { $arguments += '/DIR="' + $Target + '"' }
     if ($PathCheckFailure) { $arguments += '/SIEVETESTPATHCHECK=' + $PathCheckFailure }
-    $process = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
+    $process = Start-Process -FilePath $Installer -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
     $runtimeErrors = Select-String -LiteralPath $log -Pattern 'Runtime error|Cannot call .* function|Internal error|内部错误' | Where-Object {
         -not ($PathCheckFailure -eq 'extract' -and $_.Line -match '解包失败：.*ExtractTemporaryFile: The file "missing-test-helper\.exe" was not found')
     }
@@ -64,13 +66,120 @@ function Assert-PathCheckLog([string]$Log, [string]$Text) {
     if (-not (Select-String -LiteralPath $Log -Pattern $Text -SimpleMatch -Quiet)) { throw "Missing path-check detail '$Text' in $Log" }
 }
 
-function Run-Uninstall([string]$Name, [bool]$Success = $true) {
+function Run-Uninstall([string]$Name, [bool]$Success = $true, [string]$Target = $app) {
     $log = Join-Path $case "$Name.log"
-    $process = Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+    $process = Start-Process -FilePath (Join-Path $Target 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
         ('/LOG="' + $log + '"')) -WindowStyle Hidden -PassThru -Wait
     if (Select-String -LiteralPath $log -Pattern 'Runtime error|Cannot call .* function|Internal error|内部错误' -Quiet) { throw "$Name hit an uninstaller runtime error. See $log" }
     if (($process.ExitCode -eq 0) -ne $Success) { throw "$Name returned $($process.ExitCode). See $case" }
     Write-Host "PASS $Name"
+}
+
+function Test-PreviousReleaseUpgrade {
+    # 发布包使用正式 AppId 和数据目录；不能用隔离测试包冒充同一安装的升级。
+    $realRegistration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C897868A-0997-463F-B377-A68A616F831E}_is1'
+    $machineRegistration = $realRegistration.Replace('HKCU:', 'HKLM:')
+    $realData = Join-Path $env:LOCALAPPDATA 'Sims4ModSieve'
+    $protectedPaths = @($realRegistration, $machineRegistration, $realData,
+        (Join-Path $env:LOCALAPPDATA 'Sim4ModSieve'), (Join-Path $env:LOCALAPPDATA 'Programs/Sims4ModSieve'))
+    foreach ($path in $protectedPaths) {
+        if (Test-Path -LiteralPath $path) {
+            $reason = "PreviousReleaseUpgrade requires a clean Windows user; existing path: $path"
+            if ($env:GITHUB_ACTIONS -eq 'true') { throw $reason }
+            Write-Host "SKIP $reason"
+            return
+        }
+    }
+
+    try {
+        $headers = @{ 'User-Agent' = 'Sims4ModSieve-InstallerTests'; Accept = 'application/vnd.github+json' }
+        # 托管机器共用出口 IP，匿名请求容易撞 GitHub API 限流；CI 里带上工作流令牌。
+        if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $($env:GITHUB_TOKEN)" }
+        $candidates = @()
+        $currentVersion = [version](($version -split '[-+]')[0])
+        $page = 1
+        do {
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/stella-wood/Sims4ModSieve/releases?per_page=100&page=$page" -Headers $headers -TimeoutSec 30
+            $releases = @($releases)
+            foreach ($release in $releases) {
+                if (-not $release.draft -and -not $release.prerelease -and $release.tag_name -match '^v?(\d+\.\d+\.\d+)$') {
+                    $releasedVersion = [version]$Matches[1]
+                    if ($releasedVersion -lt $currentVersion) {
+                        $candidates += [pscustomobject]@{ Version = $releasedVersion; Release = $release }
+                    }
+                }
+            }
+            $page++
+        } while ($releases.Count -eq 100)
+        $previous = $candidates | Sort-Object Version -Descending | Select-Object -First 1
+        if (-not $previous) { throw "No stable release older than AppVersion $version exists." }
+        $assets = @($previous.Release.assets | Where-Object { $_.name -like 'Sims4ModSieve-*-setup.exe' })
+        if ($assets.Count -ne 1) { throw "Release $($previous.Release.tag_name) must have exactly one setup asset; found $($assets.Count)." }
+        $asset = $assets[0]
+        $checksums = @($previous.Release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') })
+        if ($checksums.Count -ne 1) { throw "Release $($previous.Release.tag_name) has no unique setup checksum." }
+        $downloadDirectory = Join-Path $case 'previous-release'
+        New-Item -ItemType Directory -Path $downloadDirectory | Out-Null
+        $previousSetup = Join-Path $downloadDirectory $asset.name
+        $checksumPath = $previousSetup + '.sha256'
+        Write-Host "PreviousReleaseUpgrade: $($previous.Release.tag_name) -> $version; asset $($asset.name)"
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $previousSetup -TimeoutSec 180
+        Invoke-WebRequest -Uri $checksums[0].browser_download_url -OutFile $checksumPath -TimeoutSec 30
+        $expectedHash = (Get-Content -LiteralPath $checksumPath -Raw).Trim()
+        if ($expectedHash -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileHash -LiteralPath $previousSetup).Hash -ne $expectedHash) {
+            throw 'Previous release installer SHA-256 verification failed.'
+        }
+    } catch {
+        $reason = ($_.Exception.Message -replace '\s+', ' ').Trim()
+        if ($env:GITHUB_ACTIONS -eq 'true') { throw "PreviousReleaseUpgrade download failed: $reason" }
+        Write-Host "SKIP PreviousReleaseUpgrade: $reason"
+        return
+    }
+
+    $currentSetup = Join-Path $root "artifacts/release/Sims4ModSieve-$version-setup.exe"
+    if (-not (Test-Path -LiteralPath $currentSetup -PathType Leaf)) { throw "Current production installer missing: $currentSetup" }
+    $upgradeApp = Join-Path $case 'Previous release 升级目录'
+    $upgradeExe = Join-Path $upgradeApp 'Sims4ModSieve.exe'
+    $upgradeSettings = Join-Path $realData 'duplicate-settings.json'
+    try {
+        Run-Setup -Name 'PreviousReleaseInstall' -Target $upgradeApp -Installer $previousSetup -NoIcons
+        $oldVersion = (Get-Item -LiteralPath $upgradeExe).VersionInfo.ProductVersion.Split('+')[0]
+        if ($oldVersion -ne $previous.Version.ToString()) { throw "Previous executable version differs: $oldVersion" }
+        $oldEntry = Get-ItemProperty -LiteralPath $realRegistration
+        if ($oldEntry.DisplayVersion -ne $oldVersion -or $oldEntry.InstallLocation.TrimEnd('\') -ne $upgradeApp) {
+            throw 'Previous release did not register the temporary installation.'
+        }
+        $oldHash = (Get-FileHash -LiteralPath $upgradeExe).Hash
+        @{ ModsRoot = (Join-Path $case 'UpgradeMods'); Sources = @(); TrayRoot = (Join-Path $case 'UpgradeTray') } |
+            ConvertTo-Json | Set-Content -LiteralPath $upgradeSettings
+        $settingsHash = (Get-FileHash -LiteralPath $upgradeSettings).Hash
+        Run-Setup -Name 'PreviousReleaseUpgrade' -Target $upgradeApp -Installer $currentSetup -NoIcons
+        $newVersion = (Get-Item -LiteralPath $upgradeExe).VersionInfo.ProductVersion.Split('+')[0]
+        $newHash = (Get-FileHash -LiteralPath $upgradeExe).Hash
+        if ($newVersion -ne $version.Split('+')[0] -or $newHash -eq $oldHash -or
+            $newHash -ne (Get-FileHash -LiteralPath (Join-Path $source 'Sims4ModSieve.exe')).Hash) {
+            throw "Cross-version upgrade did not install the current executable: $newVersion"
+        }
+        $newEntry = Get-ItemProperty -LiteralPath $realRegistration
+        if ($newEntry.DisplayVersion -ne $version -or $newEntry.InstallLocation.TrimEnd('\') -ne $upgradeApp) {
+            throw 'Cross-version upgrade changed the installation location or registered version incorrectly.'
+        }
+        if ((Get-FileHash -LiteralPath $upgradeSettings).Hash -ne $settingsHash) { throw 'Cross-version upgrade changed settings bytes.' }
+        Write-Host "PASS PreviousReleaseUpgradeVersionAndSettings ($oldVersion -> $newVersion)"
+    } finally {
+        # 仅卸载本次创建的临时安装；保留数据和日志到证据目录，不递归删除用户目录。
+        if (Test-Path -LiteralPath (Join-Path $upgradeApp 'unins000.exe') -PathType Leaf) {
+            Run-Uninstall -Name 'PreviousReleaseCleanup' -Target $upgradeApp
+        }
+        if (Test-Path -LiteralPath $realRegistration) { throw "Previous release test registration remains: $realRegistration" }
+        if (Test-Path -LiteralPath $realData) {
+            $upgradeLog = Join-Path $realData 'installer-check.log'
+            if (Test-Path -LiteralPath $upgradeLog -PathType Leaf) {
+                Copy-Item -LiteralPath $upgradeLog -Destination (Join-Path $case 'previous-release-path-check.log')
+            }
+            Move-Item -LiteralPath $realData -Destination (Join-Path $case 'PreviousReleaseData')
+        }
+    }
 }
 
 try {
@@ -241,6 +350,7 @@ try {
     if (Test-Path -LiteralPath $registration) { throw 'Uninstall registration remains.' }
     if (Test-Path -LiteralPath (Join-Path $app 'Sims4ModSieve.exe')) { throw 'Program remains after uninstall.' }
     if ((Test-Path -LiteralPath $shell) -and (Get-ChildItem -LiteralPath $shell -Filter '*.lnk' -Recurse)) { throw 'Shortcuts remain after uninstall.' }
+    Test-PreviousReleaseUpgrade
     if ($ReviewUi) { & "$PSScriptRoot/test-installer-ui.ps1" -TestDirectory $case }
     Write-Host "Installer test evidence: $case"
 } finally {
