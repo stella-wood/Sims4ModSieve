@@ -131,6 +131,22 @@ public sealed class UpdateDownloadTests
     }
 
     [TestMethod]
+    public async Task HandoffAcceptanceIsCompleteWhenPublishedAndLeavesNoTemporaryFiles()
+    {
+        using var files = new Scenario();
+        var handoff = Path.Combine(files.Root, "handoff-" + Guid.NewGuid().ToString("N"));
+        var acceptance = handoff + ".accepted";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var observation = Task.Run(async () =>
+        {
+            while (!File.Exists(acceptance)) await Task.Delay(1, timeout.Token);
+            Assert.AreEqual(Version, await File.ReadAllTextAsync(acceptance, timeout.Token));
+            Assert.IsFalse(Directory.EnumerateFiles(files.Root, "*.tmp").Any());
+        });
+        await Task.WhenAll(observation, UpdateCheckService.WriteHandoffAcceptanceAsync(handoff, Version));
+    }
+
+    [TestMethod]
     public async Task StartupCleanupRemovesInstallerAndInterruptedHandoffFiles()
     {
         using var files = new Scenario();
@@ -138,6 +154,9 @@ public sealed class UpdateDownloadTests
         var handoff = Path.Combine(cache, "handoff-" + Guid.NewGuid().ToString("N"));
         File.WriteAllText(handoff, Version);
         File.WriteAllText(handoff + ".accepted", Version);
+        // 先写后改名被强制退出打断时留下的临时文件。
+        File.WriteAllText(handoff + ".tmp", Version);
+        File.WriteAllText(handoff + ".accepted.tmp", Version);
         var empty = files.Folder("Sims4ModSieve-update-" + Guid.NewGuid().ToString("N"));
         await UpdateCheckService.CleanupDownloadsAsync(temporaryRoot: files.Root);
         Assert.IsFalse(Directory.Exists(cache));

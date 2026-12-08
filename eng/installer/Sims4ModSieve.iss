@@ -374,7 +374,20 @@ begin
         exit;
       end;
     end;
-    if not SaveStringToFile(Handoff, '{#AppVersion}', False) then begin
+    if not SaveStringToFile(Handoff + '.tmp', '{#AppVersion}', False) then begin
+      DeleteFile(Handoff + '.tmp');
+      Result := '无法交接更新，请重新下载后重试。';
+      exit;
+    end;
+    if FileExists(Handoff) then begin
+      if not DeleteFile(Handoff) then begin
+        DeleteFile(Handoff + '.tmp');
+        Result := '无法交接更新，请重新下载后重试。';
+        exit;
+      end;
+    end;
+    if not RenameFile(Handoff + '.tmp', Handoff) then begin
+      DeleteFile(Handoff + '.tmp');
       Result := '无法交接更新，请重新下载后重试。';
       exit;
     end;

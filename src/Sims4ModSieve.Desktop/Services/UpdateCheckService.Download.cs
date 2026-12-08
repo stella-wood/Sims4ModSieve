@@ -137,8 +137,25 @@ public sealed partial class UpdateCheckService
             await Task.Delay(100, token);
         }
         if (await File.ReadAllTextAsync(handoff, token) != download.Version) throw new InvalidDataException("更新交接信息无效");
-        await File.WriteAllTextAsync(handoff + ".accepted", download.Version, new UTF8Encoding(false), token);
+        await WriteHandoffAcceptanceAsync(handoff, download.Version, token);
         File.Delete(handoff);
+    }
+
+    internal static async Task WriteHandoffAcceptanceAsync(string handoff, string version, CancellationToken token = default)
+    {
+        var acceptance = handoff + ".accepted";
+        var temporary = acceptance + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporary, version, new UTF8Encoding(false), token);
+            File.Move(temporary, acceptance, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temporary); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     public static void DiscardDownload(string path)
@@ -200,6 +217,8 @@ public sealed partial class UpdateCheckService
                 if (file.Equals("setup.exe", StringComparison.OrdinalIgnoreCase)) return true;
                 if (!file.StartsWith("handoff-", StringComparison.OrdinalIgnoreCase)) return false;
                 var id = file["handoff-".Length..];
+                // 强制退出时可能留下先写后改名用的 .tmp。
+                if (id.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) id = id[..^".tmp".Length];
                 if (id.EndsWith(".accepted", StringComparison.OrdinalIgnoreCase)) id = id[..^".accepted".Length];
                 return Guid.TryParseExact(id, "N", out _);
             }) ? files : null;
