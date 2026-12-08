@@ -25,7 +25,9 @@ function Get-PreviousReleaseInstallerInfo([string]$Version) {
     $currentVersion = [version](($Version -split '[-+]')[0])
     $page = 1
     do {
-        $releases = @(Invoke-RestMethod -Uri "https://api.github.com/repos/stella-wood/Sims4ModSieve/releases?per_page=100&page=$page" -Headers $headers -TimeoutSec 30)
+        # 先赋值再 @()：Invoke-RestMethod 会把整个 JSON 数组当一个对象输出，直接套 @() 会得到只含一个数组的数组。
+        $response = Invoke-RestMethod -Uri "https://api.github.com/repos/stella-wood/Sims4ModSieve/releases?per_page=100&page=$page" -Headers $headers -TimeoutSec 30
+        $releases = @($response)
         foreach ($release in $releases) {
             if (-not $release.draft -and -not $release.prerelease -and $release.tag_name -match '^v?(\d+\.\d+\.\d+)$') {
                 $releasedVersion = [version]$Matches[1]

@@ -46,14 +46,16 @@ function New-Release([string]$Tag, [bool]$Draft = $false, [bool]$Prerelease = $f
 $script:queries = 0
 function Invoke-RestMethod($Uri, $Headers, $TimeoutSec) {
     $script:queries++
+    # 真的 Invoke-RestMethod 把整个 JSON 数组当成一个对象输出（不逐项枚举），这里照做，才能测出包错一层的问题。
     if ($Uri -like '*page=1') {
-        1..97 | ForEach-Object { New-Release 'v0.1.0' }
-        New-Release 'v0.3.0'
-        New-Release 'v0.2.9' $true
-        New-Release 'v0.2.8' $false $true
+        $items = @(1..97 | ForEach-Object { New-Release 'v0.1.0' })
+        $items += New-Release 'v0.3.0'
+        $items += New-Release 'v0.2.9' $true
+        $items += New-Release 'v0.2.8' $false $true
     } else {
-        New-Release 'v0.2.1'
+        $items = @(New-Release 'v0.2.1')
     }
+    Write-Output -NoEnumerate $items
 }
 $previous = Get-PreviousReleaseInstallerInfo -Version '0.3.0-beta.1'
 if ($previous.Tag -ne 'v0.2.1' -or $previous.Version -ne '0.2.1' -or $script:queries -ne 2) { throw 'Wrong previous stable release or pagination.' }
