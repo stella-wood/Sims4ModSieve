@@ -308,6 +308,151 @@ public sealed class GuardDetectionTests
 
     private static string Theme(string content) => "<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>\n" + content + "\n</ResourceDictionary>";
 
+    [TestMethod]
+    [DataRow("[TestClass] class Other { [TestMethod] public void Run() { } }")]
+    [DataRow("[TestClass] class Probe { [TestMethod] public void Renamed() { } }")]
+    [DataRow("[TestClass] class Probe { public void Run() { } }")]
+    [DataRow("class Probe { [TestMethod] public void Run() { } }")]
+    public void GoldenPathGuardRejectsMissingTests(string source)
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, source);
+        var finding = GoldenPathGuard.Scan(repository.Root).Single();
+        Assert.Contains("找不到真实测试方法", finding.Problem);
+        Assert.Contains("probe（临时路径）", finding.Problem);
+        Assert.Contains("Probe.Run", finding.Problem);
+        Assert.Contains("guardedBy", finding.Fix);
+    }
+
+    [TestMethod]
+    [DataRow("[TestClass] class Probe { [TestMethod, Ignore] public void Run() { } }")]
+    [DataRow("[TestClass, Ignore] class Probe { [TestMethod] public void Run() { } }")]
+    [DataRow("using Skip = Microsoft.VisualStudio.TestTools.UnitTesting.IgnoreAttribute; [TestClass] class Probe { [TestMethod, Skip] public void Run() { } }")]
+    public void GoldenPathGuardRejectsIgnoredTests(string source)
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, source);
+        var finding = GoldenPathGuard.Scan(repository.Root).Single();
+        Assert.Contains("[Ignore]", finding.Problem);
+        Assert.AreEqual("tests/Probe.cs", finding.File);
+        Assert.IsTrue(finding.Line > 0);
+    }
+
+    [TestMethod]
+    [DataRow("Assert.Inconclusive(\"skip\");")]
+    [DataRow("if (true) Assert.Inconclusive(\"skip\");")]
+    [DataRow("Check.Inconclusive(\"skip\");")]
+    [DataRow("Inconclusive(\"skip\");")]
+    public void GoldenPathGuardRejectsInconclusiveIncludingAliasesAndStaticImports(string body)
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, "using Check = Microsoft.VisualStudio.TestTools.UnitTesting.Assert; using static Microsoft.VisualStudio.TestTools.UnitTesting.Assert; "
+            + "[TestClass] class Probe { [TestMethod] public void Run() { " + body + " } }");
+        var finding = GoldenPathGuard.Scan(repository.Root).Single();
+        Assert.Contains("Assert.Inconclusive", finding.Problem);
+        Assert.Contains("probe（临时路径）", finding.Problem);
+        Assert.Contains("Probe.Run", finding.Problem);
+    }
+
+    [TestMethod]
+    public void GoldenPathGuardAllowsOnlyExplicitRecycleSwitchException()
+    {
+        using var repository = new TemporaryRepository();
+        const string condition = "Environment.GetEnvironmentVariable(\"SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST\") != \"1\"";
+        const string call = "Assert.Inconclusive(\"enable recycle test\")";
+        WriteGoldenPath(repository, $"[TestClass] class Probe {{ [TestMethod] public void Run() {{ if ({condition}) {{ {call}; }} }} }}");
+        repository.Write(RepositoryFiles.GuardDirectory + "/Allowlist.json", System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new GuardException("B8", "tests/Probe.cs", 99, $"Probe.Run|{condition}|{call}", "仅回收站环境开关；CI 常开"),
+        }));
+        var exceptions = System.Text.Json.JsonSerializer.Deserialize<GuardException[]>(File.ReadAllText(
+            Path.Combine(repository.Root, RepositoryFiles.GuardDirectory, "Allowlist.json")))!;
+        var findings = GoldenPathGuard.Scan(repository.Root);
+        Assert.HasCount(1, findings);
+        Assert.HasCount(1, RepositoryFiles.Unexpected(findings, []));
+        Assert.IsEmpty(RepositoryFiles.Unexpected(findings, exceptions));
+
+        repository.Write("tests/Probe.cs", $"[TestClass] class Probe {{ [TestMethod] public void Run() {{ {call}; }} }}");
+        Assert.HasCount(2, RepositoryFiles.Unexpected(GoldenPathGuard.Scan(repository.Root), exceptions));
+        repository.Write("tests/Probe.cs", $"[TestClass] class Probe {{ [TestMethod] public void Run() {{ if ({condition}) {{ }} else {{ {call}; }} }} }}");
+        Assert.HasCount(2, RepositoryFiles.Unexpected(GoldenPathGuard.Scan(repository.Root), exceptions));
+        Assert.HasCount(2, RepositoryFiles.Unexpected(findings, [exceptions[0] with { File = "tests/Other.cs" }]));
+        Assert.HasCount(2, RepositoryFiles.Unexpected(findings, [exceptions[0] with { Key = exceptions[0].Key.Replace("Probe.Run", "Probe.Other", StringComparison.Ordinal) }]));
+        Assert.HasCount(2, RepositoryFiles.Unexpected(findings, [exceptions[0] with { Key = exceptions[0].Key.Replace("enable recycle test", "other skip", StringComparison.Ordinal) }]));
+    }
+
+    [TestMethod]
+    public void GoldenPathGuardIgnoresCommentsStringsAndUnrelatedAssertTypes()
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, """
+            [TestClass] class Probe {
+                [TestMethod] public void Run() {
+                    // [Ignore] Assert.Inconclusive("skip");
+                    var example = "Assert.Inconclusive(\"skip\")";
+                    Assert.Inconclusive(example);
+                }
+            }
+            class Assert { public static void Inconclusive(string message) { } }
+            """);
+        Assert.IsEmpty(GoldenPathGuard.Scan(repository.Root));
+    }
+
+    [TestMethod]
+    public void GoldenPathGuardChecksInactiveBranchesAndExpressionBodies()
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, """
+            [TestClass] class Probe {
+                [TestMethod] public void Run() => Assert.Inconclusive("expression body");
+            #if DEBUG
+                [TestMethod, Ignore] public void Other() { }
+            #endif
+            }
+            """);
+        repository.Write("eng/golden-paths.json", """
+            [{ "id": "probe", "name": "临时路径", "guardedBy": ["Probe.Run", "Probe.Other"] }]
+            """);
+        Assert.HasCount(2, GoldenPathGuard.Scan(repository.Root));
+    }
+
+    [TestMethod]
+    public void GoldenPathGuardChecksPowerShellCaseNamesInsteadOfComments()
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, "", "ps1:UpgradeSettings");
+        repository.Write("eng/test-installer.ps1", "# Write-Host \"PASS UpgradeSettings\"\nWrite-Host \"PASS UpgradeSettingsRenamed\"\n");
+        var finding = GoldenPathGuard.Scan(repository.Root).Single();
+        Assert.Contains("找不到 PowerShell 用例", finding.Problem);
+        repository.Write("eng/test-installer.ps1", "Write-Host \"PASS UpgradeSettings ($oldVersion -> $newVersion)\"\n");
+        Assert.IsEmpty(GoldenPathGuard.Scan(repository.Root));
+    }
+
+    [TestMethod]
+    public void GoldenPathGuardReportsAllPathsSharingTheSameTestOnce()
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, "[TestClass] class Probe { [TestMethod] public void Run() { Assert.Inconclusive(\"skip\"); } }");
+        repository.Write("eng/golden-paths.json", """
+            [
+                { "id": "first", "name": "第一条", "guardedBy": ["Probe.Run"] },
+                { "id": "second", "name": "第二条", "guardedBy": ["Probe.Run"] }
+            ]
+            """);
+        var finding = GoldenPathGuard.Scan(repository.Root).Single();
+        Assert.Contains("first（第一条）", finding.Problem);
+        Assert.Contains("second（第二条）", finding.Problem);
+    }
+
+    private static void WriteGoldenPath(TemporaryRepository repository, string source, string test = "Probe.Run")
+    {
+        repository.Write("eng/golden-paths.json", System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new { id = "probe", name = "临时路径", guardedBy = new[] { test } },
+        }));
+        repository.Write("tests/Probe.cs", source);
+    }
+
     private sealed class TemporaryRepository : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "Sims4ModSieve-RepositoryGuards-" + Guid.NewGuid().ToString("N"));

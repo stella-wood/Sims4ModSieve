@@ -27,6 +27,9 @@ public sealed class RepositoryGuardTests
     [TestMethod]
     public void B7_XamlAvoidsSemiBold() => Check("B7");
 
+    [TestMethod]
+    public void B8_GoldenPathTestsExistAndCannotBeSkipped() => Check("B8");
+
     internal static List<GuardFinding> Scan(string root, string rule) => rule switch
     {
         "B1" => DependencyBoundaryGuard.Scan(root),
@@ -34,13 +37,14 @@ public sealed class RepositoryGuardTests
         "B3" or "B4" or "B7" => XamlGuard.Scan(root, rule),
         "B5" => MarkdownLinkGuard.Scan(root),
         "B6" => ThemeResourceGuard.Scan(root),
+        "B8" => GoldenPathGuard.Scan(root),
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 
     private static void Check(string rule)
     {
         var root = RepositoryFiles.FindRoot();
-        var name = rule is "B1" or "B2" ? "Allowlist.json" : "Baseline.json";
+        var name = rule is "B1" or "B2" or "B8" ? "Allowlist.json" : "Baseline.json";
         var exceptions = JsonSerializer.Deserialize<GuardException[]>(File.ReadAllText(Path.Combine(root, RepositoryFiles.GuardDirectory, name)))!;
         var errors = RepositoryFiles.Unexpected(Scan(root, rule), exceptions.Where(item => item.Rule == rule));
         Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));

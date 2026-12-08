@@ -15,6 +15,7 @@ dotnet test tests/Sims4ModSieve.Core.Tests -c Release --no-restore --nologo -m:1
 | B5_MarkdownLocalLinksExist | MarkdownLinkGuard.cs | 检查 Markdown 内联链接、图片、引用定义、HTML a/img 的相对目标；逐级核对大小写。支持 GitHub 标题锚点（含重复标题、Setext 标题）、HTML id/name、文件行号锚点及 URL 编码。 |
 | B6_ThemeStaticResourcesAreSelfContained | ThemeResourceGuard.cs | 扫描 Themes/*.xaml 的 StaticResource（含嵌套标记扩展与对象形式），键必须定义在本文件或其递归 MergedDictionaries 引用的文件中；不借用 App 或兄弟字典的资源。检查合并路径大小写、缺失文件和循环引用。 |
 | B7_XamlAvoidsSemiBold | XamlGuard.cs | 检查 XAML 属性、Setter 和属性元素里的 FontWeight，不允许 SemiBold/DemiBold。界面中文字体（等线、微软雅黑）没有半粗字面，WPF 会把 SemiBold 就近渲染成 Bold，导致满屏粗体；用 Normal，层级靠字号和颜色，确需强调用 Bold。FontFamily 里的「Bahnschrift SemiBold」是字体名，不算。 |
+| B8_GoldenPathTestsExistAndCannotBeSkipped | GoldenPathGuard.cs | 读取 eng/golden-paths.json 的 guardedBy，Roslyn 核对 tests/ 中真实的 TestClass/TestMethod，禁止方法及所属类的 Ignore、方法体（含表达式体）的 Assert.Inconclusive，识别别名与静态导入并检查条件编译各分支。ps1:用例名 对应 eng/*.ps1 中 Write-Host 输出的精确 PASS 用例名。 |
 
 扫描排除隐藏目录、bin、obj、artifacts、TestResults、spikes 和目录符号链接，不读取凭据或构建产物。B5 仍会核对链接指向的文件是否存在；链接指向被排除的目录不代表自动豁免。外部 http(s) 链接不联网检查，代码块、行内代码和注释中的示例不算链接。其他非文件协议（例如 mailto）不检查目标；file 协议、本机绝对路径、仓库外路径均拒绝。
 
@@ -23,6 +24,7 @@ B1 针对项目文件声明，不执行完整 MSBuild 求值或分析外部导�
 ## 例外维护
 
 - Allowlist.json：B1 仅允许 CLI 链接现有 WindowsStorageProfile.cs；B2 仅允许更新器自身临时文件清理和工具日志轮转的六个现有调用。每条都限定文件和具体引用/调用；不按整个目录或文件放行。
+- B8 的 Allowlist.json 仅登记已注册的四个真实回收站测试开关：WindowsRecycleBinIntegrationTests 的 UnicodeFileCanRoundTripThroughWindowsRecycleBin、PersistentHistoryValidatesExactRecycleItemAndNeverOverwrites、NestedEmptyDirectoryRoundTripsExactRecycleEntryAndRejectsRestoreCollisions，以及 CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin。按文件、方法、环境变量条件与调用表达式精确匹配，只有 SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST 不为 1 的 if 主分支内允许跳过（CI 常开）；移除条件、移到 else、修改表达式或复制调用都会失败。
 - Baseline.json：保留已有 XAML 色值和实施时确认的 Markdown 断链，不改变原文件。Run.Text 当前没有例外。
 - 每条例外包含规则、文件、采集时行号、匹配键和理由。行号只供定位，不参与匹配；XAML 按元素类型、命名范围和原值匹配，Markdown 按来源文件和原链接匹配，重复项按条数消耗。新增同样的违规不能借用旧条目。
 - 失败会显示文件、行号、问题和修正方法。通常应修正新增违规；确需例外时逐条审查并写明用途、范围和原因，不自动重建基线。修正旧违规后要移除对应例外，失效例外也会使测试失败。

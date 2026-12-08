@@ -15,7 +15,7 @@
       "UpdateCheckTests.HomeIconPopupAndDownloadWork",
       "UpdateDownloadTests.DownloadOnlyReturnsVerifiedCompleteInstaller",
       "UpdateDownloadTests.FailedDownloadCanRetryAndSuccessfulHandoffRequestsClose",
-      "eng/test-installer.ps1: PreviousReleaseUpgradeVersionAndSettings",
+      "ps1:PreviousReleaseUpgradeVersionAndSettings",
       "UpdateInstallerHandoffTests.StartInstallerAcceptsCompleteHandoffAndRemovesHandoffWithoutTemporaryFiles",
       "UpdateInstallerHandoffTests.StartInstallerRejectsWrongHandoffVersionWithoutAcceptance"
     ],
