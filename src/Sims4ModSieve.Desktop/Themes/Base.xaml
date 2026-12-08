@@ -719,7 +719,7 @@
         <sys:Double x:Key="HealthIconSize">16</sys:Double>
         <sys:Double x:Key="HealthIconStroke">1.3</sys:Double>
         <sys:Double x:Key="HealthToolbarPathWidth">216</sys:Double>
-        <sys:Double x:Key="HealthScopeWidth">620</sys:Double>
+        <sys:Double x:Key="HealthScopeWidth">520</sys:Double>
         <sys:Double x:Key="HealthScopeMaxHeight">520</sys:Double>
         <Thickness x:Key="HealthPageMargin">28,18,28,28</Thickness>
         <Thickness x:Key="HealthToolbarMargin">0,0,0,16</Thickness>

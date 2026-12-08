@@ -3,14 +3,20 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Sims4ModSieve.Desktop"
         Title="检查范围" Width="{StaticResource HealthScopeWidth}" MaxHeight="{StaticResource HealthScopeMaxHeight}"
-        SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource SurfaceBrush}">
-    <Grid Margin="{StaticResource HealthScopePadding}">
-        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <local:CheckScopeCard Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
-            ChangeRootCommand="{Binding ChangeRootCommand}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" ChangePathCommand="{Binding ChangePathCommand}" CanChangePaths="True" />
-        <DockPanel Grid.Row="1">
-            <Button Content="取消" IsCancel="True" Style="{StaticResource SecondaryButtonStyle}" DockPanel.Dock="Right" Margin="{StaticResource HealthItemGap}" />
-            <Button Content="确定" IsDefault="True" Click="Confirm_Click" Style="{StaticResource PrimaryButtonStyle}" DockPanel.Dock="Right" />
-        </DockPanel>
-    </Grid>
+        SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource WindowBrush}">
+    <Border Background="{StaticResource WindowBrush}" Padding="{StaticResource HealthScopePadding}">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <local:CheckScopeCard Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
+                ChangeRootCommand="{Binding ChangeRootCommand}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" ChangePathCommand="{Binding ChangePathCommand}" CanChangePaths="True" />
+            <Grid Grid.Row="1" Margin="{StaticResource HealthScopeFooterMargin}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Button Content="＋ 添加" Command="{Binding AddCommand}" Style="{StaticResource HealthScopeAddButtonStyle}" HorizontalAlignment="Left" AutomationProperties.Name="添加检查文件夹" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="取消" IsCancel="True" Style="{StaticResource HealthScopeSecondaryActionStyle}" Margin="{StaticResource HealthScopeActionGap}" />
+                    <Button Content="确定" IsDefault="True" Click="Confirm_Click" Style="{StaticResource HealthScopePrimaryActionStyle}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
 </Window>

@@ -175,7 +175,7 @@
 
 迁移完后，页面 XAML 里不应再出现 `#` 开头的色值。
 
-健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathWidth`（216）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `HealthScopeWidth`（620）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）及 `HealthScopeRowMargin`（下 12）。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
+健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathWidth`（216）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗用 `WindowBrush` 底色、`HealthScopeWidth`（520）、`HealthScopeMaxHeight`（520）、`HealthScopePadding`（20）、`HealthScopeListMaxHeight`（320）、`HealthScopeDividerBrush`（`#ECE9E5`）、`HealthScopeItemPadding`（14,12）、`HealthScopeFooterMargin`（上 16）、`HealthScopeActionMinWidth`（72）、`HealthScopeActionPadding`（16,7）、`HealthScopeActionGap`（右 8），及 `HealthScopeCardStyle`、`HealthScopeAddButtonStyle`、`HealthScopeSecondaryActionStyle`、`HealthScopePrimaryActionStyle`、`HealthScopeChangeButtonStyle`、`HealthScopeRemoveButtonStyle`。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
 
 健康页白底侧栏使用 `HealthSidebarColumn`（56 DIP），右侧用 `HealthSidebarDividerThickness`（1 DIP）和 `BorderBrush` 分隔。侧栏顶部用 `HealthSidebarPadding`（9 DIP）对齐首个板块标题。多选复用 `ConflictMultiSelectToggleStyle`，用 `SurfaceBrush` 作底色，按 `HealthResultsHeaderMargin`（上 4、右 7 DIP）叠放在滚动列表的右上角。健康页组头的展开箭头用 `HealthGroupChevronInset`（左 4 DIP）调整图形位置，点击区域沿用共用样式。文件行的复选框间距由 `CheckFileRow` 提供。健康页底栏使用 `HealthSelectionBarPadding`（左 20、上下 10、右 17 DIP）。「重新检查」和「多选」的字尾与组头操作图标右缘对齐，「重新检查」按钮的底色距卡片右边缘 2 DIP。
 
@@ -251,11 +251,11 @@
 
 Tray 条目使用 `ConflictFileSurfaceStyle` 的外边距，与组下的文件行共用左边界，行内沿用检查组的箭头、标题间距和文件名样式。`HealthTrayTypeIconTemplate` 使用 `CheckSize16`、`CheckSize1_2` 和 `MutedBrush`，房间图标的地面用 `SurfaceSunkenBrush`。`HealthTrayTypeLabelStyle` 用 `CheckBrushEAE7E2` 浅灰底、`CheckCornerRadius2` 和 `CheckThickness5_1`，文字用 `CheckSize10` 和 `MutedBrush`。缺件行的浅灰底色用 `HealthTrayReferenceRowMargin`（46,0,0,2），左边缘距展开箭头的点击区右沿 2 DIP。`CheckThickness12_10_10_10` 使缺件文字与文件名对齐。地块说明沿用文件行缩进，底色用 `SurfaceBrush`。复制编号沿用健康页文字链接样式及 `AccentLightBrush`。
 
-健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径、「更改」与「重新检查」成组靠右，`HealthPathInset`（右 12 DIP）和 `HealthRescanInset`（左 12 DIP）控制组内间距，`HealthRescanPadding` 为左右 16、上下 10 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗直接使用 `CheckScopeCard`，允许逐行改路径；基础排查不显示逐行更改按钮。空文件夹单行使用 `HealthEmptyDirSurfacePadding`（12,6,10,6）；一行式状态说明动作与 Tray「去设置」链接分别使用 `HealthStatusActionStyle` 与 `HealthInlineLinkStyle`。
+健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径、「更改」与「重新检查」成组靠右，`HealthPathInset`（右 12 DIP）和 `HealthRescanInset`（左 12 DIP）控制组内间距，`HealthRescanPadding` 为左右 16、上下 10 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗使用 `CheckScopeCard` 的 `HealthScopeCardStyle`，以白色圆角列表卡片承接 Mods、Tray 与其他文件夹（去除弹窗内重复标题和重复 Mods 块），允许逐行改路径与移除，左下角提供「＋ 添加」，右下角提供「取消」「确定」；基础排查保持原默认 `CheckScopeCard` 样式且不显示逐行更改按钮。空文件夹单行使用 `HealthEmptyDirSurfacePadding`（12,6,10,6）；一行式状态说明动作与 Tray「去设置」链接分别使用 `HealthStatusActionStyle` 与 `HealthInlineLinkStyle`。`CheckFileRow` 在 `Metadata` 为空时折叠该行占位，避免无元数据文件行之间出现额外空白。
 
 板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（40 DIP）、`CheckNavigationGap`（上下 4 DIP）；图标外层用 `CheckNavigationIconBoxStyle`（`Viewbox`，尺寸 `CheckNavigationIconSize` = 20 DIP）等比放大内部 `CheckLineIconStyle`（16 DIP、1.2 DIP 描边）。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
 
-冲突总览的「进入排查」与「进入检查」共用 `ConflictOverviewActionStyle` 和 `ConflictOverviewActionInset`（-9,0,0,0），抵消按钮左内边距，使入口文字与各自卡片标题对齐。
+冲突总览已开放卡片的入口统一由共享的 `ConflictOverviewActionStyle`（位于 `Themes/CheckResults.xaml`）固定文案为「进入排查 →」，并配合 `ConflictOverviewActionInset`（-9,0,0,0）抵消按钮左内边距，使入口文字与各自卡片标题对齐。
 
 共用文字动作保留 `CheckEntranceActionPadding`（9,5），文件名关系按钮保留 `CheckFileNameTargetInset`（-10,-5,0,-5）；原始值不变。冲突总览入口文字使用 `AccentHoverBrush`，保留既有色值。
 

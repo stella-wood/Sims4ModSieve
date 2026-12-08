@@ -16,18 +16,6 @@
             <Style.Triggers><DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized"><Setter Property="Width" Value="2.35*" /></DataTrigger></Style.Triggers>
         </Style>
 
-        <Style x:Key="ConflictOverviewActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
-            <Setter Property="Margin" Value="{StaticResource ConflictOverviewActionInset}" />
-            <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
-            <Setter Property="FontSize" Value="{StaticResource FontSizeBodyLarge}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
-                    <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
-                </Border>
-            </ControlTemplate></Setter.Value></Setter>
-        </Style>
         <Style x:Key="ConflictTechnicalButtonStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
             <Setter Property="FontSize" Value="11" />
@@ -281,7 +269,7 @@
                             <TextBlock Text="基础排查" FontSize="22" FontWeight="Normal" />
                             <TextBlock Margin="0,8,0,0" Text="比较资源覆盖与脚本模块，查看内容差异" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <Button Grid.Row="2" VerticalAlignment="Bottom" Content="进入排查 →" Command="{Binding OpenConflictSectionCommand}" CommandParameter="basic" Style="{StaticResource ConflictOverviewActionStyle}" />
+                        <Button Grid.Row="2" VerticalAlignment="Bottom" Command="{Binding OpenConflictSectionCommand}" CommandParameter="basic" Style="{StaticResource ConflictOverviewActionStyle}" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">
@@ -303,7 +291,7 @@
                             <TextBlock Text="健康性检查" FontSize="22" FontWeight="Normal" />
                             <TextBlock Margin="0,8,0,0" Text="检查文件结构、读取状态与未完成项" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <Button Grid.Row="2" VerticalAlignment="Bottom" Content="进入检查 →" Command="{Binding OpenConflictSectionCommand}" CommandParameter="health" Style="{StaticResource ConflictOverviewActionStyle}" AutomationProperties.Name="进入健康性检查" />
+                        <Button Grid.Row="2" VerticalAlignment="Bottom" Command="{Binding OpenConflictSectionCommand}" CommandParameter="health" Style="{StaticResource ConflictOverviewActionStyle}" AutomationProperties.Name="进入健康性检查" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">
