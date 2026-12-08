@@ -154,6 +154,9 @@ public sealed class UpdateDownloadTests
         var handoff = Path.Combine(cache, "handoff-" + Guid.NewGuid().ToString("N"));
         File.WriteAllText(handoff, Version);
         File.WriteAllText(handoff + ".accepted", Version);
+        // 先写后改名被强制退出打断时留下的临时文件。
+        File.WriteAllText(handoff + ".tmp", Version);
+        File.WriteAllText(handoff + ".accepted.tmp", Version);
         var empty = files.Folder("Sims4ModSieve-update-" + Guid.NewGuid().ToString("N"));
         await UpdateCheckService.CleanupDownloadsAsync(temporaryRoot: files.Root);
         Assert.IsFalse(Directory.Exists(cache));

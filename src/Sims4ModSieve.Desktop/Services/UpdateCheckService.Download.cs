@@ -217,6 +217,8 @@ public sealed partial class UpdateCheckService
                 if (file.Equals("setup.exe", StringComparison.OrdinalIgnoreCase)) return true;
                 if (!file.StartsWith("handoff-", StringComparison.OrdinalIgnoreCase)) return false;
                 var id = file["handoff-".Length..];
+                // 强制退出时可能留下先写后改名用的 .tmp。
+                if (id.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) id = id[..^".tmp".Length];
                 if (id.EndsWith(".accepted", StringComparison.OrdinalIgnoreCase)) id = id[..^".accepted".Length];
                 return Guid.TryParseExact(id, "N", out _);
             }) ? files : null;
