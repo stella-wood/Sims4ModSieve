@@ -93,6 +93,8 @@ function Test-PreviousReleaseUpgrade {
 
     try {
         $headers = @{ 'User-Agent' = 'Sims4ModSieve-InstallerTests'; Accept = 'application/vnd.github+json' }
+        # 托管机器共用出口 IP，匿名请求容易撞 GitHub API 限流；CI 里带上工作流令牌。
+        if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $($env:GITHUB_TOKEN)" }
         $candidates = @()
         $currentVersion = [version](($version -split '[-+]')[0])
         $page = 1

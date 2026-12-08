@@ -156,6 +156,8 @@ jobs:
 
       - name: Package self-contained Windows x64 installer
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           ./eng/package-installer.ps1
           ./eng/test-portable-bundle.ps1 -SkipArchive
