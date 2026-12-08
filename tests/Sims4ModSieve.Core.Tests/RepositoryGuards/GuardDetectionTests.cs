@@ -444,6 +444,27 @@ public sealed class GuardDetectionTests
         Assert.Contains("second（第二条）", finding.Problem);
     }
 
+    [TestMethod]
+    public void GoldenPathGuardAllowsPathGatedPowerShellCaseButStillRequiresPassName()
+    {
+        using var repository = new TemporaryRepository();
+        WriteGoldenPath(repository, "", "ps1:PreviousReleaseUpgradeVersionAndSettings");
+        const string script = """
+            function Test-PreviousReleaseUpgrade {
+                Write-Host "PASS PreviousReleaseUpgradeVersionAndSettings ($oldVersion -> $newVersion)"
+            }
+            if ($SkipPreviousReleaseUpgrade) {
+                Write-Host "SKIP PreviousReleaseUpgrade: PR has no installer/update path changes"
+            } else {
+                Test-PreviousReleaseUpgrade
+            }
+            """;
+        repository.Write("eng/test-installer.ps1", script);
+        Assert.IsEmpty(GoldenPathGuard.Scan(repository.Root));
+        repository.Write("eng/test-installer.ps1", script.Replace("PASS PreviousReleaseUpgradeVersionAndSettings", "PASS Renamed", StringComparison.Ordinal));
+        Assert.Contains("找不到 PowerShell 用例", GoldenPathGuard.Scan(repository.Root).Single().Problem);
+    }
+
     private static void WriteGoldenPath(TemporaryRepository repository, string source, string test = "Probe.Run")
     {
         repository.Write("eng/golden-paths.json", System.Text.Json.JsonSerializer.Serialize(new[]
