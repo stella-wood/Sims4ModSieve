@@ -1,5 +1,7 @@
 # Desktop.Tests 窗口
 
+`CliProcessEndToEndTests.ScanReportDisableRestoreAndAnalyzeLogsAcrossProcesses` 直接启动测试输出目录中的 `Sims4ModSieve.Cli.exe`，验证重复扫描 JSON、禁用与跨进程恢复、日志调用栈匹配。CLI 项目引用自动复制启动文件及运行配置，无需单独发布。每次命令限时 60 秒，超时终止进程树并报告 stdout/stderr；Mods、设置、账本、缓存、日志和报告均使用临时目录，不需要真实回收站。数据目录设置见[命令行架构](../../docs/architecture/架构概览-v4.md#7-命令行cli)。
+
 普通布局、渲染和控件命中测试通过 `WpfTestHost.ShowOffScreen` 显示窗口：手动定位到 `(-10000, -10000)`，设置 `ShowActivated = false`、`ShowInTaskbar = false`。最大化时将窗口设为透明，避免系统把窗口移回显示器时遮住桌面，恢复普通状态时恢复不透明度；客户区仍可通过 `RenderTargetBitmap` 保存供检查。
 
 ## 真实输入与前台窗口例外

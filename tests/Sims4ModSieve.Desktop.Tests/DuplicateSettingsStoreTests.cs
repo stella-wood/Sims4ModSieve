@@ -10,6 +10,27 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class DuplicateSettingsStoreTests
 {
     [TestMethod]
+    public void ExplicitDataDirectoryIgnoresUserAndLegacySettingsAndReopensSavedSettings()
+    {
+        using var files = new Sims4ModSieve.Core.Tests.TempDirectory();
+        var userData = files.CreateDirectory("user-data");
+        foreach (var name in new[] { "Sims4ModSieve", "Sim4ModSieve", "Sims4ModDoctor" })
+            files.WriteFile($"user-data/{name}/duplicate-settings.json", "invalid user settings");
+        var data = Path.Combine(files.Path, "portable data");
+        var store = new DuplicateSettingsStore(userData, dataDirectory: data);
+
+        Assert.AreEqual(data, store.DataDirectory);
+        Assert.IsNull(store.Load());
+        var mods = files.CreateDirectory("Mods");
+        store.Save(new(mods, []));
+
+        Assert.IsTrue(File.Exists(Path.Combine(data, "duplicate-settings.json")));
+        Assert.AreEqual(mods, new DuplicateSettingsStore(userData, dataDirectory: data).Load()!.ModsRoot);
+        foreach (var name in new[] { "Sims4ModSieve", "Sim4ModSieve", "Sims4ModDoctor" })
+            Assert.AreEqual("invalid user settings", File.ReadAllText(Path.Combine(userData, name, "duplicate-settings.json")));
+    }
+
+    [TestMethod]
     public void GameIndexDefaultsOnAndSettingsUpdatesPreserveTheSavedChoice()
     {
         using var files = new SettingsViewModelTests.Scenario();

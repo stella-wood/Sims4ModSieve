@@ -3,7 +3,8 @@ using Sims4ModSieve.Cli;
 using Sims4ModSieve.Core.Settings;
 
 Console.OutputEncoding = new UTF8Encoding(false);
-var settings = new DuplicateSettingsStore();
+var dataDirectory = Environment.GetEnvironmentVariable("SIMS4_MOD_SIEVE_DATA_DIR");
+var settings = new DuplicateSettingsStore(dataDirectory: string.IsNullOrEmpty(dataDirectory) ? null : dataDirectory);
 if (args is not ["game-index", "build", ..])
     return await CliCommands.RunAsync(args, settings, Console.Out, Console.Error);
 
