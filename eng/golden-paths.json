@@ -163,9 +163,10 @@
       "CliReadOnlyTests.DuplicateCommandBypassesCacheOnRequestAndFallsBackForBadDatabase",
       "CliFileCommandsTests.FileCommandPreviewsAndListingLeaveFilesAndLedgersUntouched",
       "CliFileCommandsTests.PathGuardAllowsWhitelistedRootsAndRejectsOutsideFilesWithPartialSuccess",
-      "CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin"
+      "CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin",
+      "CliProcessEndToEndTests.ScanReportDisableRestoreAndAnalyzeLogsAcrossProcesses"
     ],
-    "gaps": "已有命令入口集成测试，真实回收站往返需要环境开关，仍缺发布后的 CLI 可执行文件从扫描报告到操作与撤回的连续进程级验证。"
+    "gaps": "构建输出中的 CLI 可执行文件已有重复扫描报告到禁用、跨进程读取账本与恢复的连续验证；仍缺正式发布包的验证，以及扫描到真实回收站再 undo 的连续进程级验证，现有真实回收站命令入口测试需要环境开关。"
   },
   {
     "id": "cli-log-analysis",
@@ -177,8 +178,9 @@
     "guardedBy": [
       "CliGameLogCommandsTests.WritesRedactedJsonAndReportsPartialReadOnStandardError",
       "CliGameLogCommandsTests.ShowsBothUnrecognizedMessagesAndCombinesCaseVariantsOfFrames",
-      "CliGameLogCommandsTests.LabelsOlderReportsUsingAnExistingVersionedSnapshotWithoutRebuilding"
+      "CliGameLogCommandsTests.LabelsOlderReportsUsingAnExistingVersionedSnapshotWithoutRebuilding",
+      "CliProcessEndToEndTests.ScanReportDisableRestoreAndAnalyzeLogsAcrossProcesses"
     ],
-    "gaps": "命令入口已有脱敏、部分读取失败和旧版本标记测试，仍缺发布后的 CLI 可执行文件读取多类日志并匹配脚本 mod 的进程级验证。"
+    "gaps": "构建输出中的 CLI 可执行文件已有最小游戏报错日志到脚本 mod 调用栈匹配的进程级验证；仍缺正式发布包及多类日志、部分读取失败和旧版本标记的连续进程级验证，相关规则已有命令入口测试。"
   }
 ]

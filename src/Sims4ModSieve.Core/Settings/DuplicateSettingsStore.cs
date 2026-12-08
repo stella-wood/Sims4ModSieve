@@ -29,12 +29,12 @@ public sealed class DuplicateSettingsStore : IDuplicateSettingsStore
     private readonly string[] legacySettingsPaths;
     public string DataDirectory => Path.GetDirectoryName(settingsPath)!;
 
-    public DuplicateSettingsStore(string? localApplicationData = null)
+    public DuplicateSettingsStore(string? localApplicationData = null, string? dataDirectory = null)
     {
         var directory = localApplicationData
             ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        settingsPath = Path.GetFullPath(Path.Combine(directory, "Sims4ModSieve", "duplicate-settings.json"));
-        legacySettingsPaths =
+        settingsPath = Path.GetFullPath(Path.Combine(dataDirectory ?? Path.Combine(directory, "Sims4ModSieve"), "duplicate-settings.json"));
+        legacySettingsPaths = dataDirectory is not null ? [] :
         [
             Path.Combine(directory, "Sim4ModSieve", "duplicate-settings.json"),
             Path.Combine(directory, "Sims4ModDoctor", "duplicate-settings.json"),
