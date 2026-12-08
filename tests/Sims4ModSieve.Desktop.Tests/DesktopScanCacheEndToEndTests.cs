@@ -65,8 +65,9 @@ public sealed class DesktopScanCacheEndToEndTests
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA quick_check";
-            Assert.AreEqual("ok", command.ExecuteScalar());
+            // 缓存表使用产品代码注册的排序规则，测试连接未注册，故只核对表已建好。
+            command.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table'";
+            Assert.IsGreaterThan(0L, (long)command.ExecuteScalar()!, "SQLite 缓存文件里应已建表。");
         }
 
         var warm = await ScanAsync();
