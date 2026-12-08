@@ -203,7 +203,11 @@ try {
                 Start-Sleep -Milliseconds 100
             }
             if ($update.HasExited) { throw 'Installer did not wait for running app.' }
-            [IO.File]::WriteAllText($handoff + '.accepted', $version, [Text.UTF8Encoding]::new($false))
+            # Setup reads the acceptance file as soon as it appears. Publish it only after the write closes.
+            $acceptance = $handoff + '.accepted'
+            $acceptanceTemp = $acceptance + '.tmp'
+            [IO.File]::WriteAllText($acceptanceTemp, $version, [Text.UTF8Encoding]::new($false))
+            [IO.File]::Move($acceptanceTemp, $acceptance)
             $child.StandardInput.WriteLine()
             if ($child.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'RELEASED') { throw 'Test child did not release running lock.' }
             Start-Sleep -Milliseconds 300
@@ -214,7 +218,8 @@ try {
             if (-not $child.HasExited) { $child.Kill(); $child.WaitForExit() }
             $child.Dispose()
         }
-        if (-not $update.WaitForExit(30000) -or $update.ExitCode -ne 0) { throw 'Handoff installation failed.' }
+        if (-not $update.WaitForExit(30000)) { throw 'Handoff installation did not exit within 30 seconds.' }
+        if ($update.ExitCode -ne 0) { throw "Handoff installation exited with code $($update.ExitCode)." }
         if ($pathCheckFailure -eq 'start') {
             Assert-PathCheckLog (Join-Path $case 'handoff-start.log') '启动失败，Windows 错误'
             Write-Host 'PASS UpdateHandoffContinuesWhenHelperCannotStart'
