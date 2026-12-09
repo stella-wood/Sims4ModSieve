@@ -61,11 +61,24 @@ public sealed partial class MainWindowViewModel
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
     public IReadOnlyList<HealthSectionLink> HealthSections => healthSession.Sections;
-    public bool IsAllHealthSeveritiesSelected => healthSession.SeverityFilter is null;
-    public bool IsAbnormalHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Abnormal;
-    public bool IsRiskHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Risk;
-    public bool IsNoEffectHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.NoEffect;
-    public bool IsIncompleteHealthSeveritySelected => healthSession.SeverityFilter == HealthIssueSeverity.Incomplete;
+    public bool IsAllHealthSeveritiesSelected => healthSession.IncludeAllSeverities;
+    public bool IsAbnormalHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Abnormal);
+    public bool IsRiskHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Risk);
+    public bool IsNoEffectHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.NoEffect);
+    public bool IsIncompleteHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Incomplete);
+    public bool IncludeAllHealthSeverities { get => healthSession.IncludeAllSeverities; set => ApplyHealthFilterChange(healthSession.SetAllSeverities(value)); }
+    public bool IncludeHealthAbnormal { get => healthSession.HasSeverity(HealthIssueSeverity.Abnormal); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Abnormal, value)); }
+    public bool IncludeHealthRisk { get => healthSession.HasSeverity(HealthIssueSeverity.Risk); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Risk, value)); }
+    public bool IncludeHealthNoEffect { get => healthSession.HasSeverity(HealthIssueSeverity.NoEffect); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.NoEffect, value)); }
+    public bool IncludeHealthIncomplete { get => healthSession.HasSeverity(HealthIssueSeverity.Incomplete); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Incomplete, value)); }
+    public bool IncludeAllHealthSections { get => healthSession.IncludeAllSections; set => ApplyHealthFilterChange(healthSession.SetAllSections(value)); }
+    public bool IncludeHealthStructureSection { get => healthSession.HasSection("文件结构"); set => ApplyHealthFilterChange(healthSession.SetSection("文件结构", value)); }
+    public bool IncludeHealthUnreadableSection { get => healthSession.HasSection("无法读取"); set => ApplyHealthFilterChange(healthSession.SetSection("无法读取", value)); }
+    public bool IncludeHealthArchiveSection { get => healthSession.HasSection("下载与压缩包"); set => ApplyHealthFilterChange(healthSession.SetSection("下载与压缩包", value)); }
+    public bool IncludeHealthCacheSection { get => healthSession.HasSection("游戏缓存"); set => ApplyHealthFilterChange(healthSession.SetSection("游戏缓存", value)); }
+    public bool IncludeHealthEnvironmentSection { get => healthSession.HasSection("环境"); set => ApplyHealthFilterChange(healthSession.SetSection("环境", value)); }
+    public bool IncludeHealthTraySection { get => healthSession.HasSection("Tray 检测"); set => ApplyHealthFilterChange(healthSession.SetSection("Tray 检测", value)); }
+    public bool HasActiveHealthFilter => !IncludeAllHealthSeverities || !IncludeAllHealthSections || ShowIgnoredHealth;
     public bool ShowHealthPlaceholder => HealthRows.Count == 0;
     private bool IsTrayCheckPending => IsHealthComplete && CheckTrayInHealth && HasTrayRoot && HealthReport is { Tray: null };
     public string HealthPlaceholderText
@@ -75,7 +88,7 @@ public sealed partial class MainWindowViewModel
             if (IsTrayCheckPending) return "尚未检查Tray，点击开始扫描可检查Tray";
             if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
             return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
-                ? "当前没有可显示的结果，可在筛选里切换评级或显示已忽略" : healthSession.Status;
+                ? "当前没有可显示的结果，可在筛选里切换评级、板块或显示已忽略" : healthSession.Status;
         }
     }
     public string HealthStatus => IsTrayCheckPending ? "尚未检查Tray" : healthSession.Status;
@@ -257,9 +270,11 @@ public sealed partial class MainWindowViewModel
         return updated;
     }
 
-    internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
+    internal bool SelectHealthSeverity(HealthIssueSeverity? severity) => ApplyHealthFilterChange(healthSession.SelectSeverity(severity));
+
+    private bool ApplyHealthFilterChange(bool changed)
     {
-        if (!healthSession.SelectSeverity(severity)) return false;
+        if (!changed) return false;
         healthResultRevision++;
         RefreshHealthResults();
         return true;
@@ -401,6 +416,11 @@ public sealed partial class MainWindowViewModel
             nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthResultRevision), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
+            nameof(IncludeAllHealthSeverities), nameof(IncludeHealthAbnormal), nameof(IncludeHealthRisk),
+            nameof(IncludeHealthNoEffect), nameof(IncludeHealthIncomplete),
+            nameof(IncludeAllHealthSections), nameof(IncludeHealthStructureSection), nameof(IncludeHealthUnreadableSection),
+            nameof(IncludeHealthArchiveSection), nameof(IncludeHealthCacheSection), nameof(IncludeHealthEnvironmentSection),
+            nameof(IncludeHealthTraySection), nameof(HasActiveHealthFilter),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
             nameof(ShowIgnoredHealth), nameof(HealthFileActionStatusText), nameof(CanUndoHealthDelete),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),

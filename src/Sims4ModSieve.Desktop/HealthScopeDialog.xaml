@@ -2,12 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Sims4ModSieve.Desktop"
-        Title="检查范围" Width="{StaticResource HealthScopeWidth}" MaxHeight="{StaticResource HealthScopeMaxHeight}"
-        SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource WindowBrush}">
-    <Border Background="{StaticResource WindowBrush}" Padding="{StaticResource HealthScopePadding}">
+        Title="检查范围" Width="{StaticResource HealthScopeWidth}" Height="{StaticResource HealthScopeHeight}"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource SurfaceBrush}">
+    <Border Background="{StaticResource SurfaceBrush}" Padding="{StaticResource HealthScopePadding}">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <local:CheckScopeCard Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
+            <local:CheckScopeCard VerticalAlignment="Stretch" Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
                 ChangeRootCommand="{Binding ChangeRootCommand}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" ChangePathCommand="{Binding ChangePathCommand}" CanChangePaths="True" />
             <Grid Grid.Row="1" Margin="{StaticResource HealthScopeFooterMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

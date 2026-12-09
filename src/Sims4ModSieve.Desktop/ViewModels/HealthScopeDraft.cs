@@ -24,8 +24,10 @@ internal sealed class HealthScopeSource(string kind, string? path, bool enabled)
     public string DisplayPath => Path ?? "未设置";
     public bool IsEnabled { get => enabled; set => SetProperty(ref enabled, value); }
     public string Name => Kind;
+    public bool IsFixed => Kind is "Mods" or "Tray";
+    public bool CanToggle => !IsFixed;
     public bool HasAvailabilityWarning => AvailabilityText.Length > 0;
-    public bool CanRemove => Path is not null;
+    public bool CanRemove => !IsFixed && Path is not null;
     public string AvailabilityText => Path is not null && !Directory.Exists(Path) ? "不可访问" : "";
 }
 

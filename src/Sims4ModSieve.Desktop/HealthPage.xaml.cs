@@ -729,13 +729,11 @@ public partial class HealthPage : UserControl
         UpdateCurrentSection();
     }
 
-    private void HealthSeverityFilter_Click(object sender, RoutedEventArgs e)
+    private void HealthFilterChoice_Click(object sender, RoutedEventArgs e)
     {
         FinishGroupAnimation();
         CancelUserSectionScroll();
-        if (sender is System.Windows.Controls.Primitives.ButtonBase button && DataContext is MainWindowViewModel model
-            && model.SelectHealthSeverity(button.CommandParameter as HealthIssueSeverity?))
-            ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();
+        ResultListViewport.FindChild<ScrollViewer>(HealthRowsList)?.ScrollToTop();
     }
 
 }

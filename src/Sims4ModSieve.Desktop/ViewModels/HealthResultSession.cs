@@ -37,6 +37,15 @@ internal sealed class HealthResultSession
     public IReadOnlyList<object> Rows { get; private set; } = [];
     public IReadOnlyList<HealthSectionLink> Sections { get; private set; } = CreateSections([]);
 
+    internal static readonly HealthIssueSeverity[] AllSeverities =
+        [HealthIssueSeverity.Abnormal, HealthIssueSeverity.Risk, HealthIssueSeverity.NoEffect, HealthIssueSeverity.Incomplete];
+
+    internal static readonly string[] AllSections =
+        ["文件结构", "无法读取", "下载与压缩包", "游戏缓存", "环境", "Tray 检测"];
+
+    private readonly HashSet<HealthIssueSeverity> selectedSeverities = [.. AllSeverities];
+    private readonly HashSet<string> selectedSections = new(AllSections, StringComparer.Ordinal);
+
     private static IReadOnlyList<HealthSectionLink> CreateSections(IReadOnlyList<object> rows)
     {
         var visible = rows.OfType<HealthSectionHeader>().Select(header => header.Title).ToHashSet(StringComparer.Ordinal);
@@ -50,7 +59,11 @@ internal sealed class HealthResultSession
             new HealthSectionLink("Tray 检测", "M1.5,8 L8,2 L14.5,8 M3.5,6.5 V14 H12.5 V6.5 M6.5,14 V10 H9.5 V14", visible.Contains("Tray 检测")),
         };
     }
-    public HealthIssueSeverity? SeverityFilter { get; private set; }
+    public bool IncludeAllSeverities => selectedSeverities.Count == AllSeverities.Length;
+    public bool IncludeAllSections => selectedSections.Count == AllSections.Length;
+    public bool HasSeverity(HealthIssueSeverity severity) => selectedSeverities.Contains(severity);
+    public bool HasSection(string section) => selectedSections.Contains(section);
+    public bool IsSingleSeverity(HealthIssueSeverity severity) => selectedSeverities.Count == 1 && selectedSeverities.Contains(severity);
     public bool ShowIgnored { get; private set; }
     public string ActionStatus { get; set; } = "";
 
@@ -193,8 +206,59 @@ internal sealed class HealthResultSession
 
     public bool SelectSeverity(HealthIssueSeverity? severity)
     {
-        if (SeverityFilter == severity) return false;
-        SeverityFilter = severity;
+        if (severity is null) return SetAllSeverities(true);
+        if (selectedSeverities.Count == 1 && selectedSeverities.Contains(severity.Value)) return false;
+        selectedSeverities.Clear();
+        selectedSeverities.Add(severity.Value);
+        RebuildRows();
+        return true;
+    }
+
+    public bool SetAllSeverities(bool included)
+    {
+        if (included)
+        {
+            if (IncludeAllSeverities) return false;
+            selectedSeverities.UnionWith(AllSeverities);
+        }
+        else
+        {
+            if (selectedSeverities.Count == 0) return false;
+            selectedSeverities.Clear();
+        }
+        RebuildRows();
+        return true;
+    }
+
+    public bool SetSeverity(HealthIssueSeverity severity, bool included)
+    {
+        var changed = included ? selectedSeverities.Add(severity) : selectedSeverities.Remove(severity);
+        if (!changed) return false;
+        RebuildRows();
+        return true;
+    }
+
+    public bool SetAllSections(bool included)
+    {
+        if (included)
+        {
+            if (IncludeAllSections) return false;
+            selectedSections.UnionWith(AllSections);
+        }
+        else
+        {
+            if (selectedSections.Count == 0) return false;
+            selectedSections.Clear();
+        }
+        RebuildRows();
+        return true;
+    }
+
+    public bool SetSection(string section, bool included)
+    {
+        if (!AllSections.Contains(section, StringComparer.Ordinal)) return false;
+        var changed = included ? selectedSections.Add(section) : selectedSections.Remove(section);
+        if (!changed) return false;
         RebuildRows();
         return true;
     }
@@ -290,7 +354,8 @@ internal sealed class HealthResultSession
         var selectablePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (header, allFindings) in groups)
         {
-            if (SeverityFilter is { } severity && header.Severity != severity) continue;
+            var sectionTitle = AllSections[SectionOf(header.Kind)];
+            if (!selectedSeverities.Contains(header.Severity) || !selectedSections.Contains(sectionTitle)) continue;
             var groupIgnored = ignoredGroups.Contains(header.Key);
             if (groupIgnored && !ShowIgnored) continue;
             var findings = allFindings.Where(row => !removedPaths.Contains(row.Issue.Path)
@@ -319,10 +384,11 @@ internal sealed class HealthResultSession
                 rows[^1] = findings[^1] with { IsCardEnd = true };
         }
         // 只重新安排显示顺序，组号、展开定位和忽略键继续指向原始组。
-        var sections = new[] { "文件结构", "无法读取", "下载与压缩包", "游戏缓存", "环境" };
         var projected = new List<object>();
-        for (var section = 0; section < sections.Length; section++)
+        for (var section = 0; section < AllSections.Length - 1; section++)
         {
+            var sectionTitle = AllSections[section];
+            if (!selectedSections.Contains(sectionTitle)) continue;
             var groupRows = new List<object>();
             var include = false;
             foreach (var row in rows)
@@ -331,42 +397,45 @@ internal sealed class HealthResultSession
                 if (include) groupRows.Add(row);
             }
             var sectionStatusRows = statusRows.Where(status => SectionOf(status.Kind) == section
-                && (SeverityFilter is null || status.Severity == SeverityFilter)).ToList();
+                && selectedSeverities.Contains(status.Severity)).ToList();
             if (groupRows.Count == 0 && sectionStatusRows.Count == 0) continue;
-            projected.Add(new HealthSectionHeader(sections[section],
+            projected.Add(new HealthSectionHeader(sectionTitle,
                 groupRows.OfType<HealthGroupHeader>().Count() + sectionStatusRows.Count, projected.Count > 0));
             projected.AddRange(groupRows);
             projected.AddRange(sectionStatusRows);
         }
-        var showTrayEntries = trayEntries.Length > 0 && SeverityFilter is null or HealthIssueSeverity.Risk;
-        var showTrayNotices = trayNotices.Count > 0 && SeverityFilter is null or HealthIssueSeverity.Incomplete;
-        var showNoGameInfo = showTrayNoGameInfo && SeverityFilter is null or HealthIssueSeverity.Incomplete;
-        if (trayFolderReadFailed && showTrayNotices)
+        if (selectedSections.Contains("Tray 检测"))
         {
-            projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
-            projected.AddRange(trayNotices);
-        }
-        else if (showNoGameInfo)
-        {
-            projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
-            projected.Add(new HealthTrayNoGameInfoNotice());
-        }
-        else if (showTrayEntries || showTrayNotices)
-        {
-            projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
-            projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Length : 0, trayExpanded,
-                showTrayEntries ? HealthIssueSeverity.Risk : HealthIssueSeverity.Incomplete));
-            if (showTrayEntries && trayExpanded)
+            var showTrayEntries = trayEntries.Length > 0 && selectedSeverities.Contains(HealthIssueSeverity.Risk);
+            var showTrayNotices = trayNotices.Count > 0 && selectedSeverities.Contains(HealthIssueSeverity.Incomplete);
+            var showNoGameInfo = showTrayNoGameInfo && selectedSeverities.Contains(HealthIssueSeverity.Incomplete);
+            if (trayFolderReadFailed && showTrayNotices)
             {
-                foreach (var entry in trayEntries)
-                {
-                    projected.Add(entry);
-                    if (!entry.IsExpanded) continue;
-                    projected.AddRange(entry.Details);
-                    if (entry.EntryType == TrayEntryType.Lot) projected.Add(new HealthTrayMaterialNote());
-                }
+                projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
+                projected.AddRange(trayNotices);
             }
-            if (showTrayNotices) projected.AddRange(trayNotices);
+            else if (showNoGameInfo)
+            {
+                projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
+                projected.Add(new HealthTrayNoGameInfoNotice());
+            }
+            else if (showTrayEntries || showTrayNotices)
+            {
+                projected.Add(new HealthSectionHeader("Tray 检测", 1, projected.Count > 0));
+                projected.Add(new HealthTrayHeader(showTrayEntries ? trayEntries.Length : 0, trayExpanded,
+                    showTrayEntries ? HealthIssueSeverity.Risk : HealthIssueSeverity.Incomplete));
+                if (showTrayEntries && trayExpanded)
+                {
+                    foreach (var entry in trayEntries)
+                    {
+                        projected.Add(entry);
+                        if (!entry.IsExpanded) continue;
+                        projected.AddRange(entry.Details);
+                        if (entry.EntryType == TrayEntryType.Lot) projected.Add(new HealthTrayMaterialNote());
+                    }
+                }
+                if (showTrayNotices) projected.AddRange(trayNotices);
+            }
         }
         selectedPaths.IntersectWith(selectablePaths);
         SyncSelectionRows();

@@ -141,4 +141,18 @@ public sealed class SharedCheckControlsTests
         }
         finally { window.Close(); }
     });
+
+    [TestMethod]
+    public Task FilterPopupPlacementRespectsExpandRight() => WpfTestHost.RunAsync(() =>
+    {
+        var popup = new CheckFilterPopup();
+        var defaultPlacement = popup.CustomPopupPlacementCallback!(new Size(220, 140), new Size(24, 24), new Point());
+        Assert.AreEqual(-196d, defaultPlacement[0].Point.X, 0.01);
+        Assert.AreEqual(24d, defaultPlacement[0].Point.Y, 0.01);
+        popup.ExpandRight = true;
+        var rightPlacement = popup.CustomPopupPlacementCallback!(new Size(220, 140), new Size(24, 24), new Point());
+        Assert.AreEqual(0d, rightPlacement[0].Point.X, 0.01);
+        Assert.AreEqual(24d, rightPlacement[0].Point.Y, 0.01);
+        return Task.CompletedTask;
+    });
 }
