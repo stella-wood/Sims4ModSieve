@@ -19,7 +19,7 @@
       "UpdateInstallerHandoffTests.StartInstallerAcceptsCompleteHandoffAndRemovesHandoffWithoutTemporaryFiles",
       "UpdateInstallerHandoffTests.StartInstallerRejectsWrongHandoffVersionWithoutAcceptance"
     ],
-    "gaps": "安装器脚本在干净 Windows 用户环境验证上一正式版到当前构建的程序替换与设置保留；本地无法下载时跳过，CI 下载失败时失败。StartInstallerAsync 已有假安装器按文件协议验证成功交接与版本不符拒绝；仍缺从应用内下载到真实安装器完成更新并重启的端到端验证。"
+    "gaps": "安装器脚本在干净 Windows 用户环境验证上一正式版到当前构建的程序替换与设置保留；CI 在 main push、发版或 PR 改动安装器／更新相关路径时运行，其他事件明确记录跳过原因，路径清单见安装版发布流程。旧版安装包与 .sha256 按 tag 缓存，命中仍校验 SHA256；本地无法获取旧版时跳过，需要运行的 CI 获取或校验失败时失败。StartInstallerAsync 已有假安装器按文件协议验证成功交接与版本不符拒绝；仍缺从应用内下载到真实安装器完成更新并重启的端到端验证。"
   },
   {
     "id": "desktop-scan",

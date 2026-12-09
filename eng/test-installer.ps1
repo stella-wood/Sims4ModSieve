@@ -1,7 +1,15 @@
 [CmdletBinding()]
-param([switch]$ReviewUi)
+param(
+    [switch]$ReviewUi,
+    [switch]$SkipPreviousReleaseUpgrade,
+    [string]$PreviousReleaseSkipReason,
+    [string]$PreviousReleaseInfoPath,
+    [string]$PreviousReleaseCacheDirectory
+)
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/installer-ci.ps1"
+if ($SkipPreviousReleaseUpgrade -and -not $PreviousReleaseSkipReason) { throw 'Skipping previous release upgrade requires a reason.' }
 $root = Split-Path $PSScriptRoot -Parent
 $versionOutput = & "$PSScriptRoot/dotnet.cmd" msbuild (Join-Path $root 'src/Sims4ModSieve.Desktop/Sims4ModSieve.Desktop.csproj') -nologo -getProperty:Version
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the project version.' }
@@ -92,43 +100,14 @@ function Test-PreviousReleaseUpgrade {
     }
 
     try {
-        $headers = @{ 'User-Agent' = 'Sims4ModSieve-InstallerTests'; Accept = 'application/vnd.github+json' }
-        # 托管机器共用出口 IP，匿名请求容易撞 GitHub API 限流；CI 里带上工作流令牌。
-        if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $($env:GITHUB_TOKEN)" }
-        $candidates = @()
-        $currentVersion = [version](($version -split '[-+]')[0])
-        $page = 1
-        do {
-            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/stella-wood/Sims4ModSieve/releases?per_page=100&page=$page" -Headers $headers -TimeoutSec 30
-            $releases = @($releases)
-            foreach ($release in $releases) {
-                if (-not $release.draft -and -not $release.prerelease -and $release.tag_name -match '^v?(\d+\.\d+\.\d+)$') {
-                    $releasedVersion = [version]$Matches[1]
-                    if ($releasedVersion -lt $currentVersion) {
-                        $candidates += [pscustomobject]@{ Version = $releasedVersion; Release = $release }
-                    }
-                }
-            }
-            $page++
-        } while ($releases.Count -eq 100)
-        $previous = $candidates | Sort-Object Version -Descending | Select-Object -First 1
-        if (-not $previous) { throw "No stable release older than AppVersion $version exists." }
-        $assets = @($previous.Release.assets | Where-Object { $_.name -like 'Sims4ModSieve-*-setup.exe' })
-        if ($assets.Count -ne 1) { throw "Release $($previous.Release.tag_name) must have exactly one setup asset; found $($assets.Count)." }
-        $asset = $assets[0]
-        $checksums = @($previous.Release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') })
-        if ($checksums.Count -ne 1) { throw "Release $($previous.Release.tag_name) has no unique setup checksum." }
-        $downloadDirectory = Join-Path $case 'previous-release'
-        New-Item -ItemType Directory -Path $downloadDirectory | Out-Null
-        $previousSetup = Join-Path $downloadDirectory $asset.name
-        $checksumPath = $previousSetup + '.sha256'
-        Write-Host "PreviousReleaseUpgrade: $($previous.Release.tag_name) -> $version; asset $($asset.name)"
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $previousSetup -TimeoutSec 180
-        Invoke-WebRequest -Uri $checksums[0].browser_download_url -OutFile $checksumPath -TimeoutSec 30
-        $expectedHash = (Get-Content -LiteralPath $checksumPath -Raw).Trim()
-        if ($expectedHash -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileHash -LiteralPath $previousSetup).Hash -ne $expectedHash) {
-            throw 'Previous release installer SHA-256 verification failed.'
+        $previous = if ($PreviousReleaseInfoPath) {
+            Get-Content -LiteralPath $PreviousReleaseInfoPath -Raw | ConvertFrom-Json
+        } else {
+            Get-PreviousReleaseInstallerInfo -Version $version
         }
+        $downloadDirectory = if ($PreviousReleaseCacheDirectory) { $PreviousReleaseCacheDirectory } else { Join-Path $case 'previous-release' }
+        Write-Host "PreviousReleaseUpgrade: $($previous.Tag) -> $version; asset $($previous.AssetName)"
+        $previousSetup = Save-PreviousReleaseInstaller -Release $previous -DownloadDirectory $downloadDirectory -CacheHit:([bool]$PreviousReleaseInfoPath)
     } catch {
         $reason = ($_.Exception.Message -replace '\s+', ' ').Trim()
         if ($env:GITHUB_ACTIONS -eq 'true') { throw "PreviousReleaseUpgrade download failed: $reason" }
@@ -350,7 +329,11 @@ try {
     if (Test-Path -LiteralPath $registration) { throw 'Uninstall registration remains.' }
     if (Test-Path -LiteralPath (Join-Path $app 'Sims4ModSieve.exe')) { throw 'Program remains after uninstall.' }
     if ((Test-Path -LiteralPath $shell) -and (Get-ChildItem -LiteralPath $shell -Filter '*.lnk' -Recurse)) { throw 'Shortcuts remain after uninstall.' }
-    Test-PreviousReleaseUpgrade
+    if ($SkipPreviousReleaseUpgrade) {
+        Write-Host "SKIP PreviousReleaseUpgrade: $PreviousReleaseSkipReason"
+    } else {
+        Test-PreviousReleaseUpgrade
+    }
     if ($ReviewUi) { & "$PSScriptRoot/test-installer-ui.ps1" -TestDirectory $case }
     Write-Host "Installer test evidence: $case"
 } finally {

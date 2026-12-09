@@ -136,6 +136,36 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test installer CI decisions and cache verification
+        shell: pwsh
+        run: ./eng/test-installer-ci.ps1
+
+      - name: Decide previous release upgrade coverage
+        id: upgrade
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          . ./eng/installer-ci.ps1
+          $paths = @()
+          if ($env:EVENT_NAME -eq 'pull_request') {
+            $paths = @(git -c core.quotepath=false diff --name-only --no-renames "$($env:PR_BASE)...$($env:PR_HEAD)" --)
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read PR changed paths.' }
+          }
+          $decision = Get-PreviousReleaseUpgradeDecision -EventName $env:EVENT_NAME -Ref $env:EVENT_REF -ChangedPaths $paths
+          "run=$($decision.Run.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          # 文件名可能来自 PR；原因只写日志，不放入多行工作流输出。
+          if ($decision.Run) {
+            Write-Host "PreviousReleaseUpgrade: $($decision.Reason)"
+          } else {
+            Write-Host "SKIP PreviousReleaseUpgrade: $($decision.Reason)"
+          }
 
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@v6
@@ -154,14 +184,63 @@ jobs:
         shell: pwsh
         run: ./eng/check-vulnerabilities.ps1
 
-      - name: Package self-contained Windows x64 installer
+      - name: Resolve previous stable installer tag
+        if: steps.upgrade.outputs.run == 'true'
+        id: previous
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          . ./eng/installer-ci.ps1
+          $version = & ./eng/dotnet.cmd msbuild src/Sims4ModSieve.Desktop/Sims4ModSieve.Desktop.csproj -nologo -getProperty:Version
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the project version.' }
+          $previous = Get-PreviousReleaseInstallerInfo -Version (($version -join "`n").Trim())
+          New-Item -ItemType Directory -Path artifacts/ci -Force | Out-Null
+          $previous | ConvertTo-Json | Set-Content artifacts/ci/previous-release.json
+          "tag=$($previous.Tag)" >> $env:GITHUB_OUTPUT
+
+      - name: Restore previous release installer
+        if: steps.upgrade.outputs.run == 'true'
+        id: previous-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .tools-state/previous-release/${{ steps.previous.outputs.tag }}
+          key: previous-release-installer-${{ runner.os }}-v1-${{ steps.previous.outputs.tag }}
+
+      - name: Download or verify previous release installer
+        if: steps.upgrade.outputs.run == 'true'
+        shell: pwsh
+        env:
+          PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
+          CACHE_HIT: ${{ steps.previous-cache.outputs.cache-hit }}
+        run: |
+          . ./eng/installer-ci.ps1
+          $previous = Get-Content artifacts/ci/previous-release.json -Raw | ConvertFrom-Json
+          Save-PreviousReleaseInstaller -Release $previous -DownloadDirectory ".tools-state/previous-release/$env:PREVIOUS_TAG" -CacheHit:($env:CACHE_HIT -eq 'true')
+
+      # 校验后立即保存；后续试装失败也不需要重新下载安装包。
+      - name: Save previous release installer
+        if: steps.upgrade.outputs.run == 'true' && steps.previous-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .tools-state/previous-release/${{ steps.previous.outputs.tag }}
+          key: ${{ steps.previous-cache.outputs.cache-primary-key }}
+
+      - name: Package self-contained Windows x64 installer
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_PREVIOUS_UPGRADE: ${{ steps.upgrade.outputs.run }}
+          PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
+        run: |
           ./eng/package-installer.ps1
           ./eng/test-portable-bundle.ps1 -SkipArchive
-          ./eng/test-installer.ps1 -ReviewUi
+          $upgradeArguments = if ($env:RUN_PREVIOUS_UPGRADE -eq 'true') {
+            @{ PreviousReleaseInfoPath = 'artifacts/ci/previous-release.json'; PreviousReleaseCacheDirectory = ".tools-state/previous-release/$env:PREVIOUS_TAG" }
+          } else {
+            @{ SkipPreviousReleaseUpgrade = $true; PreviousReleaseSkipReason = 'CI path/event gate: no installer/update coverage required (see Decide previous release upgrade coverage)' }
+          }
+          ./eng/test-installer.ps1 -ReviewUi @upgradeArguments
 
       - name: Upload installer and hash
         uses: actions/upload-artifact@v7
