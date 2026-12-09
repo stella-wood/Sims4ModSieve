@@ -21,6 +21,171 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class CliReadOnlyTests
 {
     [TestMethod]
+    public async Task HealthCommandReportsEmptyAndDamagedPackagesWithoutChangingFiles()
+    {
+        using var temp = new TempDirectory();
+        var empty = temp.WriteBytes("Mods/empty.package", new DbpfFixtureBuilder().Build());
+        var damaged = temp.WriteBytes("Mods/damaged.package", new DbpfFixtureBuilder().WithMagic("NOPE").AddResource().Build());
+        var normal = temp.WriteBytes("Mods/normal.package", new DbpfFixtureBuilder().AddResource().Build());
+        temp.WriteBytes("Mods/disabled.package.off", new DbpfFixtureBuilder().AddResource().Build());
+        var before = Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => path, path => (Bytes: File.ReadAllBytes(path), Modified: File.GetLastWriteTimeUtc(path)));
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        var mods = Path.GetDirectoryName(empty)!;
+
+        var scan = await Run(settings, "check-health", "--mods-root", mods, "--json", "-");
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var document = JsonDocument.Parse(scan.Output);
+        var root = document.RootElement;
+        Assert.AreEqual(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.IsFalse(string.IsNullOrWhiteSpace(Read(root, "version")));
+        Assert.AreEqual("check-health", Read(root, "command"));
+        Assert.AreEqual("argument", Read(root, "sourceOrigin"));
+        Assert.AreEqual(mods, Read(root, "modsRoot"));
+        Assert.IsTrue(root.GetProperty("startedAtUtc").GetDateTime() <= root.GetProperty("completedAtUtc").GetDateTime());
+        Assert.IsTrue(root.GetProperty("complete").GetBoolean());
+        Assert.IsTrue(root.GetProperty("checkComplete").GetBoolean());
+        Assert.AreEqual(2, root.GetProperty("issueCount").GetInt32());
+        Assert.AreEqual(2, root.GetProperty("visibleIssueCount").GetInt32());
+        var sections = root.GetProperty("sections").EnumerateArray().ToArray();
+        var emptyIssue = sections.Single(section => Read(section, "id") == "structure").GetProperty("issues").EnumerateArray().Single();
+        Assert.AreEqual(empty, Read(emptyIssue, "path"));
+        Assert.AreEqual("empty_package", Read(emptyIssue, "kind"));
+        Assert.AreEqual("risk", Read(emptyIssue, "severity"));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(Read(emptyIssue, "message")));
+        var damagedIssue = sections.Single(section => Read(section, "id") == "read_status").GetProperty("issues").EnumerateArray().Single();
+        Assert.AreEqual(damaged, Read(damagedIssue, "path"));
+        Assert.AreEqual("damaged_file", Read(damagedIssue, "kind"));
+        Assert.AreEqual("abnormal", Read(damagedIssue, "severity"));
+        Assert.IsFalse(sections.SelectMany(section => section.GetProperty("issues").EnumerateArray()).Any(issue => Read(issue, "path") == normal));
+        StringAssert.Contains(scan.Error, "文件结构 1 项");
+        StringAssert.Contains(scan.Error, "无法读取 1 项");
+        Assert.IsTrue(scan.Error.IndexOf(damaged, StringComparison.Ordinal) < scan.Error.IndexOf(empty, StringComparison.Ordinal));
+        CollectionAssert.AreEquivalent(before.Keys.ToArray(), Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        foreach (var (path, snapshot) in before)
+        {
+            CollectionAssert.AreEqual(snapshot.Bytes, File.ReadAllBytes(path), path);
+            Assert.AreEqual(snapshot.Modified, File.GetLastWriteTimeUtc(path), path);
+        }
+        Assert.IsFalse(Directory.Exists(settings.DataDirectory), "健康检查不应创建缓存、禁用账本或其他数据文件。");
+    }
+
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(false, 1)]
+    [DataRow(true, 10)]
+    public async Task HealthOutputFiltersKeepFullCountsAndExitCode(bool summaryOnly, int limit)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteBytes("Mods/empty.package", new DbpfFixtureBuilder().Build());
+        temp.WriteFile("Mods/damaged.package", "broken");
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        var args = new[] { "check-health", "--mods-root", mods, "--json", "-" };
+        var full = await Run(settings, args);
+        var filtered = await Run(settings, summaryOnly ? [.. args, "--summary-only"] : [.. args, "--limit", limit.ToString()]);
+
+        Assert.AreEqual(1, filtered.ExitCode, filtered.Error);
+        using var fullJson = JsonDocument.Parse(full.Output);
+        using var filteredJson = JsonDocument.Parse(filtered.Output);
+        var root = filteredJson.RootElement;
+        foreach (var field in new[] { "issueCount", "abnormalCount", "incompleteCount", "severityCounts", "checkComplete" })
+            Assert.AreEqual(fullJson.RootElement.GetProperty(field).GetRawText(), root.GetProperty(field).GetRawText(), field);
+        var visible = root.GetProperty("sections").EnumerateArray().SelectMany(section => section.GetProperty("issues").EnumerateArray()).ToArray();
+        Assert.HasCount(summaryOnly ? 0 : limit, visible);
+        Assert.IsFalse(root.GetProperty("complete").GetBoolean());
+        Assert.AreEqual(2 - visible.Length, root.GetProperty("omittedIssueCount").GetInt32());
+        Assert.AreEqual(summaryOnly, root.GetProperty("filters").GetProperty("summaryOnly").GetBoolean());
+        Assert.AreEqual(summaryOnly ? (int?)null : limit, root.GetProperty("filters").GetProperty("limit").Deserialize<int?>());
+        if (visible.Length > 0) Assert.AreEqual("damaged_file", Read(visible.Single(), "kind"));
+        Assert.AreEqual(2, root.GetProperty("sections").EnumerateArray().Sum(section => section.GetProperty("issueCount").GetInt32()));
+    }
+
+    [TestMethod]
+    [DataRow("argument")]
+    [DataRow("settings")]
+    [DataRow("documents")]
+    public async Task HealthCommandUsesExplicitSavedOrDiscoveredModsWithoutSavingSettings(string origin)
+    {
+        using var temp = new TempDirectory();
+        var documents = temp.CreateDirectory("Documents");
+        var fallback = temp.CreateDirectory("Documents", "Electronic Arts", "The Sims 4", "Mods");
+        var selected = origin == "documents" ? fallback : temp.CreateDirectory("SelectedMods");
+        File.WriteAllBytes(Path.Combine(selected, "normal.package"), new DbpfFixtureBuilder().AddResource().Build());
+        temp.WriteFile("Tray/unread.trayitem", "not a valid Tray entry");
+        temp.WriteFile("OtherMods/broken.package", "broken");
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        if (origin != "documents")
+            settings.Save(new(origin == "argument" ? Path.Combine(temp.Path, "OtherMods") : selected,
+                [new(Path.Combine(temp.Path, "OtherMods"), true)], Path.Combine(temp.Path, "Tray")));
+        var settingsPath = Path.Combine(settings.DataDirectory, "duplicate-settings.json");
+        var before = File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null;
+        var args = new[] { "check-health", "--json", "-" };
+        var scan = await RunWithDocuments(settings, documents, origin == "argument" ? [.. args, "--mods-root", selected] : args);
+
+        Assert.AreEqual(0, scan.ExitCode, scan.Error);
+        using var document = JsonDocument.Parse(scan.Output);
+        var root = document.RootElement;
+        Assert.AreEqual(selected, Read(root, "modsRoot"));
+        Assert.AreEqual(origin == "argument" ? "argument" : "settings", Read(root, "sourceOrigin"));
+        Assert.AreEqual(selected, Read(root.GetProperty("sources").EnumerateArray().Single(), "path"));
+        Assert.AreEqual(0, root.GetProperty("issueCount").GetInt32());
+        Assert.AreEqual(before, File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null);
+        if (origin != "argument") StringAssert.Contains(scan.Error, CliCommands.SettingsNotice);
+    }
+
+    [TestMethod]
+    public async Task HealthCommandPrintsSummaryAndWritesOnlyExplicitNewReport()
+    {
+        using var temp = new TempDirectory();
+        var damaged = temp.WriteFile("Mods/damaged.package", "broken");
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        var args = new[] { "check-health", "--mods-root", Path.GetDirectoryName(damaged)! };
+        var summary = await Run(settings, args);
+
+        Assert.AreEqual(1, summary.ExitCode, summary.Error);
+        StringAssert.Contains(summary.Output, "无法读取 1 项");
+        StringAssert.Contains(summary.Output, damaged);
+        Assert.HasCount(1, Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        var reportPath = Path.Combine(temp.Path, "reports", "health.json");
+        var written = await Run(settings, [.. args, "--json", reportPath]);
+        Assert.AreEqual(1, written.ExitCode, written.Error);
+        Assert.AreEqual(string.Empty, written.Output);
+        StringAssert.Contains(written.Error, $"JSON：{reportPath}");
+        using var report = JsonDocument.Parse(File.ReadAllText(reportPath));
+        Assert.AreEqual(1, report.RootElement.GetProperty("abnormalCount").GetInt32());
+        var before = File.ReadAllText(reportPath);
+        Assert.AreEqual(2, (await Run(settings, [.. args, "--json", reportPath])).ExitCode);
+        Assert.AreEqual(before, File.ReadAllText(reportPath));
+        Assert.AreEqual(2, (await Run(settings, [.. args, "--json", damaged])).ExitCode);
+        Assert.AreEqual("broken", File.ReadAllText(damaged));
+        Assert.AreEqual(2, (await RunWithDocuments(settings, temp.CreateDirectory("NoModsDocuments"), "check-health")).ExitCode);
+        Assert.AreEqual(2, (await Run(settings, "check-health", "--mods-root", Path.Combine(temp.Path, "missing"))).ExitCode);
+        Assert.IsFalse(Directory.Exists(settings.DataDirectory));
+    }
+
+    [TestMethod]
+    [DataRow("--limit", "-1")]
+    [DataRow("--limit", "invalid")]
+    [DataRow("--limit", "2147483648")]
+    [DataRow("--limit", null)]
+    [DataRow("--mods-root", null)]
+    [DataRow("--json", null)]
+    [DataRow("--no-cache", null)]
+    [DataRow("--tray", null)]
+    public async Task HealthCommandRejectsInvalidOrUnsupportedOptions(string option, string? value)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var args = new[] { "check-health", "--mods-root", mods, option };
+        var scan = await Run(new DuplicateSettingsStore(temp.Path), value is null ? args : [.. args, value]);
+        Assert.AreEqual(2, scan.ExitCode, scan.Error);
+        Assert.AreEqual(string.Empty, scan.Output);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(scan.Error));
+    }
+
+    [TestMethod]
     [DataRow("scan-duplicates")]
     [DataRow("scan-conflicts")]
     public async Task HardLinkedPathsDoNotProduceWholeFileDuplicateCards(string command)
@@ -356,7 +521,7 @@ public sealed class CliReadOnlyTests
     {
         using var temp = new TempDirectory();
         var settings = new DuplicateSettingsStore(temp.Path);
-        foreach (var args in new[] { new[] { "--help" }, new[] { "scan-conflicts", "--help" }, new[] { "config", "set-mods", "--help" } })
+        foreach (var args in new[] { new[] { "--help" }, new[] { "scan-conflicts", "--help" }, new[] { "check-health", "--help" }, new[] { "config", "set-mods", "--help" } })
         {
             var help = await Run(settings, args);
             Assert.AreEqual(0, help.ExitCode);
@@ -377,6 +542,7 @@ public sealed class CliReadOnlyTests
         var guide = await Run(settings, "guide");
         Assert.AreEqual(0, guide.ExitCode);
         StringAssert.Contains(guide.Output, "所有文件操作都通过 Sieve 的命令执行");
+        StringAssert.Contains(guide.Output, "check-health --mods-root");
     }
 
     [TestMethod]

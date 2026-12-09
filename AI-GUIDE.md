@@ -31,15 +31,16 @@ Sims 4 Mod Sieve 能找出 Mods 文件夹里重复的文件、互相覆盖的 pa
 
 运行 `config show`，检查默认的 Mods 文件夹是否存在。存在就直接用它扫描，开始时告诉玩家查的是哪里，玩家说不对再换。没有的话运行 `find-mods`，程序会自行去系统的文档文件夹里找；还找不到就问玩家。玩家同意保存后，运行 `config set-mods "<目录>"`。
 
-临时查别的地方用 `--source "<目录>"`，多个目录就多写几次。
+`scan-*` 临时查别的地方用 `--source "<目录>"`，多个目录就多写几次。`check-health` 用 `--mods-root "<目录>"` 选定待查 Mods。
 
 | 检查种类      | 命令                                  |
 | --------- | ----------------------------------- |
 | 有没有重复下载   | `scan-duplicates --json "<报告文件路径>"` |
 | 文件之间有没有冲突 | `scan-conflicts --json "<报告文件路径>"`  |
 | 脚本有没有同名模块 | `scan-scripts --json "<报告文件路径>"`    |
+| 文件自身是否有健康问题 | `check-health --json "<报告文件路径>"`（只读，不含 Tray） |
 
-三个命令是包含关系：`scan-conflicts` 的结果里已经包含了重复组（`duplicate`）和脚本组（`script_*`），`scan-duplicates`、`scan-scripts` 是它的子集。同一件事只报一次，以 `scan-conflicts` 为准；也不要因为「已经查过重复」就跳过它里面的脚本碰撞。两个例外：读不出来的 package 在冲突报告里只算读取问题，它们之间的完全重复只出现在 `scan-duplicates` 里；`scan-duplicates` 用 `--source` 指定目录又没给 `--extension` 时，不按扩展名过滤，报告里可能出现 `.off`、压缩包等文件。可恢复的禁用文件以 `list-disabled` 为准。
+三个 `scan-*` 命令是包含关系：`scan-conflicts` 的结果里已经包含了重复组（`duplicate`）和脚本组（`script_*`），`scan-duplicates`、`scan-scripts` 是它的子集。同一件事只报一次，以 `scan-conflicts` 为准；也不要因为「已经查过重复」就跳过它里面的脚本碰撞。两个例外：读不出来的 package 在冲突报告里只算读取问题，它们之间的完全重复只出现在 `scan-duplicates` 里；`scan-duplicates` 用 `--source` 指定目录又没给 `--extension` 时，不按扩展名过滤，报告里可能出现 `.off`、压缩包等文件。可恢复的禁用文件以 `list-disabled` 为准。
 
 建议先查重复，清理完重复副本后，再查冲突，结果更清晰。
 
@@ -175,7 +176,10 @@ Sims4ModSieve.Cli.exe recycle --path "D:\Mods\a.package" --expect-sha256 "<a 的
 Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-summary.json" --summary-only
 Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-abnormal.json" --severity abnormal --limit 20 --omit-resource-keys
 Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-mod.json" --path-contains "Creator MouthScale" --severity abnormal --limit 20
+Sims4ModSieve.Cli.exe check-health --mods-root "D:\Mods" --json "health.json" --limit 20
 ```
+
+`check-health` 默认只打印中文摘要；JSON 按板块列问题，字段和裁剪规则见[CLI 文件健康检查](docs/architecture/架构概览-v4.md#cli-文件健康检查)。它不读写缓存或禁用账本，不支持 `--no-cache`。
 
 报错日志可用 `Sims4ModSieve.Cli.exe analyze-logs --logs-root "<游戏文档目录>" --json -` 读取。按[报错日志读取](docs/architecture/架构概览-v4.md#报错日志读取)解释线索、调用栈匹配和旧版本标记。
 
@@ -194,7 +198,7 @@ Sims4ModSieve.Cli.exe scan-conflicts --source "D:\Mods" --json "conflicts-mod.js
 - `ignored: true` 表示玩家以前忽略过此文件，默认会显示。汇总的 `ignoredCount` 按结果中不同的文件路径计数。
 - `scan-conflicts` 在分组规模超限时不生成部分组，`complete=false`、退出码为 `1`。扫描问题 `code=conflict-grouping-too-large` 的 `reason` 为 `duplicate-copies`（建议先查重复）或 `too-many-shared-resources`（建议分批检测），附 `resourceMatchCount`、`collapsedResourceMatchCount`、`resourceMatchLimit`，副本原因另附多余副本数 `redundantCopyCount`。该问题的 `kind=read_incomplete`、`severity=incomplete`；中文提示与估算值、上限始终写入标准错误。
 
-JSON 顶层始终带 `complete`、`omittedGroupCount`、`omittedIssueCount` 和 `filters`：
+`scan-*` 的 JSON 顶层始终带 `complete`、`omittedGroupCount`、`omittedIssueCount` 和 `filters`：
 
 - 用了任何输出筛选、`--limit`、资源键省略、只要汇总或 `--hide-ignored` 时，`complete` 为 `false`，即使这次没有实际省略组。
 - `omittedGroupCount` 是完整组数减已列组数；`omittedIssueCount` 是完整读取问题数减已列问题数。隐藏组里的部分文件、或省略资源键时，这两个数也可能都是 `0`。标准错误的摘要会写「还有 N 组未列出」，资源键省略时另有提示。

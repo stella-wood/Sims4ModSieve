@@ -30,7 +30,7 @@ internal static class CliCommands
         try
         {
             if (operands is ["-h" or "--help"]
-                && (command is "guide" or "find-mods" or "config" or "game-index" or "tray" or "analyze-logs" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
+                && (command is "guide" or "find-mods" or "config" or "game-index" or "tray" or "analyze-logs" or "check-health" or "scan-conflicts" or "scan-scripts" or "scan-duplicates"
                     || CliFileCommands.IsFileCommand(command))
                 || command == "config" && operands is ["show" or "set-mods", "-h" or "--help"]
                 || command == "game-index" && operands is ["probe" or "build", "-h" or "--help"]
@@ -80,6 +80,9 @@ internal static class CliCommands
                     return await ListTrayAsync(settings, output, error);
                 case "analyze-logs":
                     return await CliGameLogCommands.RunAsync(operands, settings, output, error);
+                case "check-health":
+                    return await CliHealthCommands.RunAsync(operands, settings, output, error, documentsDirectory,
+                        storageProfile, applicationDirectory, cancellationToken);
                 case "game-index" when operands is ["probe" or "build", ..]:
                     var gameRoot = operands switch
                     {
@@ -99,7 +102,7 @@ internal static class CliCommands
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await error.WriteLineAsync("已取消游戏本体索引建库。");
+            await error.WriteLineAsync(command == "check-health" ? "健康检查已取消，本次检查未完成。" : "已取消游戏本体索引建库。");
             return 1;
         }
         catch (ArgumentException exception)
@@ -168,8 +171,8 @@ internal static class CliCommands
         return incomplete ? 1 : 0;
     }
 
-    // 用 --source 时只是借已保存的 Mods 来判断保留哪份；设置读不出来就当没有，不让扫描失败。
-    private static DuplicateSettings? TryLoadSettings(DuplicateSettingsStore settings)
+    // 已显式指定范围时，设置读不出来不应阻止扫描。
+    internal static DuplicateSettings? TryLoadSettings(DuplicateSettingsStore settings)
     {
         try { return settings.Load(); }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
@@ -285,13 +288,13 @@ internal static class CliCommands
         return hasSources ? scan.ExitCode : 2;
     }
 
-    private static string NormalizePath(string path)
+    internal static string NormalizePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
-    private static string GetReportPath(string path)
+    internal static string GetReportPath(string path)
     {
         var fullPath = NormalizePath(path);
         if (File.Exists(fullPath) || Directory.Exists(fullPath))
@@ -305,7 +308,7 @@ internal static class CliCommands
         return fullPath;
     }
 
-    private static async Task WriteReportAsync(string path, string text)
+    internal static async Task WriteReportAsync(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
@@ -441,6 +444,8 @@ internal static class CliCommands
             output.WriteLine("tray list  从设置中的 Tray 文件夹只读列出Tray条目和引用的资源编号。");
         if (command is null or "analyze-logs")
             CliGameLogCommands.PrintHelp(output);
+        if (command is null or "check-health")
+            CliHealthCommands.PrintHelp(output);
         if (command is null or "game-index")
         {
             if (subcommand is null or "probe")
