@@ -324,7 +324,9 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
-    public Task HealthSidebarStaysOnTrayWhenInteractingWithTrayRowsAndResumesOnScroll() => WpfTestHost.RunAsync(async () =>
+    [DataRow(true)]
+    [DataRow(false)]
+    public Task HealthSidebarStaysOnTrayWhenInteractingWithTrayRowsAndResumesOnScroll(bool animations) => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         var model = fixture.CreateModel();
@@ -342,6 +344,12 @@ public sealed class HealthCheckTests
             Kind = HealthIssueKind.ThumbnailCache, Severity = HealthIssueSeverity.NoEffect,
             TargetKind = HealthTargetKind.File, Size = 26 * 1024 * 1024,
         };
+        var archiveIssues = Enumerable.Range(0, 4).Select(index => new HealthIssue(HealthIssueGroup.Structure,
+            "health-unextracted-archive", Path.Combine(fixture.Root, $"archive_{index:D2}.zip"), "未解压压缩包")
+        {
+            Kind = HealthIssueKind.UnextractedArchive, Severity = HealthIssueSeverity.Risk,
+            TargetKind = HealthTargetKind.File,
+        });
         var deepIssues = Enumerable.Range(0, 12).Select(index => new HealthIssue(HealthIssueGroup.Structure,
             "health-package-too-deep", Path.Combine(fixture.Root, "人物", "美化人物", "拉杆合集", "滑块模组", $"slider_sample_{index:D2}.package"), "超出 1 层")
         {
@@ -349,7 +357,7 @@ public sealed class HealthCheckTests
             TargetKind = HealthTargetKind.File, Depth = HealthCheckService.MaxPackageDepth + 1 + (index == 0 ? 3 : 0),
         });
         var session = new HealthResultSession { State = HealthRunState.Complete, HasCompletedScan = true };
-        session.ReplaceReport(new(deepIssues.Append(cacheIssue).ToArray(), true) { Tray = tray }, new HashSet<string>());
+        session.ReplaceReport(new(deepIssues.Concat(archiveIssues).Append(cacheIssue).ToArray(), true) { Tray = tray }, new HashSet<string>());
         session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().First());
         SetField(model, "healthSession", session);
         var window = OpenWindow(model);
@@ -359,9 +367,24 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Save(window, "after-02-file-rows.png");
             var page = Descendants<HealthPage>(window).Single();
+            page.UseAnimationsOverride = animations;
             var nav = (ListBox)page.FindName("HealthSectionNav");
             var list = (ListBox)page.FindName("HealthRowsList");
             var viewport = ResultListViewport.Capture(list)!;
+
+            // 非 Tray 板块通用验证：视口顶部仍在「文件结构」时展开「下载与压缩包」组，侧栏应停在「下载与压缩包」。
+            var deepRow = model.HealthRows.OfType<HealthFindingRow>().Skip(7).First();
+            viewport.Restore(deepRow, 0);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+            var archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            var expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await Task.Delay(400);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // Tray 板块验证：先滚到底部展开 Tray 组，再让视口顶部露出「游戏缓存」并展开 Tray 条目，侧栏仍应停在「Tray 检测」。
             viewport.Scroll.ScrollToEnd();
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
@@ -373,7 +396,6 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
 
-            // 模拟图 3 场景：视口顶部露出「游戏缓存」，下方展示展开的 Tray 条目，再点击 Tray 条目展开。
             var cacheSection = model.HealthRows.OfType<HealthSectionHeader>().Single(header => header.Title == "游戏缓存");
             viewport.Restore(cacheSection, 0);
             await WpfTestHost.LayoutAsync(window);
@@ -384,9 +406,71 @@ public sealed class HealthCheckTests
             Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
             Save(window, "after-03-tray-sidebar.png");
 
+            // 用户滚动回顶部后应恢复按视口跟随。
             viewport.Scroll.ScrollToTop();
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthSidebarUnpinsWhenResultsAreReplacedByRescanOrFilter() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = Enumerable.Range(0, 14)
+            .Select(index => new HealthFile(Path.Combine(fixture.Root, "A", "B", "C", "D", "E", "F", $"deep-{index:D2}.package")))
+            .Concat(Enumerable.Range(0, 6).Select(index => new HealthFile(Path.Combine(fixture.Root, $"archive-{index:D2}.zip"))))
+            .ToArray();
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead,
+            Path.Combine(fixture.Root, "broken.package"), "")];
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        window.Height = 460;
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            page.UseAnimationsOverride = false;
+            var nav = (ListBox)page.FindName("HealthSectionNav");
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var viewport = ResultListViewport.Capture(list)!;
+
+            // 先展开「下载与压缩包」把侧栏钉住，而视口顶部仍在「文件结构」。
+            var archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            var expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // 整份结果因重新扫描被替换后，侧栏钉子应自动松开，回到视口顶部板块。
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // 再次钉住「下载与压缩包」，然后通过切换「显示已忽略」和评级筛选整份替换结果，侧栏钉子同样应松开。
+            archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            model.ToggleShowIgnoredHealthCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            model.SelectHealthSeverity(HealthIssueSeverity.Abnormal);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("无法读取", ((HealthSectionLink)nav.SelectedItem).Title);
         }
         finally { window.Close(); }
     });

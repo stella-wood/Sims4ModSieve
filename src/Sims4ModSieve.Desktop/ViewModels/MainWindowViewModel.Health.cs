@@ -22,6 +22,8 @@ public sealed partial class MainWindowViewModel
     private readonly Func<IReadOnlyList<ScanSource>, string?, HealthEnvironmentSnapshot> readHealthEnvironment;
     private HealthResultSession? lastDeleteHealthSession;
     private bool checkTrayInHealth = true;
+    private int healthResultRevision;
+    internal int HealthResultRevision => healthResultRevision;
 
     public AsyncRelayCommand StartHealthScanCommand { get; private set; } = null!;
     public RelayCommand CancelHealthScanCommand { get; private set; } = null!;
@@ -143,7 +145,7 @@ public sealed partial class MainWindowViewModel
             if (HealthActionAppliesToSelection(value)) IgnoreSelectedHealthFiles();
             else ToggleHealthIgnored(value);
         });
-        ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); RefreshHealthResults(); });
+        ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); healthResultRevision++; RefreshHealthResults(); });
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
             _ => FailHealthSession(healthSession), () => !IsBusy
                 && (ConflictSources.Any(source => source.IsEnabled) || CheckTrayInHealth && HasTrayRoot));
@@ -217,6 +219,7 @@ public sealed partial class MainWindowViewModel
         healthActionErrorText = "";
         OnPropertyChanged(nameof(HealthActionErrorText));
         healthSession = new() { HasCompletedScan = preserveCompleted && healthSession.HasCompletedScan };
+        healthResultRevision++;
         RefreshHealthResults();
     }
 
@@ -230,6 +233,7 @@ public sealed partial class MainWindowViewModel
         session.State = HealthRunState.Complete;
         session.Status = report.HasNoProblems ? "没有发现问题"
             : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
+        healthResultRevision++;
         RefreshHealthResults();
     }
 
@@ -256,6 +260,7 @@ public sealed partial class MainWindowViewModel
     internal bool SelectHealthSeverity(HealthIssueSeverity? severity)
     {
         if (!healthSession.SelectSeverity(severity)) return false;
+        healthResultRevision++;
         RefreshHealthResults();
         return true;
     }
@@ -282,6 +287,7 @@ public sealed partial class MainWindowViewModel
         if (!ReferenceEquals(session, healthSession)) return;
         session.State = HealthRunState.Failed;
         session.Status = "健康检查没有完成，请重试";
+        healthResultRevision++;
         RefreshHealthResults();
     }
 
@@ -352,6 +358,7 @@ public sealed partial class MainWindowViewModel
             if (!ReferenceEquals(session, healthSession)) return;
             session.State = HealthRunState.Cancelled;
             session.Status = "检查已取消，本次检查未完成";
+            healthResultRevision++;
             RefreshHealthResults();
         }
         catch (Exception)
@@ -391,7 +398,7 @@ public sealed partial class MainWindowViewModel
     {
         RefreshHealthSelection();
         OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
-            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
+            nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthResultRevision), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
             nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
             nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
