@@ -103,8 +103,8 @@
                                        local:SearchHighlight.Query="{Binding SearchQuery, RelativeSource={RelativeSource TemplatedParent}}"
                                        ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource FilePathBrush}" IsHitTestVisible="False" />
                             <WrapPanel>
-                                <TextBlock Text="{Binding Metadata, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
-                                <TextBlock Text="已忽略" Margin="{StaticResource CheckThickness8_0_0_0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock x:Name="MetadataText" Text="{Binding Metadata, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
+                                <TextBlock x:Name="IgnoredLabel" Text="已忽略" Margin="{StaticResource CheckThickness8_0_0_0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Button Margin="{StaticResource CheckThickness18_0_0_0}" Style="{StaticResource EntranceActionStyle}" Padding="{StaticResource CheckThickness0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource CheckBrushA892C5}" Content="{Binding CopiesLabel, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasCopies, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"
                                         Command="{Binding JumpCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding DuplicateLink, RelativeSource={RelativeSource TemplatedParent}}" />
                             </WrapPanel>
@@ -147,6 +147,14 @@
                 <DataTrigger Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True"><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushE8E4DE}" /></DataTrigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsBundle" Value="True" /><Condition SourceName="FileSurface" Property="IsMouseOver" Value="True" /></MultiTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiTrigger>
                 <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsBundle, RelativeSource={RelativeSource Self}}" Value="True" /><Condition Binding="{Binding ContextMenu.IsOpen, ElementName=FileSurface}" Value="True" /></MultiDataTrigger.Conditions><Setter TargetName="FileSurface" Property="Background" Value="{StaticResource CheckBrushDED8D0}" /></MultiDataTrigger>
+                <Trigger Property="Metadata" Value="{x:Null}">
+                    <Setter TargetName="MetadataText" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="IgnoredLabel" Property="Margin" Value="{StaticResource CheckThickness0}" />
+                </Trigger>
+                <Trigger Property="Metadata" Value="">
+                    <Setter TargetName="MetadataText" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="IgnoredLabel" Property="Margin" Value="{StaticResource CheckThickness0}" />
+                </Trigger>
                 <Trigger Property="AnnotationTooltip" Value="{x:Null}"><Setter TargetName="AnnotationSurface" Property="ToolTipService.IsEnabled" Value="False" /></Trigger>
                 <Trigger Property="Annotation" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <Trigger Property="Annotation" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
@@ -277,8 +285,33 @@
 <Thickness x:Key="HealthRescanInset">12,0,0,0</Thickness>
 <Thickness x:Key="HealthRescanPadding">16,10</Thickness>
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
-<Thickness x:Key="HealthResultsListPadding">20,6,0,12</Thickness>
-<Thickness x:Key="HealthSelectionBarPadding">20,10,17,10</Thickness>
+<Thickness x:Key="HealthResultsListPadding">20,6,0,8</Thickness>
+<Thickness x:Key="HealthSelectionBarPadding">20,5,17,5</Thickness>
+<sys:Double x:Key="HealthSelectionBarHeight">38</sys:Double>
+<sys:Double x:Key="HealthSelectionActionHeight">26</sys:Double>
+<Thickness x:Key="HealthSelectionActionPadding">14,3</Thickness>
+<Thickness x:Key="HealthMultiSelectPadding">0,3</Thickness>
+<Thickness x:Key="HealthFilterChoiceMargin">0,4,14,4</Thickness>
+<sys:Double x:Key="HealthFilterMinColumnWidth">72</sys:Double>
+<Style x:Key="HealthSelectionBarStyle" TargetType="local:CheckSelectionBar">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Padding" Value="{StaticResource HealthSelectionBarPadding}" />
+    <Setter Property="BorderThickness" Value="{StaticResource HealthZeroInset}" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckSelectionBar">
+        <Border Height="{StaticResource HealthSelectionBarHeight}" Padding="{TemplateBinding Padding}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
+                <StackPanel Grid.Column="1" Margin="{StaticResource CheckThickness12_0_0_0}" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button x:Name="DeleteButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="删除" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness0_0_8_0}" />
+                    <Button x:Name="DisableButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="禁用" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" />
+                    <Button Content="忽略" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="忽略所选健康文件" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </ControlTemplate></Setter.Value></Setter>
+</Style>
 <Thickness x:Key="HealthEmptyDirSurfacePadding">12,6,10,6</Thickness>
 <Thickness x:Key="HealthTrayReferenceRowMargin">46,0,0,2</Thickness>
 <Style x:Key="HealthStatusActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
@@ -370,4 +403,129 @@
     </ControlTemplate></Setter.Value></Setter>
 </Style>
 <Thickness x:Key="ConflictOverviewActionInset">-9,0,0,0</Thickness>
+<Style x:Key="ConflictOverviewActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
+    <Setter Property="Content" Value="进入排查 →" />
+    <Setter Property="Margin" Value="{StaticResource ConflictOverviewActionInset}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBodyLarge}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+        </Border>
+    </ControlTemplate></Setter.Value></Setter>
+</Style>
+<SolidColorBrush x:Key="HealthScopeDividerBrush" Color="#ECE9E5" />
+<sys:Double x:Key="HealthScopeListMaxHeight">320</sys:Double>
+<sys:Double x:Key="HealthScopeActionMinWidth">72</sys:Double>
+<Thickness x:Key="HealthScopeFooterMargin">0,12,0,0</Thickness>
+<Thickness x:Key="HealthScopeActionGap">0,0,8,0</Thickness>
+<Thickness x:Key="HealthScopeActionPadding">16,7</Thickness>
+<Thickness x:Key="HealthScopeItemPadding">12,9</Thickness>
+<Thickness x:Key="HealthScopeFixedItemMargin">0,0,0,6</Thickness>
+<Thickness x:Key="HealthScopeCustomItemPadding">2,7</Thickness>
+<Thickness x:Key="HealthScopeCustomItemMargin">0,2,0,0</Thickness>
+<Thickness x:Key="HealthScopeCheckMargin">0,0,10,0</Thickness>
+<Thickness x:Key="HealthScopeInfoMargin">0,0,10,0</Thickness>
+<Thickness x:Key="HealthScopePathMargin">0,2,0,0</Thickness>
+<Thickness x:Key="HealthScopeChangePadding">6,4</Thickness>
+<Thickness x:Key="HealthScopeRemoveGap">4,0,0,0</Thickness>
+<Style x:Key="HealthScopeAddButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="Padding" Value="{StaticResource CheckThickness12_7}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+</Style>
+<Style x:Key="HealthScopeSecondaryActionStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="MinWidth" Value="{StaticResource HealthScopeActionMinWidth}" />
+    <Setter Property="Padding" Value="{StaticResource HealthScopeActionPadding}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+</Style>
+<Style x:Key="HealthScopePrimaryActionStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="MinWidth" Value="{StaticResource HealthScopeActionMinWidth}" />
+    <Setter Property="Padding" Value="{StaticResource HealthScopeActionPadding}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+</Style>
+<Style x:Key="HealthScopeChangeButtonStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
+    <Setter Property="Padding" Value="{StaticResource HealthScopeChangePadding}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentLightBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource HoverTextBrush}" /></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource HoverTextBrush}" /></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+    </Style.Triggers>
+</Style>
+<Style x:Key="HealthScopeRemoveButtonStyle" TargetType="Button" BasedOn="{StaticResource ConflictRowActionStyle}">
+    <Setter Property="Margin" Value="{StaticResource HealthScopeRemoveGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ToolTip" Value="移除" />
+    <Setter Property="AutomationProperties.Name" Value="移除检查文件夹" />
+    <Style.Triggers>
+        <DataTrigger Binding="{Binding CanRemove}" Value="False">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="IsEnabled" Value="False" />
+        </DataTrigger>
+    </Style.Triggers>
+</Style>
+<Style x:Key="HealthScopeCardStyle" TargetType="local:CheckScopeCard">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+        <Setter.Value>
+            <ControlTemplate TargetType="local:CheckScopeCard">
+                <ListBox x:Name="ConflictSourcesList" ItemsSource="{Binding Sources, RelativeSource={RelativeSource TemplatedParent}}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" Style="{StaticResource VirtualListBoxStyle}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="ScopeItemSurface" Padding="{StaticResource HealthScopeCustomItemPadding}"
+                                    Margin="{StaticResource HealthScopeCustomItemMargin}" Background="Transparent"
+                                    CornerRadius="{StaticResource CheckCornerRadius4}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Margin="{StaticResource HealthScopeCheckMargin}" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsEnabled}"
+                                              Visibility="{Binding CanToggle, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                              IsEnabled="{Binding CanEditSources, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="{StaticResource HealthScopeInfoMargin}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeBodyLarge}" Foreground="{StaticResource InkBrush}" FontWeight="Normal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding AvailabilityText}" Margin="{StaticResource HealthItemGap}" Foreground="{StaticResource WarningTextBrush}" FontSize="{StaticResource CheckSize10}" VerticalAlignment="Center" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" Margin="{StaticResource HealthScopePathMargin}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="更改" Style="{StaticResource HealthScopeChangeButtonStyle}"
+                                            Command="{Binding ChangePathCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="更改路径"
+                                            Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Grid.Column="3" Style="{StaticResource HealthScopeRemoveButtonStyle}"
+                                            Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}">
+                                        <Path Width="{StaticResource CheckSize12}" Height="{StaticResource CheckSize12}" Stretch="Uniform" IsHitTestVisible="False"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M2,2 L10,10 M10,2 L2,10" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsFixed}" Value="True">
+                                    <Setter TargetName="ScopeItemSurface" Property="Background" Value="{StaticResource CheckBrushEAE7E2}" />
+                                    <Setter TargetName="ScopeItemSurface" Property="Padding" Value="{StaticResource HealthScopeItemPadding}" />
+                                    <Setter TargetName="ScopeItemSurface" Property="Margin" Value="{StaticResource HealthScopeFixedItemMargin}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>
 </ResourceDictionary>

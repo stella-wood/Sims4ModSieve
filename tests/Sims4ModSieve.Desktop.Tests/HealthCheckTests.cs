@@ -273,8 +273,11 @@ public sealed class HealthCheckTests
     public Task HealthScopeUsesSharedCardAndRemovalStaysInDraftUntilConfirm() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
+        using var extraDir = new TempDirectory();
+        var extraPath = extraDir.CreateDirectory("Extra");
         var model = fixture.CreateModel();
         var original = model.ModsRoot;
+        model.ConflictSources.Add(new(extraPath, true));
         var dialog = new HealthScopeDialog(model);
         dialog.Show();
         try
@@ -285,14 +288,422 @@ public sealed class HealthCheckTests
             var draft = (HealthScopeDraft)dialog.DataContext;
             Assert.AreSame(draft.Sources, card.Sources);
             var mods = draft.Sources.Single(source => source.Kind == "Mods");
+            var tray = draft.Sources.Single(source => source.Kind == "Tray");
+            var extra = draft.Sources.Single(source => source.Kind == "其他文件夹");
+            Assert.IsFalse(mods.CanToggle);
+            Assert.IsFalse(mods.CanRemove);
+            Assert.IsFalse(tray.CanToggle);
+            Assert.IsFalse(tray.CanRemove);
             draft.RemoveCommand.Execute(mods);
-            Assert.IsNull(mods.Path);
-            Assert.IsFalse(mods.IsEnabled);
+            Assert.AreEqual(original, mods.Path);
+            Assert.IsTrue(extra.CanToggle);
+            Assert.IsTrue(extra.CanRemove);
+            draft.RemoveCommand.Execute(extra);
+            Assert.IsFalse(draft.Sources.Contains(extra));
+            Assert.IsTrue(model.ConflictSources.Any(source => source.Path == extraPath));
             Assert.AreEqual(original, model.ModsRoot);
             Assert.IsTrue(Directory.Exists(original));
         }
         finally { dialog.Close(); }
         Assert.AreEqual(original, model.ModsRoot);
+        Assert.IsTrue(model.ConflictSources.Any(source => source.Path == extraPath));
+    });
+
+    [TestMethod]
+    public Task ConflictOverviewOpenEntriesShareUnifiedActionStyleAndLabel() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var sharedStyle = Application.Current.FindResource("ConflictOverviewActionStyle");
+            var basic = Descendants<Button>(window).Single(button => button.IsVisible
+                && ReferenceEquals(button.Command, model.OpenConflictSectionCommand) && Equals(button.CommandParameter, "basic"));
+            var health = Descendants<Button>(window).Single(button => button.IsVisible
+                && ReferenceEquals(button.Command, model.OpenConflictSectionCommand) && Equals(button.CommandParameter, "health"));
+            Assert.AreSame(sharedStyle, basic.Style);
+            Assert.AreSame(sharedStyle, health.Style);
+            Assert.AreEqual("进入排查 →", basic.Content);
+            Assert.AreEqual("进入排查 →", health.Content);
+            Assert.AreEqual("进入健康性检查", AutomationProperties.GetName(health));
+            Save(window, "after-01-overview.png");
+            ((IInvokeProvider)new ButtonAutomationPeer(health).GetPattern(PatternInterface.Invoke)!).Invoke();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.IsConflictHealth);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public Task HealthSidebarStaysOnTrayWhenInteractingWithTrayRowsAndResumesOnScroll(bool animations) => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var missing = Enumerable.Range(1, 2).Select(index => new TrayReference(TrayReferenceKind.Clothing, 0x8000000000000000UL + (ulong)index, 1, false)).ToArray();
+        var entries = Enumerable.Range(1, 4)
+            .Select(index => new TrayEntry((ulong)index, $"027{index}", TrayEntryType.Household, missing, TrayReadStatus.Complete, null))
+            .ToArray();
+        var tray = TrayCcCheck.Compare("Tray", entries, new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var cacheIssue = new HealthIssue(HealthIssueGroup.Structure, "health-thumbnail-cache",
+            Path.Combine(fixture.Root, "localthumbcache.package"), "缩略图缓存偏大")
+        {
+            Kind = HealthIssueKind.ThumbnailCache, Severity = HealthIssueSeverity.NoEffect,
+            TargetKind = HealthTargetKind.File, Size = 26 * 1024 * 1024,
+        };
+        var archiveIssues = Enumerable.Range(0, 4).Select(index => new HealthIssue(HealthIssueGroup.Structure,
+            "health-unextracted-archive", Path.Combine(fixture.Root, $"archive_{index:D2}.zip"), "未解压压缩包")
+        {
+            Kind = HealthIssueKind.UnextractedArchive, Severity = HealthIssueSeverity.Risk,
+            TargetKind = HealthTargetKind.File,
+        });
+        var deepIssues = Enumerable.Range(0, 12).Select(index => new HealthIssue(HealthIssueGroup.Structure,
+            "health-package-too-deep", Path.Combine(fixture.Root, "人物", "美化人物", "拉杆合集", "滑块模组", $"slider_sample_{index:D2}.package"), "超出 1 层")
+        {
+            Kind = HealthIssueKind.ExcessiveDepth, Severity = HealthIssueSeverity.Risk,
+            TargetKind = HealthTargetKind.File, Depth = HealthCheckService.MaxPackageDepth + 1 + (index == 0 ? 3 : 0),
+        });
+        var session = new HealthResultSession { State = HealthRunState.Complete, HasCompletedScan = true };
+        session.ReplaceReport(new(deepIssues.Concat(archiveIssues).Append(cacheIssue).ToArray(), true) { Tray = tray }, new HashSet<string>());
+        session.ToggleExpanded(session.Rows.OfType<HealthGroupHeader>().First());
+        SetField(model, "healthSession", session);
+        var window = OpenWindow(model);
+        window.Height = 680;
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            Save(window, "after-02-file-rows.png");
+            var page = Descendants<HealthPage>(window).Single();
+            page.UseAnimationsOverride = animations;
+            var nav = (ListBox)page.FindName("HealthSectionNav");
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var viewport = ResultListViewport.Capture(list)!;
+
+            // 非 Tray 板块通用验证：视口顶部仍在「文件结构」时展开「下载与压缩包」组，侧栏应停在「下载与压缩包」。
+            var deepRow = model.HealthRows.OfType<HealthFindingRow>().Skip(7).First();
+            viewport.Restore(deepRow, 0);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+            var archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            var expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await Task.Delay(400);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // Tray 板块验证：先滚到底部展开 Tray 组，再让视口顶部露出「游戏缓存」并展开 Tray 条目，侧栏仍应停在「Tray 检测」。
+            viewport.Scroll.ScrollToEnd();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            var trayHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthTrayHeader);
+            var expandTray = Descendants<Button>(trayHeader).Single(button => button.Name == "ExpandButton");
+            expandTray.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandTray));
+            await Task.Delay(400);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            var cacheSection = model.HealthRows.OfType<HealthSectionHeader>().Single(header => header.Title == "游戏缓存");
+            viewport.Restore(cacheSection, 0);
+            await WpfTestHost.LayoutAsync(window);
+            var entryTitle = Descendants<Button>(list).First(button => button.Name == "TrayEntryTitle");
+            entryTitle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, entryTitle));
+            await Task.Delay(400);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("Tray 检测", ((HealthSectionLink)nav.SelectedItem).Title);
+            Save(window, "after-03-tray-sidebar.png");
+
+            // 用户滚动回顶部后应恢复按视口跟随。
+            viewport.Scroll.ScrollToTop();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthSidebarUnpinsWhenResultsAreReplacedByRescanOrFilter() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = Enumerable.Range(0, 14)
+            .Select(index => new HealthFile(Path.Combine(fixture.Root, "A", "B", "C", "D", "E", "F", $"deep-{index:D2}.package")))
+            .Concat(Enumerable.Range(0, 6).Select(index => new HealthFile(Path.Combine(fixture.Root, $"archive-{index:D2}.zip"))))
+            .ToArray();
+        fixture.Packages.Issues = [new(PackageReadIssueCode.MagicMismatch, PackageConflictScanIssueStage.IndexRead,
+            Path.Combine(fixture.Root, "broken.package"), "")];
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        window.Height = 460;
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            page.UseAnimationsOverride = false;
+            var nav = (ListBox)page.FindName("HealthSectionNav");
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var viewport = ResultListViewport.Capture(list)!;
+
+            // 先展开「下载与压缩包」把侧栏钉住，而视口顶部仍在「文件结构」。
+            var archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            var expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // 整份结果因重新扫描被替换后，侧栏钉子应自动松开，回到视口顶部板块。
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            // 再次钉住「下载与压缩包」，然后通过切换「显示已忽略」和评级筛选整份替换结果，侧栏钉子同样应松开。
+            archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            model.ToggleShowIgnoredHealthCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("文件结构", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            archiveHeader = Descendants<CheckGroupHeader>(list).Single(header => header.DataContext is HealthGroupHeader { Title: "未解压压缩包" });
+            expandArchive = Descendants<Button>(archiveHeader).Single(button => button.Name == "ExpandButton");
+            expandArchive.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, expandArchive));
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
+
+            model.SelectHealthSeverity(HealthIssueSeverity.Abnormal);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("无法读取", ((HealthSectionLink)nav.SelectedItem).Title);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthScopeDialogProvidesAddChangeRemoveConfirmAndCancelActions() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var tray = Path.Combine(fixture.Root, "Tray");
+        Directory.CreateDirectory(tray);
+        var model = new MainWindowViewModel(fixture.Duplicates, new FolderPicker(),
+            new SettingsStore(new(fixture.Root, []) { TrayRoot = tray }),
+            packageConflictScanner: fixture.Packages, scriptModuleScanner: fixture.Scripts,
+            resourceContentComparer: fixture.Comparer, modDisableService: fixture.Disabled);
+        var dialog = new HealthScopeDialog(model);
+        dialog.Show();
+        try
+        {
+            await WpfTestHost.LayoutAsync(dialog);
+            Assert.AreEqual(WindowStyle.SingleBorderWindow, dialog.WindowStyle);
+            Assert.AreEqual("检查范围", dialog.Title);
+            var addButton = Descendants<Button>(dialog).Single(button => button.IsVisible && AutomationProperties.GetName(button) == "添加检查文件夹");
+            var changeButtons = Descendants<Button>(dialog).Where(button => button.IsVisible && AutomationProperties.GetName(button) == "更改路径").ToArray();
+            var removeButtons = Descendants<Button>(dialog).Where(button => button.IsVisible && AutomationProperties.GetName(button) == "移除检查文件夹").ToArray();
+            var visibleChecks = Descendants<CheckBox>(dialog).Where(box => box.IsVisible).ToArray();
+            var cancelButton = Descendants<Button>(dialog).Single(button => button.IsVisible && button.IsCancel);
+            var confirmButton = Descendants<Button>(dialog).Single(button => button.IsVisible && button.IsDefault);
+            Assert.AreEqual(2, changeButtons.Length);
+            Assert.AreEqual(0, removeButtons.Length, "固定的 Mods 与 Tray 不应显示移除按钮");
+            Assert.AreEqual(0, visibleChecks.Length, "固定的 Mods 与 Tray 不应显示勾选框");
+            // Mods 与 Tray 应贴靠列表卡片上方，下方留出空白再衔接底部按钮。
+            var items = Descendants<ListBoxItem>(dialog).Where(item => item.IsVisible).ToArray();
+            Assert.AreEqual(2, items.Length);
+            var lastItemBottom = items[^1].TranslatePoint(new Point(0, items[^1].ActualHeight), dialog).Y;
+            var footerTop = addButton.TranslatePoint(new Point(0, 0), dialog).Y;
+            Assert.IsTrue(footerTop - lastItemBottom > 40, "Mods 与 Tray 下方应留出空白再衔接底部操作按钮");
+            Save(dialog, "after-04-scope-dialog.png");
+
+            // 新添加的其他文件夹仍保留勾选框、更改与移除按钮。
+            using var extra = new TempDirectory();
+            ((HealthScopeDraft)dialog.DataContext).Sources.Add(new("其他文件夹", extra.CreateDirectory("Extra"), true));
+            await WpfTestHost.LayoutAsync(dialog);
+            changeButtons = Descendants<Button>(dialog).Where(button => button.IsVisible && AutomationProperties.GetName(button) == "更改路径").ToArray();
+            removeButtons = Descendants<Button>(dialog).Where(button => button.IsVisible && AutomationProperties.GetName(button) == "移除检查文件夹").ToArray();
+            visibleChecks = Descendants<CheckBox>(dialog).Where(box => box.IsVisible).ToArray();
+            Assert.AreEqual(3, changeButtons.Length);
+            Assert.AreEqual(1, removeButtons.Length);
+            Assert.AreEqual(1, visibleChecks.Length);
+            foreach (var button in new[] { addButton, cancelButton, confirmButton }.Concat(changeButtons).Concat(removeButtons))
+            {
+                foreach (var point in new[] { new Point(1, 1), new Point(button.ActualWidth - 1, button.ActualHeight - 1) })
+                    Assert.IsTrue(button.InputHitTest(point) is DependencyObject hit && (ReferenceEquals(hit, button) || button.IsAncestorOf(hit)));
+            }
+            Assert.IsTrue(removeButtons.SelectMany(Descendants<System.Windows.Shapes.Path>).All(path => !path.IsHitTestVisible));
+            Save(dialog, "after-04-scope-dialog-with-extra.png");
+            cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WpfTestHost.LayoutAsync(dialog);
+        }
+        finally { if (dialog.IsVisible) dialog.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthSelectionBarKeepsFixedHeightAcrossMultiSelectAndPlacesToggleAtBottomLeft() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        fixture.Packages.Files = Enumerable.Range(0, 6)
+            .Select(index => new HealthFile(Path.Combine(fixture.Root, "A", "B", "C", "D", "E", "F", $"deep-{index:D2}.package")))
+            .ToArray();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        window.Height = 560;
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().First());
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var bar = (CheckSelectionBar)page.FindName("HealthSelectionBar");
+            var toggle = (System.Windows.Controls.Primitives.ToggleButton)page.FindName("HealthMultiSelectButton");
+
+            Assert.IsTrue(bar.IsVisible);
+            Assert.IsTrue(toggle.IsVisible);
+            Assert.IsTrue(bar.IsAncestorOf(toggle));
+            var barHeightBefore = bar.ActualHeight;
+            var listHeightBefore = list.ActualHeight;
+            var toggleTopLeft = toggle.TranslatePoint(new Point(0, 0), page);
+            var listBottomLeft = list.TranslatePoint(new Point(0, list.ActualHeight), page);
+            Assert.IsTrue(toggleTopLeft.Y >= listBottomLeft.Y - 1, "多选按钮应位于结果区底部");
+            Assert.IsTrue(toggleTopLeft.X < page.ActualWidth / 2, "多选按钮应位于结果区左下角");
+            Save(window, "after-05-bottom-bar-normal.png");
+
+            ((IToggleProvider)new ToggleButtonAutomationPeer(toggle).GetPattern(PatternInterface.Toggle)!).Toggle();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.IsHealthMultiSelect);
+            Assert.AreEqual(barHeightBefore, bar.ActualHeight, 0.5, "切换多选时底栏高度不应跳动");
+            Assert.AreEqual(listHeightBefore, list.ActualHeight, 0.5, "切换多选时列表高度不应跳动");
+            Save(window, "after-05-bottom-bar-multiselect.png");
+
+            ((IToggleProvider)new ToggleButtonAutomationPeer(toggle).GetPattern(PatternInterface.Toggle)!).Toggle();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(model.IsHealthMultiSelect);
+            Assert.AreEqual(barHeightBefore, bar.ActualHeight, 0.5, "退出多选时底栏高度不应跳动");
+            Assert.AreEqual(listHeightBefore, list.ActualHeight, 0.5, "退出多选时列表高度不应跳动");
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthFilterPopupExpandsDownRightAndAppliesDualDimensionLogic() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var broken = Path.Combine(fixture.Root, "bad.package");
+        var archive = Path.Combine(fixture.Root, "archive.zip");
+        var unsupported = Path.Combine(fixture.Root, "unsupported.package");
+        var deepScript = Path.Combine(fixture.Root, "a", "b", "deep.ts4script");
+        var deepPackage = Path.Combine(fixture.Root, "a", "b", "c", "d", "e", "f", "deep.package");
+        var missing = new[] { new TrayReference(TrayReferenceKind.Clothing, 0x8000000000000001UL, 1, false) };
+        var entries = new[] { new TrayEntry(1UL, "0271", TrayEntryType.Household, missing, TrayReadStatus.Complete, null) };
+        var tray = TrayCcCheck.Compare("Tray", entries, new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var issues = new[]
+        {
+            new HealthIssue(HealthIssueGroup.Structure, "health-script-too-deep", deepScript, "超出 1 层")
+            { Kind = HealthIssueKind.ExcessiveDepth, Severity = HealthIssueSeverity.Abnormal, TargetKind = HealthTargetKind.File, Depth = 2 },
+            new HealthIssue(HealthIssueGroup.Structure, "health-package-too-deep", deepPackage, "超出 1 层")
+            { Kind = HealthIssueKind.ExcessiveDepth, Severity = HealthIssueSeverity.Risk, TargetKind = HealthTargetKind.File, Depth = 6 },
+            new HealthIssue(HealthIssueGroup.ReadStatus, "magic-mismatch", broken, "文件损坏")
+            { Kind = HealthIssueKind.DamagedFile, Severity = HealthIssueSeverity.Abnormal, TargetKind = HealthTargetKind.File },
+            new HealthIssue(HealthIssueGroup.ReadStatus, "unsupported-version", unsupported, "版本不支持")
+            { Kind = HealthIssueKind.ReadIncomplete, Severity = HealthIssueSeverity.Incomplete, TargetKind = HealthTargetKind.File },
+            new HealthIssue(HealthIssueGroup.Structure, "health-unextracted-archive", archive, "未解压压缩包")
+            { Kind = HealthIssueKind.UnextractedArchive, Severity = HealthIssueSeverity.Risk, TargetKind = HealthTargetKind.File },
+            new HealthIssue(HealthIssueGroup.Structure, "health-thumbnail-cache", Path.Combine(fixture.Root, "localthumbcache.package"), "缓存偏大")
+            { Kind = HealthIssueKind.ThumbnailCache, Severity = HealthIssueSeverity.NoEffect, TargetKind = HealthTargetKind.File, Size = 26 * 1024 * 1024 },
+        };
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var session = new HealthResultSession { State = HealthRunState.Complete, HasCompletedScan = true };
+        session.ReplaceReport(new(issues, true) { Tray = tray }, new HashSet<string>());
+        SetField(model, "healthSession", session);
+        var window = OpenWindow(model);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var popup = (CheckFilterPopup)page.FindName("HealthFilterPopup");
+            Assert.IsTrue(popup.ExpandRight, "健康检查筛选弹层应向右下展开");
+            var placements = popup.CustomPopupPlacementCallback!(new Size(260, 180), new Size(24, 24), new Point());
+            Assert.AreEqual(0d, placements[0].Point.X, 0.01);
+            Assert.AreEqual(24d, placements[0].Point.Y, 0.01);
+
+            popup.IsOpen = true;
+            await WpfTestHost.LayoutAsync(window);
+            if (popup.Child is FrameworkElement popupSurface) Save(window, "after-06-filter-popup.png", popupSurface);
+
+            async Task ToggleChoice(string name)
+            {
+                popup.IsOpen = true;
+                await WpfTestHost.LayoutAsync(window);
+                var box = Descendants<CheckBox>(popup.Child).Single(candidate => candidate.Name == name);
+                ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)!).Toggle();
+                await WpfTestHost.LayoutAsync(window);
+            }
+
+            string[] SectionTitles() => model.HealthRows.OfType<HealthSectionHeader>().Select(section => section.Title).ToArray();
+            string[] GroupTitles() => model.HealthRows.OfType<HealthGroupHeader>().Select(header => header.Title).ToArray();
+
+            Assert.IsTrue(model.IncludeAllHealthSeverities);
+            Assert.IsTrue(model.IncludeAllHealthSections);
+            Assert.IsFalse(model.HasActiveHealthFilter);
+            CollectionAssert.AreEqual(new[] { "文件结构", "无法读取", "下载与压缩包", "游戏缓存", "Tray 检测" }, SectionTitles());
+
+            // 选中「下载与压缩包」中的一个文件，验证按板块隐藏后会自动取消勾选。
+            model.IsHealthMultiSelect = true;
+            model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Title == "未解压压缩包"));
+            model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(row => row.Issue.Path == archive), true);
+            Assert.AreEqual(1, model.HealthSelectedCount);
+
+            // 取消「全部板块」应清空结果，单独勾选「文件结构」只保留文件结构板块。
+            await ToggleChoice("HealthAllSectionFilter");
+            Assert.IsFalse(model.IncludeAllHealthSections);
+            Assert.IsTrue(model.HasActiveHealthFilter);
+            Assert.AreEqual(0, model.HealthRows.Count);
+            Assert.AreEqual(0, model.HealthSelectedCount);
+
+            await ToggleChoice("HealthStructureSectionFilter");
+            CollectionAssert.AreEqual(new[] { "文件结构" }, SectionTitles());
+            CollectionAssert.AreEqual(new[] { "脚本层级过深", "package 层级过深" }, GroupTitles());
+            Assert.IsTrue(model.HealthSections.Single(link => link.Title == "文件结构").IsAvailable);
+            Assert.IsFalse(model.HealthSections.Single(link => link.Title == "无法读取").IsAvailable);
+
+            // 评级与板块取交集：仅勾选「异常」+「文件结构」，只留「脚本层级过深」。
+            await ToggleChoice("HealthAllSeverityFilter");
+            Assert.AreEqual(0, model.HealthRows.Count);
+            await ToggleChoice("HealthAbnormalSeverityFilter");
+            CollectionAssert.AreEqual(new[] { "文件结构" }, SectionTitles());
+            CollectionAssert.AreEqual(new[] { "脚本层级过深" }, GroupTitles());
+
+            // 同类内取并集 + Tray 与评级取交集：加上「Tray 检测」但在仅「异常」下 Tray 不出现；加上「有隐患」后两者同时出现。
+            await ToggleChoice("HealthTraySectionFilter");
+            CollectionAssert.AreEqual(new[] { "文件结构" }, SectionTitles());
+            await ToggleChoice("HealthRiskSeverityFilter");
+            CollectionAssert.AreEqual(new[] { "文件结构", "Tray 检测" }, SectionTitles());
+            CollectionAssert.AreEqual(new[] { "脚本层级过深", "package 层级过深" }, GroupTitles());
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayHeader>().Any());
+
+            // 全部恢复后「全部」复选框自动勾选且活跃筛选标志清除。
+            await ToggleChoice("HealthAllSeverityFilter");
+            await ToggleChoice("HealthAllSectionFilter");
+            Assert.IsTrue(model.IncludeAllHealthSeverities);
+            Assert.IsTrue(model.IncludeAllHealthSections);
+            Assert.IsFalse(model.HasActiveHealthFilter);
+            CollectionAssert.AreEqual(new[] { "文件结构", "无法读取", "下载与压缩包", "游戏缓存", "Tray 检测" }, SectionTitles());
+        }
+        finally { window.Close(); }
     });
 
     [TestMethod]
@@ -853,10 +1264,9 @@ public sealed class HealthCheckTests
             dialog.Show();
             await WpfTestHost.LayoutAsync(dialog);
             var checkbox = Descendants<CheckBox>(dialog).Single(control => AutomationProperties.GetName(control) == "Tray");
-            Assert.IsTrue(checkbox.IsVisible);
-            ((IToggleProvider)new CheckBoxAutomationPeer(checkbox).GetPattern(PatternInterface.Toggle)!).Toggle();
-            Descendants<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.IsFalse(model.CheckTrayInHealth);
+            Assert.IsFalse(checkbox.IsVisible);
+            dialog.Close();
+            model.CheckTrayInHealth = false;
             await model.StartHealthScanCommand.ExecuteAsync();
             Assert.IsNull(model.HealthReport!.Tray);
             Assert.IsTrue(File.Exists(household) && File.Exists(mod + ".off"));
@@ -1197,16 +1607,19 @@ public sealed class HealthCheckTests
         HealthGroupHeader[] Headers() => model.HealthRows.OfType<HealthGroupHeader>().ToArray();
         async Task Click(string name)
         {
-            System.Windows.Controls.Primitives.ButtonBase button;
             if (name.EndsWith("SeverityFilter", StringComparison.Ordinal))
             {
                 var page = Descendants<HealthPage>(window).Single();
                 var popup = (System.Windows.Controls.Primitives.Popup)page.FindName("HealthFilterPopup");
                 popup.IsOpen = true;
                 await WpfTestHost.LayoutAsync(window);
-                button = Descendants<RadioButton>(popup.Child).Single(candidate => candidate.Name == name);
+                var box = Descendants<CheckBox>(popup.Child).Single(candidate => candidate.Name == name);
+                Assert.IsTrue(box.IsVisible && box.IsEnabled);
+                ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)!).Toggle();
+                await WpfTestHost.LayoutAsync(window);
+                return;
             }
-            else button = Descendants<Button>(window).First(candidate => candidate.Name == name
+            var button = Descendants<Button>(window).First(candidate => candidate.Name == name
                 && candidate.DataContext is HealthGroupHeader);
             Assert.IsTrue(button.IsVisible && button.IsEnabled);
             button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
@@ -1223,6 +1636,8 @@ public sealed class HealthCheckTests
         foreach (var (tab, indices) in new[] { ("HealthRiskSeverityFilter", new[] { 3, 4 }), ("HealthNoEffectSeverityFilter", new[] { 5 }),
             ("HealthIncompleteSeverityFilter", new[] { 6 }), ("HealthAbnormalSeverityFilter", new[] { 2, 1 }) })
         {
+            model.IncludeAllHealthSeverities = false;
+            await WpfTestHost.LayoutAsync(window);
             await Click(tab);
             CollectionAssert.AreEqual(indices, Headers().Select(header => header.GroupIndex).ToArray());
         }

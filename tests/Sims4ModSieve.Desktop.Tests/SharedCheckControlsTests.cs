@@ -41,6 +41,27 @@ public sealed class SharedCheckControlsTests
     });
 
     [TestMethod]
+    public Task SharedFileRowCollapsesEmptyMetadataAndKeepsNonEmptyMetadataVisible() => WpfTestHost.RunAsync(async () =>
+    {
+        var target = new { Selection = new ConflictSelectionCell(), IsIgnored = false };
+        var row = new CheckFileRow { DataContext = target, Title = "deep.package", FilePath = @"C:\Mods\deep.package",
+            DisplayPath = @"C:\Mods\deep.package", Metadata = "", HasRelationships = false };
+        var window = new Window { Content = row, Width = 600, Height = 200 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var metadata = Descendants<TextBlock>(row).Single(text => text.Name == "MetadataText");
+            Assert.AreEqual(Visibility.Collapsed, metadata.Visibility);
+            row.Metadata = "2026-12-08 · 12 KB";
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(Visibility.Visible, metadata.Visibility);
+            Assert.AreEqual("2026-12-08 · 12 KB", metadata.Text);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public Task SharedGroupHeaderKeepsExpandAndSelectionSenders() => WpfTestHost.RunAsync(async () =>
     {
         var target = new { Selection = new ConflictSelectionCell(), IsExpanded = false, ExpandName = "展开测试组", Key = "test", IsIgnored = false };
@@ -119,5 +140,19 @@ public sealed class SharedCheckControlsTests
             Assert.AreEqual(path, text.Text);
         }
         finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task FilterPopupPlacementRespectsExpandRight() => WpfTestHost.RunAsync(() =>
+    {
+        var popup = new CheckFilterPopup();
+        var defaultPlacement = popup.CustomPopupPlacementCallback!(new Size(220, 140), new Size(24, 24), new Point());
+        Assert.AreEqual(-196d, defaultPlacement[0].Point.X, 0.01);
+        Assert.AreEqual(24d, defaultPlacement[0].Point.Y, 0.01);
+        popup.ExpandRight = true;
+        var rightPlacement = popup.CustomPopupPlacementCallback!(new Size(220, 140), new Size(24, 24), new Point());
+        Assert.AreEqual(0d, rightPlacement[0].Point.X, 0.01);
+        Assert.AreEqual(24d, rightPlacement[0].Point.Y, 0.01);
+        return Task.CompletedTask;
     });
 }

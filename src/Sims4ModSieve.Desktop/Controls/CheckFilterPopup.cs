@@ -6,6 +6,15 @@ namespace Sims4ModSieve.Desktop;
 
 public class CheckFilterPopup : Popup
 {
+    public static readonly DependencyProperty ExpandRightProperty = DependencyProperty.Register(
+        nameof(ExpandRight), typeof(bool), typeof(CheckFilterPopup), new PropertyMetadata(false));
+
+    public bool ExpandRight
+    {
+        get => (bool)GetValue(ExpandRightProperty);
+        set => SetValue(ExpandRightProperty, value);
+    }
+
     private Window? owner;
     private UIElement? target;
 
@@ -15,7 +24,7 @@ public class CheckFilterPopup : Popup
         StaysOpen = true;
         AllowsTransparency = true;
         CustomPopupPlacementCallback = (popupSize, targetSize, _) =>
-            [new CustomPopupPlacement(new Point(targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal)];
+            [new CustomPopupPlacement(new Point(ExpandRight ? 0 : targetSize.Width - popupSize.Width, targetSize.Height), PopupPrimaryAxis.Horizontal)];
         Opened += OnOpened;
         Closed += OnClosed;
     }
