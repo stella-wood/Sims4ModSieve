@@ -96,6 +96,7 @@
     ],
     "guardedBy": [
       "HealthCheckTests.HealthStartAndRescanFollowSessionLifecycle",
+      "CliReadOnlyTests.HealthCommandReportsEmptyAndDamagedPackagesWithoutChangingFiles",
       "HealthCheckTests.HealthBatchDeleteKeepsChangedFileSelectedAndUndoRestoresOnlySuccessfulFiles",
       "WindowsRecycleBinIntegrationTests.NestedEmptyDirectoryRoundTripsExactRecycleEntryAndRejectsRestoreCollisions"
     ],
