@@ -242,6 +242,19 @@ jobs:
           }
           ./eng/test-installer.ps1 -ReviewUi @upgradeArguments
 
+      - name: Upload installer test logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-test-logs
+          path: |
+            artifacts/installer-tests/**/*.log
+            artifacts/installer-tests/**/*.txt
+            artifacts/installer-tests/**/*.json
+            artifacts/installer-tests/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload installer and hash
         uses: actions/upload-artifact@v7
         with:
