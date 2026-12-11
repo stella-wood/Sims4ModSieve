@@ -132,7 +132,9 @@ internal sealed class CliFileCommands(DuplicateSettingsStore settings, IRecycleB
 
         if (parameterError) return 2;
         if (!HasFailures()) return 0;
-        return command == "list-disabled" ? 1 : 3;
+        if (command != "list-disabled") return 3;
+        // 账本整体读不了、一条也没列出来：命令没跑完（4）；列出了但有条目要注意：有发现（1）。
+        return errors.Count > 0 && !targets.Any(target => target.Status == "listed") ? 4 : 1;
     }
 
     private async Task ProcessAsync(string command, Options options, List<Target> targets, List<string> errors)
