@@ -649,6 +649,25 @@ public sealed class CliFileCommandsTests
 
     private static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
 
+    [TestMethod]
+    public async Task ListDisabledReturnsExecutionFailureWhenLedgerCannotBeRead()
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var known = temp.WriteFile("Mods/known.package", "known");
+        settings.Save(new(Path.GetDirectoryName(known)!, []));
+        new ModDisableService(settings.DataDirectory).Disable([known]);
+        Assert.AreEqual(0, (await Run(settings, null, ["list-disabled"])).ExitCode);
+
+        using (File.Open(Path.Combine(settings.DataDirectory, "disabled-mods.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var locked = await Run(settings, null, ["list-disabled"]);
+            Assert.AreEqual(4, locked.ExitCode);
+            Assert.AreEqual(0, locked.Files.Count);
+            Assert.IsGreaterThan(0, locked.Json["errors"]!.AsArray().Count);
+        }
+    }
+
     private static async Task<RunResult> Run(DuplicateSettingsStore settings, IRecycleBinAdapter? bin, string[] args,
         string? application = null)
     {

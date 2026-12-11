@@ -149,7 +149,7 @@ Sims4ModSieve.Cli.exe recycle --path "D:\Mods\副本.package" --expect-sha256 "<
 Sims4ModSieve.Cli.exe recycle --path "D:\Mods\a.package" --expect-sha256 "<a 的 SHA-256>" --path "D:\Mods\b.package" --expect-sha256 "<b 的 SHA-256>" --apply --json -
 ```
 
-执行结果看 JSON 里的 `files` 和 `errors`。退出码 `3` 表示至少有一个没处理成功，其他的可能已经完成了，逐个看 `files` 里每个文件的状态。
+执行结果看 JSON 里的 `files` 和 `errors`。退出码 `3` 表示至少有一个没处理成功，其他的可能已经完成了，逐个看 `files` 里每个文件的状态。`list-disabled` 不用 `3`：账本读不了、一条也没列出时是 `4`，列出了但有条目带 `messages` 时是 `1`。
 
 ## 5. 收尾
 
