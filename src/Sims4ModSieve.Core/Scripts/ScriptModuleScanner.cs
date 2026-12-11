@@ -120,7 +120,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             archiveTiming.Entries = archiveTiming.ObservedEntries;
             archiveTiming.ProcessedBytes = budget.ConsumedBytes;
             archiveTiming.SkippedFiles = outcomes.Count(outcome => outcome.Modules is null);
-            archiveTiming.FailedEntries = outcomes.Sum(outcome => (long)(outcome.Modules?.Count(module => module.Issue is not null) ?? 0));
+            archiveTiming.FailedEntries = outcomes.Sum(outcome => (long)(outcome.Modules?.Count(module => module.Issue is not null
+                && module.Issue.Code != ScriptArchiveIssueCode.PycPythonMismatch) ?? 0));
         }
         archiveTiming?.Dispose();
         using var groupingTiming = ScanPerformance.Measure("脚本 · 模块名比较、分组和生成报告");
@@ -132,6 +133,7 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             archivePaths.Length));
 
         var issues = sourceIssues.Select(FromScanIssue).ToList();
+        var healthIssues = new List<ScriptArchiveIssue>();
         var incomplete = new List<string>();
         var occurrences = new List<ScriptModuleOccurrence>();
         var inventories = new List<ScriptArchiveInventory>();
@@ -140,18 +142,21 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             cancellationToken.ThrowIfCancellationRequested();
             var path = archivePaths[index];
             var outcome = outcomes[index];
-            issues.AddRange(outcome.Issues);
+            issues.AddRange(outcome.Issues.Where(issue => issue.Code != ScriptArchiveIssueCode.PycPythonMismatch));
+            healthIssues.AddRange(outcome.Issues.Where(issue => issue.Code == ScriptArchiveIssueCode.PycPythonMismatch));
             if (outcome.Modules is null)
             {
                 incomplete.Add(path);
                 continue;
             }
 
+            // A module the game cannot load cannot collide with a loadable module.
+            var modules = outcome.Modules.Where(module => module.Issue?.Code != ScriptArchiveIssueCode.PycPythonMismatch).ToArray();
             var sourceIds = SourceFileDiscovery.SourceIdsFor(path, validSources);
             inventories.Add(new(path, outcome.Stamp,
-                ReadOnlyLists.Freeze(outcome.Modules.Select(module => module.Entry.ModuleName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)))
+                ReadOnlyLists.Freeze(modules.Select(module => module.Entry.ModuleName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)))
                 { EntryCount = outcome.EntryCount });
-            occurrences.AddRange(outcome.Modules.Select(module => new ScriptModuleOccurrence(
+            occurrences.AddRange(modules.Select(module => new ScriptModuleOccurrence(
                 module.Entry.ModuleName,
                 path,
                 outcome.Stamp,
@@ -176,7 +181,11 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             occurrences.Select(occurrence => occurrence.ModuleName).Distinct(StringComparer.Ordinal).Count(),
             collisions,
             OrderIssues(issues),
-            budget.ConsumedBytes) { ArchiveInventories = ReadOnlyLists.Freeze(inventories) };
+            budget.ConsumedBytes)
+        {
+            ArchiveInventories = ReadOnlyLists.Freeze(inventories),
+            HealthIssues = OrderIssues(healthIssues),
+        };
 
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new ScriptModuleScanProgress(
@@ -277,6 +286,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ModuleResult? result = null;
+                ModuleResult? pythonMismatch = null;
+                var allCandidatesRejected = true;
                 foreach (var candidate in candidates.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -285,6 +296,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                         && other.Entry.Format == ScriptModuleFormat.Source);
                     using var hasher = new ScriptModuleContentHasher(candidate.Entry.Format, source?.Value.DosTimestamp);
                     long length;
+                    // An unreadable candidate prevents confirming that every fallback is rejected.
+                    allCandidatesRejected = false;
                     try
                     {
                         length = await directory.ReadEntryAsync(stream, candidate.Value, limits, budget,
@@ -315,11 +328,15 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                     }
 
                     result = ModuleResult.Failed(candidate.Entry, Issue(content.IssueCode!,
-                        ScriptArchiveIssueStage.Entry, path, "无法确认这个字节码模块可用于比较。",
+                        ScriptArchiveIssueStage.Entry, path, content.IssueCode == ScriptArchiveIssueCode.PycPythonMismatch
+                            ? content.Detail! : "无法确认这个字节码模块可用于比较。",
                         entryName: candidate.Entry.EntryName, detail: content.Detail));
                     if (content.Disposition != ScriptPycDisposition.TryNextCandidate) break;
+                    allCandidatesRejected = true;
+                    if (content.IssueCode == ScriptArchiveIssueCode.PycPythonMismatch) pythonMismatch ??= result;
                 }
 
+                if (allCandidatesRejected && pythonMismatch is not null) result = pythonMismatch;
                 if (result is not null)
                 {
                     modules.Add(result);

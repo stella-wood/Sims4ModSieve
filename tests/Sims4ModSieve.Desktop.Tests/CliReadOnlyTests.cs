@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -200,6 +201,79 @@ public sealed class CliReadOnlyTests
         CollectionAssert.AreEquivalent(before.Keys.ToArray(), Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
         foreach (var (path, hash) in before)
             CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(path)), path);
+    }
+
+    [TestMethod]
+    [DataRow("scan-scripts", false)]
+    [DataRow("scan-conflicts", false)]
+    [DataRow("scan-duplicates", false)]
+    [DataRow("check-health", false)]
+    [DataRow("scan-scripts", true)]
+    [DataRow("scan-conflicts", true)]
+    [DataRow("scan-duplicates", true)]
+    [DataRow("check-health", true)]
+    public async Task PythonMismatchIsOnlyReportedByHealthCommand(string command, bool unknown)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        using (var zip = ZipFile.Open(Path.Combine(mods, "a.ts4script"), ZipArchiveMode.Create))
+        {
+            var bytes = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, unknown ? 0x0A0DFFFFu : 0x0A0D0DCBu);
+            using var entry = zip.CreateEntry("m.pyc").Open();
+            entry.Write(bytes);
+        }
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+
+        var scan = await Run(settings, command, command == "check-health" ? "--mods-root" : "--source", mods, "--json", "-");
+
+        Assert.AreEqual(command == "check-health" ? 1 : 0, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var root = json.RootElement;
+        if (command != "check-health")
+        {
+            Assert.AreEqual(0, root.GetProperty("groups").GetArrayLength());
+            Assert.AreEqual(0, root.GetProperty("issues").GetArrayLength());
+            Assert.AreEqual(0, root.GetProperty("issueCount").GetInt32());
+            Assert.AreEqual(0, root.GetProperty("incompleteCount").GetInt32());
+            Assert.IsFalse(scan.Output.Contains("script-pyc-python-mismatch", StringComparison.Ordinal));
+            return;
+        }
+        var section = root.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "read_status");
+        Assert.AreEqual("无法读取", Read(section, "title"));
+        var issue = section.GetProperty("issues").EnumerateArray().Single();
+        Assert.AreEqual("script-pyc-python-mismatch", Read(issue, "code"));
+        Assert.AreEqual(unknown ? "Python 版本不符，游戏无法加载此脚本" : "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", Read(issue, "message"));
+        Assert.AreEqual("script_not_loadable", Read(issue, "kind"));
+        Assert.AreEqual("abnormal", Read(issue, "severity"));
+        Assert.AreEqual("confirmed", Read(issue, "certainty"));
+        Assert.IsFalse(issue.TryGetProperty("pythonVersion", out _));
+    }
+
+    [TestMethod]
+    public async Task HealthPythonMismatchSortsAfterDamageBeforeRisk()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Mods/z-broken.package", "broken");
+        temp.WriteFile("Mods/a-download.part", "pending");
+        using (var zip = ZipFile.Open(Path.Combine(mods, "m.ts4script"), ZipArchiveMode.Create))
+        {
+            var bytes = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, 0x0A0D0DCBu);
+            using var entry = zip.CreateEntry("m.pyc").Open();
+            entry.Write(bytes);
+        }
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+
+        var scan = await Run(settings, "check-health", "--mods-root", mods, "--json", "-", "--limit", "2");
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var issues = json.RootElement.GetProperty("sections").EnumerateArray()
+            .SelectMany(section => section.GetProperty("issues").EnumerateArray()).ToArray();
+        CollectionAssert.AreEqual(new[] { "damaged_file", "script_not_loadable" }, issues.Select(issue => Read(issue, "kind")).ToArray());
+        StringAssert.Contains(scan.Error, "无法读取 2 项");
     }
 
     [TestMethod]

@@ -91,13 +91,16 @@ internal sealed class HealthResultSession
             else groupedIssues.Add(issue);
         }
         foreach (var group in groupedIssues.GroupBy(issue => (issue.Severity, issue.Kind))
-            .OrderBy(group => group.Key.Severity).ThenBy(group => group.Key.Kind))
+            .OrderBy(group => group.Key.Severity)
+            .ThenBy(group => group.Key.Kind == HealthIssueKind.ScriptNotLoadable ? HealthIssueKind.DamagedFile : group.Key.Kind)
+            .ThenBy(group => group.Key.Kind))
         {
             var title = group.Key switch
             {
                 (HealthIssueSeverity.Abnormal, HealthIssueKind.ExcessiveDepth) => "脚本层级过深",
                 (HealthIssueSeverity.Risk, HealthIssueKind.ExcessiveDepth) => "package 层级过深",
                 (_, HealthIssueKind.DamagedFile) => "文件损坏",
+                (_, HealthIssueKind.ScriptNotLoadable) => "无法加载",
                 (_, HealthIssueKind.DownloadResidue) => "下载残留",
                 (_, HealthIssueKind.UnextractedArchive) => "未解压压缩包",
                 (_, HealthIssueKind.EmptyDirectory) => "空文件夹",
@@ -322,7 +325,7 @@ internal sealed class HealthResultSession
     private static int SectionOf(HealthIssueKind kind) => kind switch
     {
         HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 0,
-        HealthIssueKind.DamagedFile or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
+        HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
         HealthIssueKind.OneDriveSource => 4,

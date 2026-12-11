@@ -243,6 +243,19 @@ public sealed class ConflictResultSessionTests
     }
 
     [TestMethod]
+    public void PythonMismatchHealthFindingsAreAbsentFromConflictRows()
+    {
+        var scripts = Scripts() with { HealthIssues = [new(ScriptArchiveIssueCode.PycPythonMismatch,
+            ScriptArchiveIssueStage.Entry, A, "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", EntryName: "m.pyc")] };
+        var session = Session([], scripts: scripts);
+
+        Assert.AreEqual(0, session.Problems.Count);
+        Assert.AreEqual(0, session.RangeProblems.Count);
+        Assert.AreEqual(0, session.Scripts.Count);
+        Assert.AreEqual(0, Rows(session).Count);
+    }
+
+    [TestMethod]
     public void StructuredReasonsIgnoreMessagesAndKeepFixedTieOrder()
     {
         var cases = new[] {

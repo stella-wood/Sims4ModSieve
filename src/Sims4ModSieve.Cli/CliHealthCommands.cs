@@ -148,6 +148,7 @@ internal static class CliHealthCommands
         }
         var completedAtUtc = DateTime.UtcNow;
         var ordered = report.Issues.OrderBy(issue => SeverityOrder(issue.Severity))
+            .ThenBy(issue => issue.Kind == HealthIssueKind.ScriptNotLoadable ? 1 : 0)
             .ThenBy(issue => issue.Path, StringComparer.OrdinalIgnoreCase).ThenBy(issue => issue.Code, StringComparer.Ordinal).ToArray();
         var visible = (summaryOnly ? [] : ordered.Take(limit ?? int.MaxValue)).ToArray();
         var sections = Sections.Select((section, index) => new
@@ -257,7 +258,7 @@ internal static class CliHealthCommands
     private static int SectionOf(HealthIssueKind kind) => kind switch
     {
         HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 0,
-        HealthIssueKind.DamagedFile or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
+        HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
         HealthIssueKind.OneDriveSource => 4,

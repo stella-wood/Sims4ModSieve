@@ -28,7 +28,7 @@ public sealed record HealthEnvironmentSnapshot(IReadOnlyList<string> OneDriveRoo
 public enum HealthIssueKind
 {
     DamagedFile, ExcessiveDepth, DownloadResidue, UnextractedArchive, EmptyDirectory, ReadIncomplete, ScanScope,
-    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript,
+    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript, ScriptNotLoadable,
 }
 
 public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Path, string Summary,

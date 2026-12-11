@@ -173,20 +173,22 @@ public sealed class ScriptModuleScannerTests
     }
 
     [TestMethod]
-    public async Task InvalidBytecodeHeadersAreUncompared()
+    public async Task WrongPythonBytecodeHeadersAreExcludedFromCollisions()
     {
         using var temp = new TempDirectory();
         var mods = temp.CreateDirectory("Mods");
-        // Invalid magic cannot establish a successful comparison, even with differing bytes.
-        WriteScript(temp, "Mods/a.ts4script", ("m.pyc", "AAAAAAAAAAAAAAAA-same"u8.ToArray()));
-        WriteScript(temp, "Mods/b.ts4script", ("m.pyc", "BBBBBBBBBBBBBBBB-same"u8.ToArray()));
+        // The game rejects both modules, so neither can participate in a collision.
+        // Python 3.12 magic (3531, CR LF) followed by different bodies.
+        WriteScript(temp, "Mods/a.ts4script", ("m.pyc", [0xCB, 0x0D, 0x0D, 0x0A, .. "AAAAAAAAAAAA-same"u8.ToArray()]));
+        WriteScript(temp, "Mods/b.ts4script", ("m.pyc", [0xCB, 0x0D, 0x0D, 0x0A, .. "BBBBBBBBBBBB-same"u8.ToArray()]));
 
         var report = await CreateScanner().ScanAsync(Request(mods));
 
-        var collision = report.Collisions.Single();
-        Assert.AreEqual(ScriptModuleVerdict.Incomplete, collision.Verdict);
-        Assert.AreEqual(2, collision.Uncompared.Count);
-        Assert.AreEqual(0, collision.ContentGroups.Count);
+        Assert.AreEqual(0, report.Collisions.Count);
+        Assert.AreEqual(0, report.ModuleCount);
+        Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(0, report.IncompleteArchiveCount);
+        Assert.AreEqual(2, report.HealthIssues.Count);
     }
 
     [TestMethod]

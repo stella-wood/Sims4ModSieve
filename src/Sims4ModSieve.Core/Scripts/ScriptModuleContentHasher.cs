@@ -84,10 +84,18 @@ internal sealed class ScriptModuleContentHasher : IDisposable
         }
 
         var magic = BinaryPrimitives.ReadUInt32LittleEndian(_header);
-        if (magic != Python37Magic)
+        if (magic != Python37Magic && (magic >> 16) != 0x0A0D)
         {
+            // 不是 CPython 的魔数格式（结尾不是 \r\n），说不清是不是字节码，仍按暂不支持处理。
             return Failure(ScriptPycDisposition.TryNextCandidate, ScriptArchiveIssueCode.PycUnsupported,
                 $"unsupported pyc magic 0x{magic:X8}; expected Python 3.7 0x{Python37Magic:X8}");
+        }
+        if (magic != Python37Magic)
+        {
+            var version = GetPythonVersion(magic);
+            return Failure(ScriptPycDisposition.TryNextCandidate, ScriptArchiveIssueCode.PycPythonMismatch,
+                version is null ? "Python 版本不符，游戏无法加载此脚本"
+                    : $"按 Python {version} 编译，游戏仅支持 3.7，无法加载");
         }
 
         var flags = BinaryPrimitives.ReadUInt32LittleEndian(_header.AsSpan(4));
@@ -123,6 +131,26 @@ internal sealed class ScriptModuleContentHasher : IDisposable
 
         return null;
     }
+
+    // CPython release magic values: Known values comments in
+    // https://github.com/python/cpython/blob/v3.13.0/Lib/importlib/_bootstrap_external.py
+    // Checked against each v3.5.0-v3.13.0 release's MAGIC_NUMBER; 3.5.3 also uses 3351.
+    // Python 2.7.18: https://github.com/python/cpython/blob/v2.7.18/Python/import.c (MAGIC).
+    // Only exact release values with CR LF identify a version; pre-release values remain unknown.
+    private static string? GetPythonVersion(uint magic) => (magic >> 16) != 0x0A0D ? null : (magic & 0xFFFF) switch
+    {
+        62211 => "2.7",
+        3350 or 3351 => "3.5",
+        3379 => "3.6",
+        3394 => "3.7",
+        3413 => "3.8",
+        3425 => "3.9",
+        3439 => "3.10",
+        3495 => "3.11",
+        3531 => "3.12",
+        3571 => "3.13",
+        _ => null,
+    };
 
     private static bool TryGetSourceTimestamp(uint packed, out long timestamp)
     {
