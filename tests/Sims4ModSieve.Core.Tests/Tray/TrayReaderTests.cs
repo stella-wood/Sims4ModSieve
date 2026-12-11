@@ -8,6 +8,26 @@ namespace Sims4ModSieve.Core.Tests.Tray;
 public sealed class TrayReaderTests
 {
     [TestMethod]
+    public void ExposesOnlyTheFilesGroupedIntoEachTrayEntry()
+    {
+        using var temp = new TempDirectory();
+        var content = temp.WriteBytes("0x0!0x12.householdbinary", Household(Number(10, 42)));
+        var metadata = temp.WriteBytes("0x1!0x12.trayitem", Header(0, Number(2, 1)));
+        var preview = temp.WriteBytes("0x2!0x12.hhi", [0]);
+        var failed = temp.WriteBytes("0x0!0x13.blueprint", [1]);
+        temp.WriteBytes("0x0!0x12.txt", [1]);
+        temp.WriteBytes("invalid.householdbinary", [1]);
+
+        var entries = TrayReader.Read(temp.Path).ToArray();
+
+        Assert.HasCount(2, entries);
+        CollectionAssert.AreEquivalent(new[] { content, metadata, preview }, entries[0].Files.ToArray());
+        CollectionAssert.AreEqual(new[] { failed }, entries[1].Files.ToArray());
+        Assert.AreEqual(TrayReadStatus.Complete, entries[0].Status);
+        Assert.AreEqual(TrayReadStatus.Failed, entries[1].Status);
+    }
+
+    [TestMethod]
     public void ReadsHouseholdReferencesAndUsesSpecificMetadataType()
     {
         using var temp = new TempDirectory();

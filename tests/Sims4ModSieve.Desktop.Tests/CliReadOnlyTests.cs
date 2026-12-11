@@ -21,6 +21,188 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class CliReadOnlyTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task HealthTrayMatchesModsAndLeavesMissesUnknownWithoutGameIndex(bool savedTray)
+    {
+        using var temp = new TempDirectory();
+        var mod = temp.WriteBytes("Mods/cas.package", new DbpfFixtureBuilder()
+            .AddResource(type: 0x034AEECB, instanceLo: 17).Build());
+        var present = WriteHealthTrayHousehold(temp, 1, 17);
+        var missing = WriteHealthTrayHousehold(temp, 2, 18);
+        var trayRoot = Path.GetDirectoryName(present)!;
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        if (savedTray) settings.Save(new(Path.GetDirectoryName(mod), [], trayRoot));
+        var before = Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => path, path => SHA256.HashData(File.ReadAllBytes(path)));
+        var args = new[] { "check-health", "--mods-root", Path.GetDirectoryName(mod)!, "--tray", "--json", "-" };
+
+        var scan = await Run(settings, savedTray ? args : [.. args, "--tray-root", trayRoot]);
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var root = json.RootElement;
+        Assert.AreEqual(0, root.GetProperty("issueCount").GetInt32());
+        Assert.IsFalse(root.GetProperty("checkComplete").GetBoolean());
+        var tray = root.GetProperty("tray");
+        Assert.AreEqual(trayRoot, Read(tray, "trayRoot"));
+        Assert.AreEqual("unavailable", Read(tray, "gameInfo"));
+        Assert.IsTrue(tray.GetProperty("modsComplete").GetBoolean());
+        Assert.AreEqual(2, tray.GetProperty("entryCount").GetInt32());
+        Assert.AreEqual(0, tray.GetProperty("possiblyMissingEntryCount").GetInt32());
+        Assert.AreEqual(1, tray.GetProperty("unknownEntryCount").GetInt32());
+        var entries = tray.GetProperty("entries").EnumerateArray().ToArray();
+        var supplied = entries.Single(entry => Read(entry, "id") == "0x0000000000000001");
+        Assert.AreEqual("complete", Read(supplied, "status"));
+        Assert.AreEqual(0, supplied.GetProperty("possiblyMissingReferenceCount").GetInt32());
+        Assert.AreEqual(0, supplied.GetProperty("unknownReferenceCount").GetInt32());
+        Assert.AreEqual(present, supplied.GetProperty("files").EnumerateArray().Single().GetString());
+        var reference = supplied.GetProperty("references").EnumerateArray().Single();
+        Assert.AreEqual("mod", Read(reference, "supply"));
+        Assert.AreEqual("clothing", Read(reference, "kind"));
+        Assert.AreEqual("0x0000000000000011", Read(reference, "instance"));
+        Assert.IsFalse(reference.GetProperty("overridesGame").GetBoolean());
+        Assert.AreEqual(mod, reference.GetProperty("modPackages").EnumerateArray().Single().GetString());
+        var unresolved = entries.Single(entry => Read(entry, "id") == "0x0000000000000002");
+        Assert.AreEqual(missing, unresolved.GetProperty("files").EnumerateArray().Single().GetString());
+        Assert.AreEqual(1, unresolved.GetProperty("unknownReferenceCount").GetInt32());
+        Assert.AreEqual("unknown", Read(unresolved.GetProperty("references").EnumerateArray().Single(), "supply"));
+        StringAssert.Contains(scan.Error, "检查 2 个 Tray 条目 · 可能缺 CC 0 条 · 无法确认 1 条");
+        StringAssert.Contains(scan.Error, "0x0000000000000002 · 可能缺失 0 个引用 · 无法确认 1 个引用");
+        StringAssert.Contains(scan.Error, "本体索引不可用，部分引用无法确认");
+        StringAssert.Contains(scan.Error, "game-index build");
+        CollectionAssert.AreEquivalent(before.Keys.ToArray(), Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        foreach (var (path, hash) in before)
+            CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(path)), path);
+    }
+
+    [TestMethod]
+    public async Task HealthWithoutTrayDoesNotReadLockedTrayOrGameIndex()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteBytes("Mods/normal.package", new DbpfFixtureBuilder().AddResource().Build());
+        var file = WriteHealthTrayHousehold(temp, 1, 17);
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        var index = temp.WriteFile(Path.Combine(settings.DataDirectory, "cache", "game-index.sqlite3"), "not a database");
+        settings.Save(new(mods, [], Path.GetDirectoryName(file)));
+        using var trayLock = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var indexLock = File.Open(index, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var scan = await Run(settings, "check-health", "--mods-root", mods, "--json", "-");
+
+        Assert.AreEqual(0, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        Assert.IsFalse(json.RootElement.TryGetProperty("tray", out _));
+        Assert.IsTrue(json.RootElement.GetProperty("checkComplete").GetBoolean());
+        Assert.IsFalse(scan.Error.Contains("Tray", StringComparison.Ordinal));
+        Assert.IsFalse(scan.Error.Contains("本体", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow("missing")]
+    [DataRow("unsaved")]
+    [DataRow("without-switch")]
+    public async Task HealthTrayRejectsMissingRootOrRootWithoutSwitch(string scenario)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var args = new[] { "check-health", "--mods-root", mods };
+        if (scenario != "without-switch") args = [.. args, "--tray"];
+        if (scenario != "unsaved") args = [.. args, "--tray-root", Path.Combine(temp.Path, "missing")];
+
+        var scan = await Run(new DuplicateSettingsStore(Path.Combine(temp.Path, "data")), args);
+
+        Assert.AreEqual(2, scan.ExitCode, scan.Error);
+        Assert.AreEqual(string.Empty, scan.Output);
+        StringAssert.Contains(scan.Error, scenario == "without-switch" ? "需要与 --tray 一起使用" : "没有可用的 Tray 文件夹");
+        Assert.IsFalse(Directory.Exists(Path.Combine(temp.Path, "data")));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task HealthTrayOutputFiltersPreserveCountsAndExitCode(bool summaryOnly)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteBytes("Mods/cas.package", new DbpfFixtureBuilder().AddResource(type: 0x034AEECB, instanceLo: 17).Build());
+        var file = WriteHealthTrayHousehold(temp, 1, 17);
+        WriteHealthTrayHousehold(temp, 2, 18);
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        var args = new[] { "check-health", "--mods-root", mods, "--tray", "--tray-root", Path.GetDirectoryName(file)!, "--json", "-" };
+        var scan = await Run(settings, summaryOnly ? [.. args, "--summary-only"] : [.. args, "--limit", "1"]);
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var tray = json.RootElement.GetProperty("tray");
+        Assert.AreEqual(2, tray.GetProperty("entryCount").GetInt32());
+        Assert.AreEqual(1, tray.GetProperty("unknownEntryCount").GetInt32());
+        Assert.AreEqual(summaryOnly ? 2 : 1, tray.GetProperty("omittedEntryCount").GetInt32());
+        var visible = tray.GetProperty("entries").EnumerateArray().ToArray();
+        Assert.HasCount(summaryOnly ? 0 : 1, visible);
+        if (!summaryOnly) Assert.AreEqual("0x0000000000000002", Read(visible.Single(), "id"));
+        Assert.IsFalse(json.RootElement.GetProperty("complete").GetBoolean());
+        StringAssert.Contains(scan.Error, "检查 2 个 Tray 条目");
+    }
+
+    private static string WriteHealthTrayHousehold(TempDirectory temp, int id, ulong instance)
+    {
+        // 与 TrayReaderTests 的家庭样本相同：Sim → outfits → outfit → CAS 部件编号。
+        byte[] sim = [170, 1, 14, 10, 12, 42, 10, 10, 8, .. BitConverter.GetBytes(instance)];
+        return temp.WriteBytes($"Tray/0x0!0x{id:X}.householdbinary",
+            [1, 0, 0, 0, 21, 0, 0, 0, 10, 19, 50, 17, .. sim, 1, 0, 0, 0, 0]);
+    }
+
+    [TestMethod]
+    [DataRow("complete", "available", "possibly_missing")]
+    [DataRow("incomplete", "incomplete", "unknown")]
+    [DataRow("corrupt", "unavailable", "unknown")]
+    [DataRow("disabled", "disabled", "unknown")]
+    public async Task HealthTrayUsesExistingSnapshotWithoutBuildingOrSaving(string scenario, string expectedGameInfo, string expectedSupply)
+    {
+        using var temp = new TempDirectory();
+        var mod = temp.WriteBytes("Mods/cas.package", new DbpfFixtureBuilder()
+            .AddResource(type: 0x034AEECB, instanceLo: 17).Build());
+        var game = temp.CreateDirectory("game");
+        temp.WriteBytes("game/Data/base.package", new DbpfFixtureBuilder()
+            .AddResource(type: 0x034AEECB, instanceLo: 17).AddResource(type: 0x034AEECB, instanceLo: 19).Build());
+        if (scenario == "incomplete") temp.WriteFile("game/Data/broken.package", "broken");
+        var present = WriteHealthTrayHousehold(temp, 1, 17);
+        WriteHealthTrayHousehold(temp, 2, 18);
+        WriteHealthTrayHousehold(temp, 3, 19);
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        settings.Save(new(Path.GetDirectoryName(mod), [], Path.GetDirectoryName(present))
+        {
+            GameRoot = game, UseGameBaseInfo = scenario != "disabled",
+        });
+        await new GameResourceIndex(settings.DataDirectory).RefreshAsync(game, LlamaLogicPackageIndexReader.CreateDefault());
+        if (scenario == "corrupt") File.WriteAllText(Path.Combine(settings.DataDirectory, "cache", "game-index.sqlite3"), "broken");
+        var before = Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => path, path => SHA256.HashData(File.ReadAllBytes(path)));
+
+        var scan = await Run(settings, "check-health", "--tray", "--json", "-");
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var tray = json.RootElement.GetProperty("tray");
+        Assert.AreEqual(expectedGameInfo, Read(tray, "gameInfo"));
+        var entries = tray.GetProperty("entries").EnumerateArray().ToArray();
+        var supplied = entries.Single(entry => Read(entry, "id") == "0x0000000000000001").GetProperty("references").EnumerateArray().Single();
+        Assert.AreEqual("mod", Read(supplied, "supply"));
+        Assert.AreEqual(scenario is "complete" or "incomplete", supplied.GetProperty("overridesGame").GetBoolean());
+        var missing = entries.Single(entry => Read(entry, "id") == "0x0000000000000002").GetProperty("references").EnumerateArray().Single();
+        Assert.AreEqual(expectedSupply, Read(missing, "supply"));
+        var gameOnly = entries.Single(entry => Read(entry, "id") == "0x0000000000000003").GetProperty("references").EnumerateArray().Single();
+        Assert.AreEqual(scenario is "complete" or "incomplete" ? "game" : "unknown", Read(gameOnly, "supply"));
+        Assert.AreEqual(scenario == "complete", json.RootElement.GetProperty("checkComplete").GetBoolean());
+        Assert.AreEqual(scenario == "complete" ? 1 : 0, tray.GetProperty("possiblyMissingEntryCount").GetInt32());
+        CollectionAssert.AreEquivalent(before.Keys.ToArray(), Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        foreach (var (path, hash) in before)
+            CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(path)), path);
+    }
+
+    [TestMethod]
     public async Task HealthCommandReportsEmptyAndDamagedPackagesWithoutChangingFiles()
     {
         using var temp = new TempDirectory();

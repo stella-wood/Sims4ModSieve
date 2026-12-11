@@ -34,6 +34,8 @@ cache.Commit(cancellationToken);
 
 `FindPresentInstances` 使用 Instance 及可选的 Type 批量查找，忽略 Group。新快照通过 Instance、Type 索引查询，旧快照只扫描一次资源表。
 
+`FindTrayGameMatches` 供桌面健康检查和 CLI 共用：只查询传入快照的引用，核对查询返回的快照未改变后，返回命中和 `TrayGameInfo`。CLI 的 `check-health --tray` 只读此快照，不调用 `PrepareAsync`。[CLI 文件健康检查](../../docs/architecture/架构概览-v4.md#cli-文件健康检查)
+
 旧快照可能漏读三位数资料包。`ReadSnapshot` 将旧快照统一视为不完整，按资源键和按 Instance 的查询都只能确认已命中的资源。
 
 桌面启动不读安装目录的 package。`game-index build` 按需建库或核对现有快照。`Inspect` 先用指定位置，再用上次读取的位置，最后查 Steam 和 EA App 常见位置；读取时间取发布后的 SQLite 文件写入时间。`PrepareAsync` 在安装目录离线时直接返回该位置的旧快照，保留原库。切换到另一个安装位置时，状态只使用与该位置匹配的快照。关闭「使用游戏本体信息」时，建库命令保留现有快照。

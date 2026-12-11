@@ -5,6 +5,7 @@ using Sims4ModSieve.Caching;
 using Sims4ModSieve.Cli;
 using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Settings;
+using Sims4ModSieve.Core.Tray;
 using Sims4ModSieve.Core.Tests;
 using Sims4ModSieve.Core.Tests.Packages;
 using Sims4ModSieve.Packages;
@@ -14,6 +15,42 @@ namespace Sims4ModSieve.Packages.Tests;
 [TestClass]
 public sealed class GameResourceIndexTests
 {
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task TrayGameMatchesPreserveSnapshotCompletenessAndRejectChangedSnapshots(bool incomplete)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("app-data");
+        var key = new ResourceKey(0x034AEECB, 0, 17);
+        WritePackage(temp, "game/Data/base.package", key);
+        if (incomplete) temp.WriteFile("game/Data/broken.package", "broken");
+        var index = new GameResourceIndex(data);
+        var snapshot = (await index.RefreshAsync(root, new ObservedReader())).Snapshot;
+        var queries = new HashSet<ResourceInstanceQuery> { new(17, key.Type), new(18, key.Type) };
+        var database = Path.Combine(data, "cache", "game-index.sqlite3");
+        var before = File.ReadAllBytes(database);
+
+        var (matches, info) = GameResourceIndex.FindTrayGameMatches(index, queries, true, snapshot);
+
+        Assert.IsTrue(matches.SetEquals([new(17, key.Type)]));
+        Assert.AreEqual(incomplete ? TrayGameInfo.Incomplete : TrayGameInfo.Available, info);
+        foreach (var selected in new[] { null, snapshot with { PackageFingerprint = "changed" } })
+        {
+            var unavailable = GameResourceIndex.FindTrayGameMatches(index, queries, true, selected);
+            Assert.AreEqual(TrayGameInfo.Unavailable, unavailable.Item2);
+            Assert.IsEmpty(unavailable.Item1);
+        }
+        Assert.AreEqual(TrayGameInfo.Disabled, GameResourceIndex.FindTrayGameMatches(index, queries, false, snapshot).Item2);
+        Assert.AreEqual(TrayGameInfo.Unavailable, GameResourceIndex.FindTrayGameMatches(null, queries, true, snapshot).Item2);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(database));
+        File.WriteAllText(database, "broken");
+        var corrupt = GameResourceIndex.FindTrayGameMatches(index, queries, true, snapshot);
+        Assert.AreEqual(TrayGameInfo.Unavailable, corrupt.Item2);
+        Assert.IsEmpty(corrupt.Item1);
+    }
+
     [TestMethod]
     [DataRow(null)]
     [DataRow(3)]
