@@ -243,12 +243,16 @@ public sealed class ConflictResultSessionTests
     }
 
     [TestMethod]
-    public void PythonMismatchUsesCorruptCategoryInsteadOfUnsupported()
+    public void PythonMismatchHealthFindingsAreAbsentFromConflictRows()
     {
-        var session = Session([], scripts: Scripts(issues: [new(ScriptArchiveIssueCode.PycPythonMismatch,
-            ScriptArchiveIssueStage.Entry, A, "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", EntryName: "m.pyc")]));
+        var scripts = Scripts() with { HealthIssues = [new(ScriptArchiveIssueCode.PycPythonMismatch,
+            ScriptArchiveIssueStage.Entry, A, "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", EntryName: "m.pyc")] };
+        var session = Session([], scripts: scripts);
 
-        Assert.AreEqual(ConflictProblemCategory.Corrupt, session.Problems.Single().Reasons.Single().Category);
+        Assert.AreEqual(0, session.Problems.Count);
+        Assert.AreEqual(0, session.RangeProblems.Count);
+        Assert.AreEqual(0, session.Scripts.Count);
+        Assert.AreEqual(0, Rows(session).Count);
     }
 
     [TestMethod]

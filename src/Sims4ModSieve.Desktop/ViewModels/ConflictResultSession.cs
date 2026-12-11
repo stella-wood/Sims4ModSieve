@@ -430,7 +430,7 @@ public sealed partial class ConflictResultSession
             or PackageReadIssueCode.IndexOutOfBounds or PackageReadIssueCode.IndexSizeMismatch or PackageReadIssueCode.DuplicateResourceKeys
             or ResourceContentIssueCode.Corrupt or ResourceContentIssueCode.Truncated or ResourceContentIssueCode.OutOfBounds
             or ResourceContentIssueCode.LengthMismatch or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt
-            or ScriptArchiveIssueCode.EntryCorrupt or ScriptArchiveIssueCode.PycPythonMismatch) return ConflictProblemCategory.Corrupt;
+            or ScriptArchiveIssueCode.EntryCorrupt) return ConflictProblemCategory.Corrupt;
         if (code is PackageReadIssueCode.UnsupportedVersion or PackageReadIssueCode.UnsupportedIndexVersion
             or ResourceContentIssueCode.UnsupportedCompression or ResourceContentIssueCode.Deleted
             or ScriptArchiveIssueCode.Zip64Unsupported or ScriptArchiveIssueCode.PycUnsupported

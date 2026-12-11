@@ -141,7 +141,7 @@ public sealed class PythonBytecodeRegressionTests
     }
 
     [TestMethod]
-    public async Task AnUnsupportedMagicWithoutSourceLeavesTheModuleUncompared()
+    public async Task AnUnsupportedMagicWithoutSourceIsExcludedFromCollisions()
     {
         using var temp = new TempDirectory();
         var invalid = Pyc("same body"u8.ToArray());
@@ -151,12 +151,14 @@ public sealed class PythonBytecodeRegressionTests
 
         var report = await Scan(temp);
 
-        var collision = report.Collisions.Single();
-        Assert.AreEqual(ScriptModuleVerdict.Incomplete, collision.Verdict);
-        Assert.AreEqual(0, collision.ContentGroups.Count);
-        Assert.AreEqual(2, collision.Uncompared.Count);
-        Assert.IsTrue(collision.Uncompared.All(occurrence => occurrence.Issue?.Code == ScriptArchiveIssueCode.PycPythonMismatch
-            && occurrence.Sha256 is null));
+        Assert.AreEqual(0, report.Collisions.Count);
+        Assert.IsFalse(report.Collisions.SelectMany(collision => collision.Uncompared).Any());
+        Assert.AreEqual(0, report.ModuleCount);
+        Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(0, report.IncompleteArchiveCount);
+        Assert.AreEqual(2, report.AnalyzedArchiveCount);
+        Assert.AreEqual(2, report.HealthIssues.Count);
+        Assert.IsTrue(report.ArchiveInventories.All(inventory => inventory.ModuleNames.Count == 0));
     }
 
     [TestMethod]
@@ -177,7 +179,8 @@ public sealed class PythonBytecodeRegressionTests
 
         var report = await Scan(temp);
 
-        var issue = report.Issues.Single();
+        var issue = report.HealthIssues.Single();
+        Assert.AreEqual(0, report.Issues.Count);
         Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, issue.Code);
         Assert.AreEqual($"按 Python {version} 编译，游戏仅支持 3.7，无法加载", issue.Message);
         Assert.AreEqual("m.pyc", issue.EntryName);
@@ -188,7 +191,7 @@ public sealed class PythonBytecodeRegressionTests
         Assert.AreEqual(issue.Message, finding.Summary);
         Assert.AreEqual(HealthIssueSeverity.Abnormal, finding.Severity);
         Assert.AreEqual(HealthIssueCertainty.Confirmed, finding.Certainty);
-        Assert.AreEqual(HealthIssueKind.DamagedFile, finding.Kind);
+        Assert.AreEqual(HealthIssueKind.ScriptNotLoadable, finding.Kind);
         Assert.IsFalse(finding.IsUnchecked);
         Assert.IsTrue(health.IsComplete);
     }
@@ -202,7 +205,7 @@ public sealed class PythonBytecodeRegressionTests
         using var temp = new TempDirectory();
         Write(temp, "a.ts4script", ("m.pyc", Pyc("body"u8.ToArray(), magic: (uint)magic)));
 
-        var issue = (await Scan(temp)).Issues.Single();
+        var issue = (await Scan(temp)).HealthIssues.Single();
 
         Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, issue.Code);
         Assert.AreEqual("Python 版本不符，游戏无法加载此脚本", issue.Message);
@@ -224,9 +227,31 @@ public sealed class PythonBytecodeRegressionTests
         var report = await Scan(temp);
 
         Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(0, report.HealthIssues.Count);
         var collision = report.Collisions.Single();
         Assert.AreEqual(ScriptModuleVerdict.Different, collision.Verdict);
         Assert.IsTrue(collision.Occurrences.All(occurrence => occurrence.EntryName == fallback && occurrence.Sha256 is not null));
+    }
+
+    [TestMethod]
+    public async Task PythonMismatchDoesNotMakeValidModuleCollisionsIncomplete()
+    {
+        using var temp = new TempDirectory();
+        Write(temp, "a.ts4script", ("m.pyc", Pyc("first"u8.ToArray())));
+        Write(temp, "b.ts4script", ("m.pyc", Pyc("second"u8.ToArray())));
+        Write(temp, "wrong.ts4script", ("m.pyc", Pyc("body"u8.ToArray(), magic: 0x0A0D0DCB)));
+
+        var report = await Scan(temp);
+
+        var collision = report.Collisions.Single();
+        Assert.AreEqual(ScriptModuleVerdict.Different, collision.Verdict);
+        Assert.IsTrue(collision.IsComplete);
+        Assert.AreEqual(2, collision.ArchiveCount);
+        Assert.AreEqual(0, collision.Uncompared.Count);
+        Assert.IsFalse(collision.Occurrences.Any(occurrence => occurrence.ArchivePath.EndsWith("wrong.ts4script", StringComparison.Ordinal)));
+        Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(0, report.IncompleteArchiveCount);
+        Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, report.HealthIssues.Single().Code);
     }
 
     [TestMethod]
@@ -236,7 +261,7 @@ public sealed class PythonBytecodeRegressionTests
         Write(temp, "a.ts4script", ("m/__init__.pyc", Pyc("body"u8.ToArray(), magic: 0x0A0D0DCB)),
             ("m.pyc", Pyc("body"u8.ToArray(), flags: 2)));
 
-        var issue = (await Scan(temp)).Issues.Single();
+        var issue = (await Scan(temp)).HealthIssues.Single();
 
         Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, issue.Code);
         Assert.AreEqual("m/__init__.pyc", issue.EntryName);

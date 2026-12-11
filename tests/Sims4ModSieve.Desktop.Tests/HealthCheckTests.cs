@@ -28,6 +28,30 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthCheckTests
 {
     [TestMethod]
+    public void ScriptNotLoadableHasItsOwnHealthGroupAfterDamageBeforeRisk()
+    {
+        const string summary = "按 Python 3.12 编译，游戏仅支持 3.7，无法加载";
+        var session = new HealthResultSession();
+        session.ReplaceReport(new([
+            new(HealthIssueGroup.Unfinished, "health-download-residue", @"C:\Mods\download.part", "下载残留")
+                { Kind = HealthIssueKind.DownloadResidue, Severity = HealthIssueSeverity.Risk },
+            new(HealthIssueGroup.ReadStatus, ScriptArchiveIssueCode.PycPythonMismatch, @"C:\Mods\script.ts4script", summary)
+                { Kind = HealthIssueKind.ScriptNotLoadable, Severity = HealthIssueSeverity.Abnormal },
+            new(HealthIssueGroup.ReadStatus, PackageReadIssueCode.MagicMismatch, @"C:\Mods\broken.package", "文件损坏")
+                { Kind = HealthIssueKind.DamagedFile, Severity = HealthIssueSeverity.Abnormal },
+        ], true), new HashSet<string>());
+
+        var headers = session.Rows.OfType<HealthGroupHeader>().ToArray();
+        CollectionAssert.AreEqual(new[] { "文件损坏", "无法加载", "下载残留" }, headers.Select(header => header.Title).ToArray());
+        var header = headers.Single(item => item.Kind == HealthIssueKind.ScriptNotLoadable);
+        Assert.AreEqual(HealthIssueSeverity.Abnormal, header.Severity);
+        session.ToggleExpanded(header);
+        var finding = session.Rows.OfType<HealthFindingRow>().Single();
+        Assert.AreEqual(summary, finding.AnnotationText);
+        Assert.AreEqual(HealthIssueCertainty.Confirmed, finding.Issue.Certainty);
+    }
+
+    [TestMethod]
     public Task HealthSectionNavigationScrollsWithoutFilteringAndFollowsViewport() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();

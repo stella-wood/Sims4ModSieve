@@ -54,6 +54,7 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 未分析 | 文件读不了、结构坏了或压缩方式不支持，这次没法判断。不等于没问题 | `incomplete`、`read_incomplete` |
 | 健康检查 | 查看文件自身的读取状态、文件结构、未完成项及来源环境；扫描只读，文件操作由玩家手动发起 | `Core/Health/HealthCheckService`、`HealthResultSession` |
 | 没有资源的 package | 成功读取完整索引后，资源总数为 0 的 package | `HealthIssueKind.EmptyPackage` |
+| 无法加载 | 脚本 Python 版本与游戏不符且模块没有可用回退；只在健康检查报告，不参与关系扫描碰撞 | `HealthIssueKind.ScriptNotLoadable`、`script_not_loadable` |
 | 空脚本压缩包 | 成功读取 ZIP 后，总条目数为 0 的 ts4script；README、目录条目也计数 | `HealthIssueKind.EmptyScript` |
 | OneDrive 同步范围 | Windows 为当前用户登记的 OneDrive 同步根及其子目录 | `HealthIssueKind.OneDriveSource` |
 | 缩略图缓存 | Mods 上一层的 localthumbcache.package；健康页只显示大小和手动清理建议 | `HealthIssueKind.ThumbnailCache` |

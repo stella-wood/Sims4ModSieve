@@ -29,7 +29,8 @@ internal static class CliHealthCommands
 
     private static readonly (string Id, string Title)[] Sections =
     [
-        ("structure", "文件结构"), ("read_status", "无法读取"), ("unfinished", "下载与压缩包"),
+        ("structure", "文件结构"), ("read_status", "无法读取"), ("script_not_loadable", "无法加载"),
+        ("unfinished", "下载与压缩包"),
         ("thumbnail_cache", "游戏缓存"), ("environment", "环境"),
     ];
 
@@ -148,6 +149,7 @@ internal static class CliHealthCommands
         }
         var completedAtUtc = DateTime.UtcNow;
         var ordered = report.Issues.OrderBy(issue => SeverityOrder(issue.Severity))
+            .ThenBy(issue => issue.Kind == HealthIssueKind.ScriptNotLoadable ? 1 : 0)
             .ThenBy(issue => issue.Path, StringComparer.OrdinalIgnoreCase).ThenBy(issue => issue.Code, StringComparer.Ordinal).ToArray();
         var visible = (summaryOnly ? [] : ordered.Take(limit ?? int.MaxValue)).ToArray();
         var sections = Sections.Select((section, index) => new
@@ -258,9 +260,10 @@ internal static class CliHealthCommands
     {
         HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 0,
         HealthIssueKind.DamagedFile or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
-        HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
-        HealthIssueKind.ThumbnailCache => 3,
-        HealthIssueKind.OneDriveSource => 4,
+        HealthIssueKind.ScriptNotLoadable => 2,
+        HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 3,
+        HealthIssueKind.ThumbnailCache => 4,
+        HealthIssueKind.OneDriveSource => 5,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

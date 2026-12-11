@@ -229,5 +229,9 @@ public sealed record ScriptModuleScanReport(
     public IReadOnlyList<ScriptArchiveInventory> ArchiveInventories { get; init; } =
         ReadOnlyLists.Freeze(Array.Empty<ScriptArchiveInventory>());
 
+    /// <summary>仅供健康检查使用的确定发现，不计入关系扫描问题或碰撞。</summary>
+    public IReadOnlyList<ScriptArchiveIssue> HealthIssues { get; init; } =
+        ReadOnlyLists.Freeze(Array.Empty<ScriptArchiveIssue>());
+
     public int IncompleteArchiveCount => IncompleteArchivePaths.Count;
 }

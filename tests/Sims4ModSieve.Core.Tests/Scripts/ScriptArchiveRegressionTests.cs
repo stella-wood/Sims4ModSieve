@@ -366,10 +366,10 @@ public sealed class ScriptArchiveRegressionTests
         temp.WriteBytes("a.ts4script", Zip(("m.pyc", first)));
         temp.WriteBytes("b.ts4script", Zip(("m.pyc", second)));
         var report = await Scan(temp.Path);
-        var collision = report.Collisions.Single();
-        Assert.AreEqual(ScriptModuleVerdict.Incomplete, collision.Verdict);
-        Assert.AreEqual(1, collision.Uncompared.Count);
-        Assert.IsNull(collision.Uncompared.Single().Sha256);
+        Assert.AreEqual(0, report.Collisions.Count);
+        Assert.AreEqual(1, report.ModuleCount);
+        Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, report.HealthIssues.Single().Code);
     }
 
     [TestMethod]

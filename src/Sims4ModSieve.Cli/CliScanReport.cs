@@ -374,7 +374,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         if (!issueKeys.Add((path.ToUpperInvariant(), code, entry))) return;
         var damaged = code is PackageReadIssueCode.TooSmallForHeader or PackageReadIssueCode.MagicMismatch
             or PackageReadIssueCode.IndexOutOfBounds or PackageReadIssueCode.IndexSizeMismatch
-            or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt or ScriptArchiveIssueCode.PycPythonMismatch;
+            or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt;
         issues.Add(new(path, code, message, stage, entry, isFile, damaged ? "damaged_file" : "read_incomplete",
             damaged ? "abnormal" : "incomplete"));
     }

@@ -44,7 +44,7 @@ public sealed class HealthCheckService
 
         foreach (var issue in packages.Issues)
             Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path, ReadSummary(issue.Code), !IsDefinitiveFinding(issue.Code)));
-        foreach (var issue in scripts.Issues)
+        foreach (var issue in scripts.Issues.Concat(scripts.HealthIssues))
             Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path,
                 issue.Code == ScriptArchiveIssueCode.PycPythonMismatch ? issue.Message : ReadSummary(issue.Code),
                 !IsDefinitiveFinding(issue.Code), issue.EntryName));
@@ -167,6 +167,7 @@ public sealed class HealthCheckService
 
     private static (HealthIssueKind, HealthIssueSeverity) Classify(HealthIssue issue) => issue.Code switch
     {
+        ScriptArchiveIssueCode.PycPythonMismatch => (HealthIssueKind.ScriptNotLoadable, HealthIssueSeverity.Abnormal),
         "health-empty-package" => (HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
         "health-empty-script" => (HealthIssueKind.EmptyScript, HealthIssueSeverity.Risk),
         "health-onedrive-source" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Risk),

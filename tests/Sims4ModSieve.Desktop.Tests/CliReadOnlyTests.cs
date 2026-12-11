@@ -206,11 +206,13 @@ public sealed class CliReadOnlyTests
     [TestMethod]
     [DataRow("scan-scripts", false)]
     [DataRow("scan-conflicts", false)]
+    [DataRow("scan-duplicates", false)]
     [DataRow("check-health", false)]
     [DataRow("scan-scripts", true)]
     [DataRow("scan-conflicts", true)]
+    [DataRow("scan-duplicates", true)]
     [DataRow("check-health", true)]
-    public async Task PythonMismatchJsonUsesConfirmedAbnormalAndExactMessage(string command, bool unknown)
+    public async Task PythonMismatchIsOnlyReportedByHealthCommand(string command, bool unknown)
     {
         using var temp = new TempDirectory();
         var mods = temp.CreateDirectory("Mods");
@@ -225,19 +227,53 @@ public sealed class CliReadOnlyTests
 
         var scan = await Run(settings, command, command == "check-health" ? "--mods-root" : "--source", mods, "--json", "-");
 
-        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        Assert.AreEqual(command == "check-health" ? 1 : 0, scan.ExitCode, scan.Error);
         using var json = JsonDocument.Parse(scan.Output);
         var root = json.RootElement;
-        var issue = command == "check-health"
-            ? root.GetProperty("sections").EnumerateArray().SelectMany(section => section.GetProperty("issues").EnumerateArray())
-                .Single(issue => Read(issue, "code") == ScriptArchiveIssueCode.PycPythonMismatch)
-            : root.GetProperty("issues").EnumerateArray().Single();
+        if (command != "check-health")
+        {
+            Assert.AreEqual(0, root.GetProperty("groups").GetArrayLength());
+            Assert.AreEqual(0, root.GetProperty("issues").GetArrayLength());
+            Assert.AreEqual(0, root.GetProperty("issueCount").GetInt32());
+            Assert.AreEqual(0, root.GetProperty("incompleteCount").GetInt32());
+            Assert.IsFalse(scan.Output.Contains("script-pyc-python-mismatch", StringComparison.Ordinal));
+            return;
+        }
+        var section = root.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "script_not_loadable");
+        Assert.AreEqual("无法加载", Read(section, "title"));
+        var issue = section.GetProperty("issues").EnumerateArray().Single();
         Assert.AreEqual("script-pyc-python-mismatch", Read(issue, "code"));
         Assert.AreEqual(unknown ? "Python 版本不符，游戏无法加载此脚本" : "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", Read(issue, "message"));
-        Assert.AreEqual("damaged_file", Read(issue, "kind"));
+        Assert.AreEqual("script_not_loadable", Read(issue, "kind"));
         Assert.AreEqual("abnormal", Read(issue, "severity"));
         Assert.AreEqual("confirmed", Read(issue, "certainty"));
         Assert.IsFalse(issue.TryGetProperty("pythonVersion", out _));
+    }
+
+    [TestMethod]
+    public async Task HealthPythonMismatchSortsAfterDamageBeforeRisk()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Mods/z-broken.package", "broken");
+        temp.WriteFile("Mods/a-download.part", "pending");
+        using (var zip = ZipFile.Open(Path.Combine(mods, "m.ts4script"), ZipArchiveMode.Create))
+        {
+            var bytes = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, 0x0A0D0DCBu);
+            using var entry = zip.CreateEntry("m.pyc").Open();
+            entry.Write(bytes);
+        }
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+
+        var scan = await Run(settings, "check-health", "--mods-root", mods, "--json", "-", "--limit", "2");
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var issues = json.RootElement.GetProperty("sections").EnumerateArray()
+            .SelectMany(section => section.GetProperty("issues").EnumerateArray()).ToArray();
+        CollectionAssert.AreEqual(new[] { "damaged_file", "script_not_loadable" }, issues.Select(issue => Read(issue, "kind")).ToArray());
+        StringAssert.Contains(scan.Error, "无法加载 1 项");
     }
 
     [TestMethod]
