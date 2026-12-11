@@ -371,13 +371,46 @@ public partial class ConflictPage : UserControl
             viewport.Restore(previewHeader, top);
         }
 
-        finishGroupAnimation = () =>
+        var anchorHeader = true;
+        var restoringAnchor = false;
+        void StopHeaderAnchor(object? s, RoutedEventArgs args) => anchorHeader = false;
+        void StopHeaderAnchorOnScrollBar(object? s, MouseButtonEventArgs args)
         {
-            body.BeginAnimation(HeightProperty, null);
+            for (var current = args.OriginalSource as DependencyObject; current is not null;
+                 current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+                if (current is ScrollBar) { anchorHeader = false; return; }
+        }
+        void KeepHeaderAnchored(object? s, ScrollChangedEventArgs args)
+        {
+            if (!anchorHeader || restoringAnchor || !ReferenceEquals(args.OriginalSource, viewport.Scroll)
+                || args.ExtentHeightChange == 0 || !ReferenceEquals(ConflictRowsList.ItemsSource, preview)) return;
+            if (viewport.Container(previewHeader) is not { } current) return;
+            var delta = viewport.Top(current) - top;
+            if (Math.Abs(delta) < 0.5) return;
+            var target = Math.Clamp(viewport.Scroll.VerticalOffset + delta, 0, viewport.Scroll.ScrollableHeight);
+            if (Math.Abs(target - viewport.Scroll.VerticalOffset) < 0.5) return;
+            restoringAnchor = true;
+            try { viewport.Scroll.ScrollToVerticalOffset(target); }
+            finally { restoringAnchor = false; }
+        }
+        viewport.Scroll.ScrollChanged += KeepHeaderAnchored;
+        ConflictRowsList.PreviewMouseWheel += StopHeaderAnchor;
+        ConflictRowsList.PreviewMouseDown += StopHeaderAnchorOnScrollBar;
+        ConflictRowsList.PreviewKeyDown += StopHeaderAnchor;
+
+        Action? cancelAnimation = null;
+        Action finish = null!;
+        finish = () =>
+        {
+            viewport.Scroll.ScrollChanged -= KeepHeaderAnchored;
+            ConflictRowsList.PreviewMouseWheel -= StopHeaderAnchor;
+            ConflictRowsList.PreviewMouseDown -= StopHeaderAnchorOnScrollBar;
+            ConflictRowsList.PreviewKeyDown -= StopHeaderAnchor;
+            cancelAnimation?.Invoke();
             body.ClearValue(HeightProperty);
             if (!ReferenceEquals(ConflictRowsList.ItemsSource, preview)) return;
             var currentItem = viewport.Container(previewHeader);
-            var position = currentItem is null ? top : viewport.Top(currentItem);
+            var position = currentItem is null ? top : anchorHeader ? top : viewport.Top(currentItem);
             if (header.IsExpanded && content.Children.Count < children.Length)
             {
                 // 大组一次发布剩下的虚拟行，避免逐条更新列表。
@@ -391,14 +424,17 @@ public partial class ConflictPage : UserControl
             if (previewHeader.IsCardEnd != header.IsCardEnd) preview[headerIndex] = header;
             if (header.IsExpanded)
                 for (var index = 0; index < children.Length; index++) preview.Insert(headerIndex + 1 + index, children[index]);
+            if (isCurrent()) viewport.Restore(preview[headerIndex], position);
         };
+        finishGroupAnimation = finish;
         var visibleHeight = title is null ? 0 : viewport.VisibleExpansionHeight(title, height);
-        ResultListViewport.AnimateHeight(body, header.IsExpanded ? 0 : height, header.IsExpanded ? height : 0,
-            header.IsExpanded, visibleHeight, FinishGroupAnimation);
+        cancelAnimation = ResultListViewport.AnimateHeight(body, header.IsExpanded ? 0 : height, header.IsExpanded ? height : 0,
+            header.IsExpanded, visibleHeight, () => FinishGroupAnimation(finish));
     }
 
-    private void FinishGroupAnimation()
+    private void FinishGroupAnimation(Action? expected = null)
     {
+        if (expected is not null && !ReferenceEquals(finishGroupAnimation, expected)) return;
         var finish = finishGroupAnimation;
         finishGroupAnimation = null;
         finish?.Invoke();

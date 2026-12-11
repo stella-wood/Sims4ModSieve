@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private MainWindowViewModel? closingAfterWork;
     private Border? animatedDuplicateBody;
+    private Action? finishDuplicateAnimation;
     private readonly ResultListTransitions duplicateTransitions;
 
     private void ShowUpdatePopup(object sender, RoutedEventArgs eventArgs) => UpdatePopup.IsOpen = !UpdatePopup.IsOpen;
@@ -147,19 +148,29 @@ public partial class MainWindow : Window
             var visibleHeight = viewport is not null && group.Template.FindName("ExpanderHeader", group) is FrameworkElement header
                 ? viewport.VisibleExpansionHeight(header, fullHeight) : 0;
             animatedDuplicateBody = body;
-            ResultListViewport.AnimateHeight(body, from, group.IsExpanded ? fullHeight : 0, group.IsExpanded, visibleHeight, FinishDuplicateAnimation);
+            Action? cancelAnimation = null;
+            Action finish = null!;
+            finish = () =>
+            {
+                cancelAnimation?.Invoke();
+                body.ClearValue(VisibilityProperty);
+                body.ClearValue(HeightProperty);
+            };
+            finishDuplicateAnimation = finish;
+            cancelAnimation = ResultListViewport.AnimateHeight(body, from, group.IsExpanded ? fullHeight : 0, group.IsExpanded, visibleHeight,
+                () => FinishDuplicateAnimation(finish));
         }
         if (top is { } position)
             viewport!.RestoreAfterLayout(item, position, () => DuplicateGroupsList.IsVisible && ReferenceEquals(group.DataContext, item));
     }
 
-    private void FinishDuplicateAnimation()
+    private void FinishDuplicateAnimation(Action? expected = null)
     {
-        if (animatedDuplicateBody is not { } body) return;
+        if (expected is not null && !ReferenceEquals(finishDuplicateAnimation, expected)) return;
+        var finish = finishDuplicateAnimation;
+        finishDuplicateAnimation = null;
         animatedDuplicateBody = null;
-        body.ClearValue(VisibilityProperty);
-        body.BeginAnimation(HeightProperty, null);
-        body.ClearValue(HeightProperty);
+        finish?.Invoke();
     }
 
     private Action? CaptureDuplicateViewport()
