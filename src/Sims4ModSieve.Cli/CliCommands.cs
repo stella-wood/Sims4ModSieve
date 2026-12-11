@@ -114,7 +114,7 @@ internal static class CliCommands
             or NotSupportedException or System.Security.SecurityException)
         {
             await error.WriteLineAsync(command == "analyze-logs" ? GameLogAnalyzer.RedactUserPaths(exception.Message) : exception.Message);
-            return 1;
+            return 4;
         }
     }
 
@@ -468,7 +468,7 @@ internal static class CliCommands
             output.WriteLine("guide  阅读给 AI 助手的操作说明。例：Sims4ModSieve.Cli guide");
         if (command is null || CliFileCommands.IsFileCommand(command)) CliFileCommands.PrintHelp(output, command);
         if (command is null) output.WriteLine("使用 <命令> --help 查看命令帮助。");
-        output.WriteLine("退出码：0 成功或无发现，1 有发现、未分析项或读取失败，2 参数错误或无可用目录，3 文件操作全部或部分失败。");
+        output.WriteLine("退出码：0 成功或无发现，1 有发现、未分析项或读取失败，2 参数错误或无可用目录，3 文件操作全部或部分失败，4 命令未能执行完（读写设置或报告失败等，标准错误有原因）。");
     }
 
     internal sealed record ScanOptions(List<string> Sources, List<string> Extensions, string? ModsRoot,

@@ -679,7 +679,7 @@ public sealed class CliReadOnlyTests
             new[] { "find-mods" }, new[] { "scan-conflicts", "--json", "-" } })
         {
             var result = await Run(settings, args);
-            Assert.AreEqual(1, result.ExitCode);
+            Assert.AreEqual(4, result.ExitCode);
             Assert.AreEqual(string.Empty, result.Output);
             StringAssert.Contains(result.Error, "设置格式无效");
             Assert.AreEqual("{invalid", File.ReadAllText(damaged));
@@ -699,6 +699,66 @@ public sealed class CliReadOnlyTests
     }
 
     [TestMethod]
+    [DataRow("scan-duplicates")]
+    [DataRow("scan-conflicts")]
+    [DataRow("scan-scripts")]
+    [DataRow("check-health")]
+    public async Task UnwritableReportReturnsExecutionFailureWithoutStdout(string command)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var blocker = temp.WriteFile("blocked", "keep");
+        var reportPath = Path.Combine(blocker, "report.json");
+        var args = new[] { command, command == "check-health" ? "--mods-root" : "--source", mods, "--json", reportPath };
+
+        var result = await Run(new DuplicateSettingsStore(temp.Path), args);
+
+        Assert.AreEqual(4, result.ExitCode, result.Error);
+        Assert.AreEqual(string.Empty, result.Output);
+        StringAssert.Contains(result.Error, blocker);
+        Assert.IsFalse(File.Exists(reportPath));
+        Assert.AreEqual("keep", File.ReadAllText(blocker));
+    }
+
+    [TestMethod]
+    [DataRow("config", "show")]
+    [DataRow("find-mods", null)]
+    [DataRow("scan-scripts", null)]
+    [DataRow("check-health", null)]
+    public async Task UnreadableSettingsReturnExecutionFailureWithoutStdout(string command, string? operand)
+    {
+        using var temp = new TempDirectory();
+        var settings = new DuplicateSettingsStore(temp.Path);
+        settings.Save(new(temp.CreateDirectory("Mods"), []));
+        var settingsPath = Path.Combine(settings.DataDirectory, "duplicate-settings.json");
+        using var locked = File.Open(settingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = await Run(settings, operand is null ? [command] : [command, operand]);
+
+        Assert.AreEqual(4, result.ExitCode, result.Error);
+        Assert.AreEqual(string.Empty, result.Output);
+        StringAssert.Contains(result.Error, settingsPath);
+    }
+
+    [TestMethod]
+    public async Task UnreadableScriptStillWritesReportAndReturnsFindings()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var path = Path.Combine(mods, "locked.ts4script");
+        WriteScript(path, "x = 1");
+        WriteScript(Path.Combine(mods, "readable.ts4script"), "x = 2");
+        using var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = await Run(new DuplicateSettingsStore(temp.Path), "scan-scripts", "--source", mods, "--json", "-");
+
+        Assert.AreEqual(1, result.ExitCode, result.Error);
+        using var document = JsonDocument.Parse(result.Output);
+        Assert.IsTrue(document.RootElement.GetProperty("issues").EnumerateArray()
+            .Any(issue => Read(issue, "path") == path && Read(issue, "severity") == "incomplete"));
+    }
+
+    [TestMethod]
     public async Task CommandHelpAndGuideExposeTheReadOnlyWorkflow()
     {
         using var temp = new TempDirectory();
@@ -709,6 +769,7 @@ public sealed class CliReadOnlyTests
             Assert.AreEqual(0, help.ExitCode);
             StringAssert.StartsWith(help.Output, "AI 助手请先运行 `guide`");
             StringAssert.Contains(help.Output, "退出码");
+            StringAssert.Contains(help.Output, "4 命令未能执行完");
         }
         var duplicateHelp = await Run(settings, "scan-duplicates", "--help");
         Assert.AreEqual(0, duplicateHelp.ExitCode);
