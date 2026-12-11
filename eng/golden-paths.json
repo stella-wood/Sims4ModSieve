@@ -113,6 +113,13 @@
     ],
     "guardedBy": [
       "HealthCheckTests.CheckedTrayUsesUnselectedModsAndRendersReadOnlyMissingDetails",
+      "CliReadOnlyTests.HealthTrayMatchesModsAndLeavesMissesUnknownWithoutGameIndex",
+      "CliReadOnlyTests.HealthWithoutTrayDoesNotReadLockedTrayOrGameIndex",
+      "CliReadOnlyTests.HealthTrayRejectsMissingRootOrRootWithoutSwitch",
+      "CliReadOnlyTests.HealthTrayOutputFiltersPreserveCountsAndExitCode",
+      "CliReadOnlyTests.HealthTrayUsesExistingSnapshotWithoutBuildingOrSaving",
+      "GameResourceIndexTests.TrayGameMatchesPreserveSnapshotCompletenessAndRejectChangedSnapshots",
+      "TrayReaderTests.ExposesOnlyTheFilesGroupedIntoEachTrayEntry",
       "TrayCcCheckTests.CompareLeavesMissesUnknownWhenEitherInventoryCannotProveAbsence"
     ],
     "gaps": "已有临时 Mods、Tray、游戏索引及界面验证，仍缺不同 Tray 类型配合不完整游戏索引的完整桌面链路。"

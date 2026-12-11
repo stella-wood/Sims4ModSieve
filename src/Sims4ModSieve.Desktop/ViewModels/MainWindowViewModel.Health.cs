@@ -4,9 +4,7 @@ using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
-using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Core.Tray;
-using Microsoft.Data.Sqlite;
 using Sims4ModSieve.Desktop.Infrastructure;
 using Sims4ModSieve.Desktop.Services;
 using Microsoft.Win32;
@@ -355,7 +353,8 @@ public sealed partial class MainWindowViewModel
                 var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
                 if (trayRoot is null) return health;
 
-                var (gameMatches, gameInfo) = FindTrayGameMatches(queries, useGameInfo, gameSnapshot, token);
+                var (gameMatches, gameInfo) = GameResourceIndex.FindTrayGameMatches(
+                    gameResourceIndex, queries, useGameInfo, gameSnapshot, token);
                 var tray = TrayCcCheck.Compare(trayRoot, trayEntries, packages.TrayMods, gameMatches, gameInfo, token)
                     with { Elapsed = elapsed.Elapsed, FolderReadFailed = trayReadFailed };
                 return health with
@@ -389,24 +388,6 @@ public sealed partial class MainWindowViewModel
                 RefreshHealthResults();
             }
         }
-    }
-
-    private (IReadOnlySet<ResourceInstanceQuery>, TrayGameInfo) FindTrayGameMatches(
-        IReadOnlySet<ResourceInstanceQuery> queries, bool useGameInfo, GameIndexSnapshot? snapshot, CancellationToken token)
-    {
-        if (!useGameInfo) return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Disabled);
-        if (snapshot is not null)
-        {
-            try
-            {
-                if (gameResourceIndex?.FindPresentInstances(queries, token) is { } matches
-                    && snapshot == matches.Snapshot)
-                    return (matches.PresentQueries,
-                        matches.Snapshot.IsComplete ? TrayGameInfo.Available : TrayGameInfo.Incomplete);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException) { }
-        }
-        return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Unavailable);
     }
 
     private void RefreshHealthResults()

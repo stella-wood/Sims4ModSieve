@@ -13,6 +13,7 @@ public sealed record TrayEntry(ulong Id, string Name, TrayEntryType Type, IReadO
     TrayReadStatus Status, string? Reason)
 {
     public string IdText => $"0x{Id:X16}";
+    public IReadOnlyList<string> Files { get; init; } = [];
 }
 
 public static class TrayReader
@@ -39,7 +40,7 @@ public static class TrayReader
         foreach (var (id, files) in groups)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return ReadEntry(id, files);
+            yield return ReadEntry(id, files) with { Files = files.Select(file => file.Path).ToArray() };
         }
     }
 

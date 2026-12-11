@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Caching;
 
@@ -26,6 +27,25 @@ public sealed class GameResourceIndex(string dataDirectory)
     private const int SchemaVersion = 4;
     private const int QueryBatchSize = 256;
     private readonly string databasePath = Path.GetFullPath(Path.Combine(dataDirectory, "cache", "game-index.sqlite3"));
+
+    public static (IReadOnlySet<ResourceInstanceQuery>, TrayGameInfo) FindTrayGameMatches(
+        GameResourceIndex? index, IReadOnlySet<ResourceInstanceQuery> queries, bool useGameInfo,
+        GameIndexSnapshot? snapshot, CancellationToken token = default)
+    {
+        if (!useGameInfo) return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Disabled);
+        if (snapshot is not null)
+        {
+            try
+            {
+                if (index?.FindPresentInstances(queries, token) is { } matches
+                    && snapshot == matches.Snapshot)
+                    return (matches.PresentQueries,
+                        matches.Snapshot.IsComplete ? TrayGameInfo.Available : TrayGameInfo.Incomplete);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException) { }
+        }
+        return (new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Unavailable);
+    }
 
     public GameIndexStatus Inspect(string? preferredRoot = null, string? locationSource = null)
     {
