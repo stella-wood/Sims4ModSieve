@@ -47,13 +47,23 @@ internal sealed class ResultListViewport(ListBox list, ScrollViewer scroll, Scro
 
     public void Restore(object item, double top, bool realize = true)
     {
-        if (realize && Container(item) is null) list.ScrollIntoView(item);
         list.UpdateLayout();
-        if (Container(item) is not { } container) return;
-        var delta = Top(container) - top;
-        if (Math.Abs(delta) < 0.5) return;
-        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + delta);
-        scroll.UpdateLayout();
+        if (realize && Container(item) is null)
+        {
+            list.ScrollIntoView(item);
+            list.UpdateLayout();
+        }
+        // 像素虚拟化滚动会触发上方虚拟行重估，需要收敛几次才能落回原位。
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            if (Container(item) is not { } container) return;
+            var delta = Top(container) - top;
+            if (Math.Abs(delta) < 0.5) return;
+            var target = Math.Clamp(scroll.VerticalOffset + delta, 0, scroll.ScrollableHeight);
+            if (Math.Abs(target - scroll.VerticalOffset) < 0.5) return;
+            scroll.ScrollToVerticalOffset(target);
+            scroll.UpdateLayout();
+        }
     }
 
     public void RestoreAfterLayout(object item, double top, Func<bool> isCurrent)
@@ -77,12 +87,31 @@ internal sealed class ResultListViewport(ListBox list, ScrollViewer scroll, Scro
             e.Handled = true;
     }
 
-    public static void AnimateHeight(FrameworkElement body, double from, double to, bool expanding, double visibleHeight, Action completed)
+    public static Action AnimateHeight(FrameworkElement body, double from, double to, bool expanding, double visibleHeight, Action completed)
     {
         body.Height = from;
         var animation = CreateHeightAnimation(from, to, expanding, visibleHeight);
-        animation.Completed += (_, _) => completed();
-        body.BeginAnimation(FrameworkElement.HeightProperty, animation);
+        var clock = (AnimationClock)animation.CreateClock(true);
+        var active = true;
+        void Detach()
+        {
+            clock.Controller?.Remove();
+            body.ApplyAnimationClock(FrameworkElement.HeightProperty, null);
+        }
+        clock.Completed += (_, _) =>
+        {
+            if (!active) return;
+            active = false;
+            Detach();
+            completed();
+        };
+        body.ApplyAnimationClock(FrameworkElement.HeightProperty, clock);
+        return () =>
+        {
+            if (!active) return;
+            active = false;
+            Detach();
+        };
     }
 
     internal static AnimationTimeline CreateHeightAnimation(double from, double to, bool expanding, double visibleHeight)

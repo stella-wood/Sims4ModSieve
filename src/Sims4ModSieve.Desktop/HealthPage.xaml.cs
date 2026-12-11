@@ -628,13 +628,53 @@ public partial class HealthPage : UserControl
             ResultListViewport.FindChild<Button>(focused)?.Focus();
         var title = viewport.Container(header);
 
-        finishGroupAnimation = () =>
+        var anchorHeader = true;
+        var restoringAnchor = false;
+        void StopHeaderAnchor(object? s, RoutedEventArgs args) => anchorHeader = false;
+        void StopHeaderAnchorOnScrollBar(object? s, MouseButtonEventArgs args)
         {
-            body.BeginAnimation(HeightProperty, null);
+            if (IsInsideScrollBar(args.OriginalSource as DependencyObject)) anchorHeader = false;
+        }
+        void KeepHeaderAnchored(object? s, ScrollChangedEventArgs args)
+        {
+            if (!anchorHeader || restoringAnchor || !ReferenceEquals(args.OriginalSource, viewport.Scroll)
+                || args.ExtentHeightChange == 0 || !ReferenceEquals(HealthRowsList.ItemsSource, preview)) return;
+            if (viewport.Container(header) is not { } current) return;
+            var delta = viewport.Top(current) - top;
+            if (Math.Abs(delta) < 0.5) return;
+            var target = Math.Clamp(viewport.Scroll.VerticalOffset + delta, 0, viewport.Scroll.ScrollableHeight);
+            if (Math.Abs(target - viewport.Scroll.VerticalOffset) < 0.5) return;
+            restoringAnchor = true;
+            internalScrollUpdate = true;
+            try
+            {
+                viewport.Scroll.ScrollToVerticalOffset(target);
+                lastInternalScrollOffset = target;
+            }
+            finally
+            {
+                internalScrollUpdate = false;
+                restoringAnchor = false;
+            }
+        }
+        viewport.Scroll.ScrollChanged += KeepHeaderAnchored;
+        HealthRowsList.PreviewMouseWheel += StopHeaderAnchor;
+        HealthRowsList.PreviewMouseDown += StopHeaderAnchorOnScrollBar;
+        HealthRowsList.PreviewKeyDown += StopHeaderAnchor;
+
+        Action? cancelAnimation = null;
+        Action finish = null!;
+        finish = () =>
+        {
+            viewport.Scroll.ScrollChanged -= KeepHeaderAnchored;
+            HealthRowsList.PreviewMouseWheel -= StopHeaderAnchor;
+            HealthRowsList.PreviewMouseDown -= StopHeaderAnchorOnScrollBar;
+            HealthRowsList.PreviewKeyDown -= StopHeaderAnchor;
+            cancelAnimation?.Invoke();
             body.ClearValue(HeightProperty);
             if (!ReferenceEquals(HealthRowsList.ItemsSource, preview)) return;
             var currentItem = viewport.Container(header);
-            var position = currentItem is null ? top : viewport.Top(currentItem);
+            var position = currentItem is null ? top : anchorHeader ? top : viewport.Top(currentItem);
             internalScrollUpdate = true;
             try
             {
@@ -650,19 +690,23 @@ public partial class HealthPage : UserControl
                 preview.RemoveAt(headerIndex + 1);
                 if (isExpanded)
                     for (var index = 0; index < children.Length; index++) preview.Insert(headerIndex + 1 + index, children[index]);
-                HealthRowsList.UpdateLayout();
+                if (isCurrent()) viewport.Restore(header, position);
+                else HealthRowsList.UpdateLayout();
                 lastInternalScrollOffset = viewport.Scroll.VerticalOffset;
             }
             finally { internalScrollUpdate = false; }
             MarkInternalLayoutSettling();
             UpdateCurrentSection();
         };
+        finishGroupAnimation = finish;
         var visibleHeight = title is null ? 0 : viewport.VisibleExpansionHeight(title, height);
-        ResultListViewport.AnimateHeight(body, isExpanded ? 0 : height, isExpanded ? height : 0, isExpanded, visibleHeight, FinishGroupAnimation);
+        cancelAnimation = ResultListViewport.AnimateHeight(body, isExpanded ? 0 : height, isExpanded ? height : 0, isExpanded, visibleHeight,
+            () => FinishGroupAnimation(finish));
     }
 
-    private void FinishGroupAnimation()
+    private void FinishGroupAnimation(Action? expected = null)
     {
+        if (expected is not null && !ReferenceEquals(finishGroupAnimation, expected)) return;
         var finish = finishGroupAnimation;
         finishGroupAnimation = null;
         finish?.Invoke();
