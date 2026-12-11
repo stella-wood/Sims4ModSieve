@@ -199,7 +199,6 @@ public sealed class PythonBytecodeRegressionTests
     [TestMethod]
     [DataRow(0x0A0DFFFF)]
     [DataRow(0x0A0D0DCA)] // A pre-release 3.12 magic is not a release value.
-    [DataRow(0x00000DCB)] // A known low word without CR LF cannot identify 3.12.
     public async Task UnknownMagicDoesNotInventAPythonVersion(int magic)
     {
         using var temp = new TempDirectory();
@@ -209,6 +208,20 @@ public sealed class PythonBytecodeRegressionTests
 
         Assert.AreEqual(ScriptArchiveIssueCode.PycPythonMismatch, issue.Code);
         Assert.AreEqual("Python 版本不符，游戏无法加载此脚本", issue.Message);
+    }
+
+    [TestMethod]
+    [DataRow(0x00000DCB)] // A known low word without CR LF is not CPython magic at all.
+    [DataRow(0x61766E69)] // "inva": arbitrary bytes in a .pyc entry.
+    public async Task MagicWithoutCrLfStaysUnsupportedInsteadOfVersionMismatch(int magic)
+    {
+        using var temp = new TempDirectory();
+        Write(temp, "a.ts4script", ("m.pyc", Pyc("body"u8.ToArray(), magic: (uint)magic)));
+
+        var report = await Scan(temp);
+
+        Assert.AreEqual(0, report.HealthIssues.Count);
+        Assert.AreEqual(ScriptArchiveIssueCode.PycUnsupported, report.Issues.Single().Code);
     }
 
     [TestMethod]

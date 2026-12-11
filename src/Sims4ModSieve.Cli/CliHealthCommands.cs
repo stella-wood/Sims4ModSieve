@@ -29,8 +29,7 @@ internal static class CliHealthCommands
 
     private static readonly (string Id, string Title)[] Sections =
     [
-        ("structure", "文件结构"), ("read_status", "无法读取"), ("script_not_loadable", "无法加载"),
-        ("unfinished", "下载与压缩包"),
+        ("structure", "文件结构"), ("read_status", "无法读取"), ("unfinished", "下载与压缩包"),
         ("thumbnail_cache", "游戏缓存"), ("environment", "环境"),
     ];
 
@@ -259,11 +258,10 @@ internal static class CliHealthCommands
     private static int SectionOf(HealthIssueKind kind) => kind switch
     {
         HealthIssueKind.ExcessiveDepth or HealthIssueKind.EmptyDirectory or HealthIssueKind.EmptyPackage or HealthIssueKind.EmptyScript => 0,
-        HealthIssueKind.DamagedFile or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
-        HealthIssueKind.ScriptNotLoadable => 2,
-        HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 3,
-        HealthIssueKind.ThumbnailCache => 4,
-        HealthIssueKind.OneDriveSource => 5,
+        HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
+        HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
+        HealthIssueKind.ThumbnailCache => 3,
+        HealthIssueKind.OneDriveSource => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

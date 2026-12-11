@@ -178,8 +178,9 @@ public sealed class ScriptModuleScannerTests
         using var temp = new TempDirectory();
         var mods = temp.CreateDirectory("Mods");
         // The game rejects both modules, so neither can participate in a collision.
-        WriteScript(temp, "Mods/a.ts4script", ("m.pyc", "AAAAAAAAAAAAAAAA-same"u8.ToArray()));
-        WriteScript(temp, "Mods/b.ts4script", ("m.pyc", "BBBBBBBBBBBBBBBB-same"u8.ToArray()));
+        // Python 3.12 magic (3531, CR LF) followed by different bodies.
+        WriteScript(temp, "Mods/a.ts4script", ("m.pyc", [0xCB, 0x0D, 0x0D, 0x0A, .. "AAAAAAAAAAAA-same"u8.ToArray()]));
+        WriteScript(temp, "Mods/b.ts4script", ("m.pyc", [0xCB, 0x0D, 0x0D, 0x0A, .. "BBBBBBBBBBBB-same"u8.ToArray()]));
 
         var report = await CreateScanner().ScanAsync(Request(mods));
 

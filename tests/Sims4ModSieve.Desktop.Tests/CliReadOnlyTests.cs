@@ -239,8 +239,8 @@ public sealed class CliReadOnlyTests
             Assert.IsFalse(scan.Output.Contains("script-pyc-python-mismatch", StringComparison.Ordinal));
             return;
         }
-        var section = root.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "script_not_loadable");
-        Assert.AreEqual("无法加载", Read(section, "title"));
+        var section = root.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "read_status");
+        Assert.AreEqual("无法读取", Read(section, "title"));
         var issue = section.GetProperty("issues").EnumerateArray().Single();
         Assert.AreEqual("script-pyc-python-mismatch", Read(issue, "code"));
         Assert.AreEqual(unknown ? "Python 版本不符，游戏无法加载此脚本" : "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", Read(issue, "message"));
@@ -273,7 +273,7 @@ public sealed class CliReadOnlyTests
         var issues = json.RootElement.GetProperty("sections").EnumerateArray()
             .SelectMany(section => section.GetProperty("issues").EnumerateArray()).ToArray();
         CollectionAssert.AreEqual(new[] { "damaged_file", "script_not_loadable" }, issues.Select(issue => Read(issue, "kind")).ToArray());
-        StringAssert.Contains(scan.Error, "无法加载 1 项");
+        StringAssert.Contains(scan.Error, "无法读取 2 项");
     }
 
     [TestMethod]

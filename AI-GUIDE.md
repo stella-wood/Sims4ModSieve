@@ -198,7 +198,7 @@ Sims4ModSieve.Cli.exe check-health --mods-root "D:\Mods" --tray --tray-root "D:\
 - `severity` 目前会出现三级：`abnormal` 异常，`risk` 有隐患，`incomplete` 未分析。`no_effect`（不影响）是预留的一级，现在不会输出，汇总里它总是 0，不代表没有只影响显示的覆盖，要看 `resourceTypes` 自己判断。`certainty` 标出确定（`confirmed`）和可能（`possible`）。`kind` 是结果的具体类型。
 - 相同内容、已经比较出差异和未比完要分开说明。部分内容不同时，仍可能有未比完的条目。
 - `ignored: true` 表示玩家以前忽略过此文件，默认会显示。汇总的 `ignoredCount` 按结果中不同的文件路径计数。
-- `script-pyc-python-mismatch` 表示脚本按与游戏不符的 Python 版本编译、无法加载，评级为 `abnormal`、确定程度为 `confirmed`，只在同一模块没有可用回退候选时由健康检查报告（`kind=script_not_loadable`，分组「无法加载」）；关系扫描视为游戏不会加载的模块，不参与碰撞，不报告此条，也不计为未分析。
+- `script-pyc-python-mismatch` 表示脚本按与游戏不符的 Python 版本编译、无法加载，评级为 `abnormal`、确定程度为 `confirmed`，只在同一模块没有可用回退候选时由健康检查报告（`kind=script_not_loadable`，归在 `read_status`「无法读取」段，桌面版为其中的「无法加载」组）；关系扫描视为游戏不会加载的模块，不参与碰撞，不报告此条，也不计为未分析。
 - `scan-conflicts` 在分组规模超限时不生成部分组，`complete=false`、退出码为 `1`。扫描问题 `code=conflict-grouping-too-large` 的 `reason` 为 `duplicate-copies`（建议先查重复）或 `too-many-shared-resources`（建议分批检测），附 `resourceMatchCount`、`collapsedResourceMatchCount`、`resourceMatchLimit`，副本原因另附多余副本数 `redundantCopyCount`。该问题的 `kind=read_incomplete`、`severity=incomplete`；中文提示与估算值、上限始终写入标准错误。
 
 `scan-*` 的 JSON 顶层始终带 `complete`、`omittedGroupCount`、`omittedIssueCount` 和 `filters`：

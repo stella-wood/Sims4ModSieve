@@ -84,6 +84,12 @@ internal sealed class ScriptModuleContentHasher : IDisposable
         }
 
         var magic = BinaryPrimitives.ReadUInt32LittleEndian(_header);
+        if (magic != Python37Magic && (magic >> 16) != 0x0A0D)
+        {
+            // 不是 CPython 的魔数格式（结尾不是 \r\n），说不清是不是字节码，仍按暂不支持处理。
+            return Failure(ScriptPycDisposition.TryNextCandidate, ScriptArchiveIssueCode.PycUnsupported,
+                $"unsupported pyc magic 0x{magic:X8}; expected Python 3.7 0x{Python37Magic:X8}");
+        }
         if (magic != Python37Magic)
         {
             var version = GetPythonVersion(magic);
