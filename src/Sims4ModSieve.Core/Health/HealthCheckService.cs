@@ -45,7 +45,9 @@ public sealed class HealthCheckService
         foreach (var issue in packages.Issues)
             Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path, ReadSummary(issue.Code), !IsDefinitiveFinding(issue.Code)));
         foreach (var issue in scripts.Issues)
-            Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path, ReadSummary(issue.Code), !IsDefinitiveFinding(issue.Code), issue.EntryName));
+            Add(new(HealthIssueGroup.ReadStatus, issue.Code, issue.Path,
+                issue.Code == ScriptArchiveIssueCode.PycPythonMismatch ? issue.Message : ReadSummary(issue.Code),
+                !IsDefinitiveFinding(issue.Code), issue.EntryName));
         foreach (var path in packages.IncompletePackagePaths)
             if (!affectedPaths.Contains(path))
                 Add(new(HealthIssueGroup.ReadStatus, "health-package-unchecked", path, "这个 package 未完成检查", true));
@@ -157,11 +159,11 @@ public sealed class HealthCheckService
         return new(Array.AsReadOnly(ordered), !ordered.Any(issue => issue.IsUnchecked));
     }
 
-    /// <summary>读完了、确认文件本身有问题（损坏或不完整）；这类结果算检查完成，不算「未完成检查」。</summary>
+    /// <summary>读完了、确认文件本身有问题（损坏、不完整或版本不符）；这类结果算检查完成，不算「未完成检查」。</summary>
     private static bool IsDefinitiveFinding(string code) => code is PackageReadIssueCode.TooSmallForHeader
         or PackageReadIssueCode.MagicMismatch or PackageReadIssueCode.IndexOutOfBounds
         or PackageReadIssueCode.IndexSizeMismatch
-        or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt;
+        or ScriptArchiveIssueCode.NotZip or ScriptArchiveIssueCode.Corrupt or ScriptArchiveIssueCode.PycPythonMismatch;
 
     private static (HealthIssueKind, HealthIssueSeverity) Classify(HealthIssue issue) => issue.Code switch
     {

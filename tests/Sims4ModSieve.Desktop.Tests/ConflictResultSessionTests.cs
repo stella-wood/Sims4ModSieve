@@ -243,6 +243,15 @@ public sealed class ConflictResultSessionTests
     }
 
     [TestMethod]
+    public void PythonMismatchUsesCorruptCategoryInsteadOfUnsupported()
+    {
+        var session = Session([], scripts: Scripts(issues: [new(ScriptArchiveIssueCode.PycPythonMismatch,
+            ScriptArchiveIssueStage.Entry, A, "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", EntryName: "m.pyc")]));
+
+        Assert.AreEqual(ConflictProblemCategory.Corrupt, session.Problems.Single().Reasons.Single().Category);
+    }
+
+    [TestMethod]
     public void StructuredReasonsIgnoreMessagesAndKeepFixedTieOrder()
     {
         var cases = new[] {

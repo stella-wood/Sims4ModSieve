@@ -277,6 +277,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 ModuleResult? result = null;
+                ModuleResult? pythonMismatch = null;
+                var allCandidatesRejected = true;
                 foreach (var candidate in candidates.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -285,6 +287,8 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                         && other.Entry.Format == ScriptModuleFormat.Source);
                     using var hasher = new ScriptModuleContentHasher(candidate.Entry.Format, source?.Value.DosTimestamp);
                     long length;
+                    // An unreadable candidate prevents confirming that every fallback is rejected.
+                    allCandidatesRejected = false;
                     try
                     {
                         length = await directory.ReadEntryAsync(stream, candidate.Value, limits, budget,
@@ -315,11 +319,15 @@ public sealed class ScriptModuleScanner(IFileSystemAccess fileSystem, string? ap
                     }
 
                     result = ModuleResult.Failed(candidate.Entry, Issue(content.IssueCode!,
-                        ScriptArchiveIssueStage.Entry, path, "无法确认这个字节码模块可用于比较。",
+                        ScriptArchiveIssueStage.Entry, path, content.IssueCode == ScriptArchiveIssueCode.PycPythonMismatch
+                            ? content.Detail! : "无法确认这个字节码模块可用于比较。",
                         entryName: candidate.Entry.EntryName, detail: content.Detail));
                     if (content.Disposition != ScriptPycDisposition.TryNextCandidate) break;
+                    allCandidatesRejected = true;
+                    if (content.IssueCode == ScriptArchiveIssueCode.PycPythonMismatch) pythonMismatch ??= result;
                 }
 
+                if (allCandidatesRejected && pythonMismatch is not null) result = pythonMismatch;
                 if (result is not null)
                 {
                     modules.Add(result);

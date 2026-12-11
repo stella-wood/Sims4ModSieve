@@ -156,6 +156,21 @@ public sealed class HealthCheckServiceTests
     }
 
     [TestMethod]
+    [DataRow("按 Python 3.12 编译，游戏仅支持 3.7，无法加载")]
+    [DataRow("Python 版本不符，游戏无法加载此脚本")]
+    public void PythonMismatchPreservesTheScannerMessage(string message)
+    {
+        var report = Analyze(scriptIssues: [new(ScriptArchiveIssueCode.PycPythonMismatch,
+            ScriptArchiveIssueStage.Entry, InMods("a.ts4script"), message, EntryName: "m.pyc")]);
+        var issue = report.Issues.Single();
+        Assert.AreEqual(message, issue.Summary);
+        Assert.AreEqual("m.pyc", issue.EntryName);
+        Assert.AreEqual(HealthIssueSeverity.Abnormal, issue.Severity);
+        Assert.AreEqual(HealthIssueCertainty.Confirmed, issue.Certainty);
+        Assert.IsTrue(report.IsComplete);
+    }
+
+    [TestMethod]
     [DataRow(PackageReadIssueCode.TooLarge)]
     [DataRow(PackageReadIssueCode.ResourceCountExceedsLimit)]
     [DataRow(ScriptArchiveIssueCode.TooLarge)]

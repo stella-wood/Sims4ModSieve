@@ -103,6 +103,7 @@ public static class ScriptArchiveIssueCode
     public const string EntryCorrupt = "script-entry-corrupt";
     public const string EntrySizeExceedsLimit = "script-entry-size-exceeds-limit";
 
+    public const string PycPythonMismatch = "script-pyc-python-mismatch";
     public const string PycUnsupported = "script-pyc-unsupported";
     public const string PycStale = "script-pyc-stale";
     public const string PycTimestampUnknown = "script-pyc-timestamp-unknown";

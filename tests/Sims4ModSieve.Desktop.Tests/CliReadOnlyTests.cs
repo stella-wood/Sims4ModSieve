@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -200,6 +201,43 @@ public sealed class CliReadOnlyTests
         CollectionAssert.AreEquivalent(before.Keys.ToArray(), Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
         foreach (var (path, hash) in before)
             CollectionAssert.AreEqual(hash, SHA256.HashData(File.ReadAllBytes(path)), path);
+    }
+
+    [TestMethod]
+    [DataRow("scan-scripts", false)]
+    [DataRow("scan-conflicts", false)]
+    [DataRow("check-health", false)]
+    [DataRow("scan-scripts", true)]
+    [DataRow("scan-conflicts", true)]
+    [DataRow("check-health", true)]
+    public async Task PythonMismatchJsonUsesConfirmedAbnormalAndExactMessage(string command, bool unknown)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        using (var zip = ZipFile.Open(Path.Combine(mods, "a.ts4script"), ZipArchiveMode.Create))
+        {
+            var bytes = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, unknown ? 0x0A0DFFFFu : 0x0A0D0DCBu);
+            using var entry = zip.CreateEntry("m.pyc").Open();
+            entry.Write(bytes);
+        }
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+
+        var scan = await Run(settings, command, command == "check-health" ? "--mods-root" : "--source", mods, "--json", "-");
+
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var root = json.RootElement;
+        var issue = command == "check-health"
+            ? root.GetProperty("sections").EnumerateArray().SelectMany(section => section.GetProperty("issues").EnumerateArray())
+                .Single(issue => Read(issue, "code") == ScriptArchiveIssueCode.PycPythonMismatch)
+            : root.GetProperty("issues").EnumerateArray().Single();
+        Assert.AreEqual("script-pyc-python-mismatch", Read(issue, "code"));
+        Assert.AreEqual(unknown ? "Python 版本不符，游戏无法加载此脚本" : "按 Python 3.12 编译，游戏仅支持 3.7，无法加载", Read(issue, "message"));
+        Assert.AreEqual("damaged_file", Read(issue, "kind"));
+        Assert.AreEqual("abnormal", Read(issue, "severity"));
+        Assert.AreEqual("confirmed", Read(issue, "certainty"));
+        Assert.IsFalse(issue.TryGetProperty("pythonVersion", out _));
     }
 
     [TestMethod]
