@@ -568,41 +568,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             IReadOnlyList<DuplicateGroupViewModel> resultGroups;
             using (var preparationTiming = ScanPerformance.Measure("界面 · 生成重复结果模型"))
             {
-                resultGroups = await Task.Run(
-                    () => resultSession.PrepareGroups(report.Groups, scanCancellation.Token),
-                    scanCancellation.Token);
-                if (preparationTiming is not null)
-                {
-                    preparationTiming.Files = report.Groups.Sum(group => (long)group.Files.Count);
-                    preparationTiming.Bytes = report.Groups.Sum(group => group.FileSize * group.Files.Count);
-                    preparationTiming.ResultItems = resultGroups.Count;
-                }
+                resultGroups = await PrepareDuplicateGroupsAsync(report, scanCancellation.Token);
+                RecordDuplicateCounts(preparationTiming, report, resultGroups);
             }
             if (generation != resultGeneration) return;
             scanCancellation.Token.ThrowIfCancellationRequested();
             renderingTiming = BeginResultRenderingTiming();
-            if (renderingTiming is not null)
-            {
-                renderingTiming.Files = report.Groups.Sum(group => (long)group.Files.Count);
-                renderingTiming.Bytes = report.Groups.Sum(group => group.FileSize * group.Files.Count);
-                renderingTiming.ResultItems = resultGroups.Count;
-            }
-            resultSession.Replace(resultGroups);
-
-            IssueCount = report.Issues.Count;
-            DiscoveredFileCount = report.DiscoveredFileCount;
-            StatusText = report.DiscoveredFileCount == 0 && report.Issues.Count == 0
-                ? "这个文件夹里没有找到 mod 文件"
-                : report.DiscoveredFileCount == 0 ? "扫描未完成，请查看原因" : report.Groups.Count == 0
-                ? "扫描完成，没有发现重复文件"
-                : $"扫描完成，发现 {report.Groups.Count} 组重复文件";
-            var firstIssue = report.Issues.FirstOrDefault();
-            DuplicateLinkTarget = firstIssue?.LinkTarget;
-            StatusDetail = firstIssue is null
-                ? $"共查看 {report.DiscoveredFileCount:N0} 个文件，结果完整。"
-                : $"共查看 {report.DiscoveredFileCount:N0} 个文件；有 {report.Issues.Count} 项未完成检查。\n"
-                    + (firstIssue.Code.EndsWith("-failed", StringComparison.Ordinal) ? "无法读取：" : "未完成检查：")
-                    + $"{firstIssue.Path}\n{firstIssue.Message}";
+            RecordDuplicateCounts(renderingTiming, report, resultGroups);
+            PublishDuplicateResults(report, resultGroups);
             timingOutcome = "完成";
             await RegisterExternalDisabledAsync(modsRoot, enabledSources.Select(source => source.Path),
                 externalDisabledPaths, scanCancellation.Token);
@@ -635,6 +608,38 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RefreshResultProperties();
             await FinishScanTimingAsync(performance, timingOutcome, renderingTiming, storage);
         }
+    }
+
+    private Task<IReadOnlyList<DuplicateGroupViewModel>> PrepareDuplicateGroupsAsync(DuplicateReport report, CancellationToken token) =>
+        Task.Run(() => resultSession.PrepareGroups(report.Groups, scanCancellation!.Token), token);
+
+    private static void RecordDuplicateCounts(ScanPerformance.Stage? timing, DuplicateReport report,
+        IReadOnlyList<DuplicateGroupViewModel> resultGroups)
+    {
+        if (timing is null) return;
+        timing.Files = report.Groups.Sum(group => (long)group.Files.Count);
+        timing.Bytes = report.Groups.Sum(group => group.FileSize * group.Files.Count);
+        timing.ResultItems = resultGroups.Count;
+    }
+
+    private void PublishDuplicateResults(DuplicateReport report, IReadOnlyList<DuplicateGroupViewModel> resultGroups)
+    {
+        resultSession.Replace(resultGroups);
+
+        IssueCount = report.Issues.Count;
+        DiscoveredFileCount = report.DiscoveredFileCount;
+        StatusText = report.DiscoveredFileCount == 0 && report.Issues.Count == 0
+            ? "这个文件夹里没有找到 mod 文件"
+            : report.DiscoveredFileCount == 0 ? "扫描未完成，请查看原因" : report.Groups.Count == 0
+            ? "扫描完成，没有发现重复文件"
+            : $"扫描完成，发现 {report.Groups.Count} 组重复文件";
+        var firstIssue = report.Issues.FirstOrDefault();
+        DuplicateLinkTarget = firstIssue?.LinkTarget;
+        StatusDetail = firstIssue is null
+            ? $"共查看 {report.DiscoveredFileCount:N0} 个文件，结果完整。"
+            : $"共查看 {report.DiscoveredFileCount:N0} 个文件；有 {report.Issues.Count} 项未完成检查。\n"
+                + (firstIssue.Code.EndsWith("-failed", StringComparison.Ordinal) ? "无法读取：" : "未完成检查：")
+                + $"{firstIssue.Path}\n{firstIssue.Message}";
     }
 
     private void UpdateProgress(DuplicateScanProgress progress)
@@ -758,45 +763,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var result = await fileActionService.UndoLastDeleteAsync();
             if (result.CompletedPaths.Count > 0)
             {
-                var directoryPaths = (result.RestoredRecords ?? []).Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory)
-                    .Select(record => record.Item.OriginalPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                IReadOnlyList<string> duplicatePaths = result.CompletedPaths.Where(path => !directoryPaths.Contains(path)).ToArray();
-                IReadOnlyList<string> conflictPaths = duplicatePaths;
-                if (owner is "conflict" or "health")
-                {
-                    var disabledByPath = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is not null)
-                        .ToDictionary(record => record.Item.OriginalPath, record => record.DisabledMod!, StringComparer.OrdinalIgnoreCase);
-                    conflictPaths = duplicatePaths.Select(path => disabledByPath.TryGetValue(path, out var disabled)
-                        ? disabled.OriginalPath : path).ToArray();
-                    if (disabledByPath.Count > 0) await RefreshFileManagementAsync();
-                }
-                if (owner == "ignored")
-                {
-                    var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null).ToArray();
-                    duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
-                        .Select(record => record.Item.OriginalPath).ToArray();
-                    conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
-                        record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
-                }
-                if (ReferenceEquals(relatedHealthSession, healthSession))
-                {
-                    if (result.RestoredRecords is { Count: > 0 } records) SynchronizeHealthRestoredRecords(records);
-                    else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue => issue.TargetKind == Sims4ModSieve.Core.Health.HealthTargetKind.File
-                        && result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
-                }
-                if (snapshot is not null && generation == resultGeneration)
-                {
-                    RestoreDuplicateHistory(duplicatePaths);
-                }
+                var (duplicatePaths, conflictPaths, directoryCount, refreshManagement) = ResolveRestoredPaths(result, owner);
+                if (refreshManagement) await RefreshFileManagementAsync();
+                SynchronizeRestoredFiles(result, relatedHealthSession, snapshot, generation, duplicatePaths);
 
                 if (ReferenceEquals(relatedSession, conflictSession) && IsConflictComplete)
                 {
                     await UpdateConflictFilePathsAsync(conflictSession, conflictPaths, restore: true, restoreViewport);
                 }
-                var targetLabel = directoryPaths.Count == result.CompletedPaths.Count ? "空文件夹" : directoryPaths.Count > 0 ? "项目" : "文件";
-                var restoredText = result.Failures.Count == 0
-                    ? $"已撤回，恢复 {result.CompletedPaths.Count} 个{targetLabel}"
-                    : $"已恢复 {result.CompletedPaths.Count} 个{targetLabel}，部分项目仍需处理";
+                var restoredText = RestorationFeedback(result, directoryCount);
                 if (owner is "disabled" or "ignored")
                 {
                     await RefreshFileManagementAsync();
@@ -820,6 +795,56 @@ public sealed partial class MainWindowViewModel : ObservableObject
             IsBusy = false;
             RefreshResultProperties();
         }
+    }
+
+    private (IReadOnlyList<string> DuplicatePaths, IReadOnlyList<string> ConflictPaths, int DirectoryCount, bool RefreshManagement)
+        ResolveRestoredPaths(FileActionBatchResult result, string? owner)
+    {
+        var directoryPaths = (result.RestoredRecords ?? []).Where(record => record.Item.TargetKind == FileActionTargetKind.EmptyDirectory)
+            .Select(record => record.Item.OriginalPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<string> duplicatePaths = result.CompletedPaths.Where(path => !directoryPaths.Contains(path)).ToArray();
+        IReadOnlyList<string> conflictPaths = duplicatePaths;
+        var refreshManagement = false;
+        if (owner is "conflict" or "health")
+        {
+            var disabledByPath = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is not null)
+                .ToDictionary(record => record.Item.OriginalPath, record => record.DisabledMod!, StringComparer.OrdinalIgnoreCase);
+            conflictPaths = duplicatePaths.Select(path => disabledByPath.TryGetValue(path, out var disabled)
+                ? disabled.OriginalPath : path).ToArray();
+            refreshManagement = disabledByPath.Count > 0;
+        }
+        if (owner == "ignored")
+        {
+            var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null).ToArray();
+            duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
+                .Select(record => record.Item.OriginalPath).ToArray();
+            conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
+                record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
+        }
+        return (duplicatePaths, conflictPaths, directoryPaths.Count, refreshManagement);
+    }
+
+    private void SynchronizeRestoredFiles(FileActionBatchResult result, HealthResultSession? relatedHealthSession,
+        IReadOnlyList<DuplicateGroup>? snapshot, int generation, IReadOnlyList<string> duplicatePaths)
+    {
+        if (ReferenceEquals(relatedHealthSession, healthSession))
+        {
+            if (result.RestoredRecords is { Count: > 0 } records) SynchronizeHealthRestoredRecords(records);
+            else healthSession.ApplyRestoredPaths(HealthReport?.Issues.Where(issue => issue.TargetKind == Sims4ModSieve.Core.Health.HealthTargetKind.File
+                && result.CompletedPaths.Contains(healthSession.CurrentPath(issue), StringComparer.OrdinalIgnoreCase)).Select(issue => issue.Path) ?? []);
+        }
+        if (snapshot is not null && generation == resultGeneration)
+        {
+            RestoreDuplicateHistory(duplicatePaths);
+        }
+    }
+
+    private static string RestorationFeedback(FileActionBatchResult result, int directoryCount)
+    {
+        var targetLabel = directoryCount == result.CompletedPaths.Count ? "空文件夹" : directoryCount > 0 ? "项目" : "文件";
+        return result.Failures.Count == 0
+            ? $"已撤回，恢复 {result.CompletedPaths.Count} 个{targetLabel}"
+            : $"已恢复 {result.CompletedPaths.Count} 个{targetLabel}，部分项目仍需处理";
     }
 
     private void ShowFileActionFailures(FileActionBatchResult result, string action)

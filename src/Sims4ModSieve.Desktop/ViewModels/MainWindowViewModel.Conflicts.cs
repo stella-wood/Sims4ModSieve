@@ -1,4 +1,5 @@
 using System.Windows;
+using Sims4ModSieve.Caching;
 using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Diagnostics;
@@ -461,21 +462,7 @@ public sealed partial class MainWindowViewModel
             {
                 if (generation != conflictGeneration || conflictRunState != "scanning"
                     || stage != Volatile.Read(ref activeStage)) return;
-                // 进入新阶段先清掉上一阶段的数字，总数未知时只留阶段名称。
-                if (stage != reportedStage)
-                {
-                    reportedStage = stage;
-                    ResetConflictProgress(notify: true);
-                }
-                conflictStatus = phase;
-                var safeTotal = total is > 0 ? total.Value : 0;
-                conflictProgressTotal = total is > 0 ? total : null;
-                conflictProgressMaximum = Math.Max(1, safeTotal);
-                conflictCompleted = Math.Min(completed, safeTotal);
-                conflictIndeterminate = total is null or <= 0;
-                OnPropertiesChanged(nameof(ConflictStatus), nameof(ConflictWorkStatus), nameof(ConflictCompleted),
-                    nameof(ConflictProgressMaximum), nameof(ConflictProgressText), nameof(ConflictIndeterminate),
-                    nameof(ConflictWorkProgressText), nameof(ConflictWorkIndeterminate));
+                ApplyConflictProgress(stage, phase, completed, total, ref reportedStage);
             }
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher is not null && !dispatcher.CheckAccess()) dispatcher.BeginInvoke(Apply);
@@ -510,44 +497,19 @@ public sealed partial class MainWindowViewModel
             var results = await Task.Run(async () =>
             {
                 var packages = await packageConflictScanner.ScanAsync(new(sources) { Options = scanOptions, CollectHealthData = true }, packageProgress, cancellation.Token);
-                async Task<(ResourceContentComparisonReport, ScriptModuleScanReport, DuplicateReport)> ReadEvidenceAsync(
-                    IStableFileHasher? fileHasher, IResourceContentHasher contentHasher)
-                {
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    Volatile.Write(ref activeStage, 1);
-                    var comparer = resourceContentComparer ?? new ResourceContentComparer(contentHasher);
-                    var contents = await comparer.CompareAsync(new(packages.Candidates) { Options = scanOptions }, contentProgress, cancellation.Token);
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    Volatile.Write(ref activeStage, 2);
-                    var scripts = await scriptModuleScanner.ScanAsync(new(sources), scriptProgress, cancellation.Token);
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    Volatile.Write(ref activeStage, 3);
-                    var duplicates = await duplicateRunService.RunAsync(
-                        duplicateInput with { FileHasher = fileHasher, Coverage = cache?.Coverage }, duplicateProgress, cancellation.Token);
-                    return (contents, scripts, duplicates);
-                }
+                Task<(ResourceContentComparisonReport, ScriptModuleScanReport, DuplicateReport)> ReadEvidenceAsync(
+                    IStableFileHasher? fileHasher, IResourceContentHasher contentHasher) =>
+                    ScanConflictEvidenceAsync(packages, sources, scanOptions, duplicateInput, cache, fileHasher, contentHasher,
+                        contentProgress, scriptProgress, duplicateProgress, stage => Volatile.Write(ref activeStage, stage), cancellation);
+
                 var contentHasher = Sims4ModSieve.Packages.DbpfResourceContentHasher.CreateDefault();
                 var (contents, scripts, duplicates) = cache is null
                     ? await ReadEvidenceAsync(null, contentHasher) : await cache.RunAsync(contentHasher, ReadEvidenceAsync, cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
                 Volatile.Write(ref activeStage, 4);
                 Report(4, "正在整理文件组…", 0, null);
-                using var sessionTiming = ScanPerformance.Measure("界面 · 生成冲突会话和结果行");
-                var mapped = new ConflictResultSession();
-                mapped.Replace(packages, contents, scripts, cancellation.Token, duplicates, conflictGroupingMemoryBudgetBytes);
-                mapped.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
-                cancellation.Token.ThrowIfCancellationRequested();
-                var view = initialView;
-                var rows = mapped.BuildVisibleRows(view, initialFilter, mapped.GetExpandedKeysSnapshot(), cancellation.Token, initialShowIgnored, initialTypes);
-                if (sessionTiming is not null)
-                {
-                    sessionTiming.Files = duplicates.DiscoveredFileCount;
-                    sessionTiming.Bytes = performance.Stages.LastOrDefault(stage => stage.Name == "整文件核对 · 枚举目录和文件信息")?.Bytes ?? 0;
-                    sessionTiming.Entries = packages.ResourceInventories.Sum(inventory => (long)inventory.ResourceCount);
-                    sessionTiming.ResultItems = rows.Count;
-                }
-                var health = CreateHealthReport(packages, scripts, sources, modsRoot, cancellation.Token);
-                return (Session: mapped, Rows: rows, ParentCount: rows.Count(row => row.Depth == 0), View: view, Health: health);
+                return BuildConflictScanResults(packages, contents, scripts, duplicates, sources, modsRoot, performance,
+                    initialView, initialFilter, initialShowIgnored, initialTypes, cancellation.Token);
             }, cancellation.Token);
             if (generation != conflictGeneration) return;
             cancellation.Token.ThrowIfCancellationRequested();
@@ -564,11 +526,8 @@ public sealed partial class MainWindowViewModel
                 var typesSnapshot = new HashSet<string>(conflictTypes, StringComparer.Ordinal);
                 var ignoredSnapshot = showIgnoredConflicts;
                 var expandedSnapshot = results.Session.GetExpandedKeysSnapshot();
-                var projection = await Task.Run(() =>
-                {
-                    var rows = results.Session.BuildVisibleRows(viewSnapshot, filterSnapshot, expandedSnapshot, cancellation.Token, ignoredSnapshot, typesSnapshot);
-                    return (Rows: rows, ParentCount: rows.Count(row => row.Depth == 0));
-                }, cancellation.Token);
+                var projection = await ProjectConflictScanRowsAsync(results.Session, viewSnapshot, filterSnapshot,
+                    expandedSnapshot, ignoredSnapshot, typesSnapshot, cancellation.Token);
                 initialRows = projection.Rows;
                 if (projectionTiming is not null) projectionTiming.ResultItems = initialRows.Count;
                 parentCount = projection.ParentCount;
@@ -582,27 +541,8 @@ public sealed partial class MainWindowViewModel
             if (generation != conflictGeneration || initialRequest != conflictRowsRequest
                 || !ReferenceEquals(scanningSession, conflictSession)) return;
             renderingTiming = BeginResultRenderingTiming();
-            if (renderingTiming is not null)
-            {
-                var sessionTiming = performance.Stages.LastOrDefault(stage => stage.Name == "界面 · 生成冲突会话和结果行");
-                renderingTiming.Files = sessionTiming?.Files ?? 0;
-                renderingTiming.Bytes = sessionTiming?.Bytes ?? 0;
-                renderingTiming.Entries = sessionTiming?.Entries ?? 0;
-                renderingTiming.ResultItems = initialRows.Count;
-            }
-            conflictSession = results.Session;
-            conflictView = finalView;
-            OnPropertyChanged(nameof(ConflictView));
-            PublishConflictRows(initialRows, parentCount);
-            conflictRunState = "complete";
-            PublishHealthReport(healthForScan, results.Health);
-            conflictStatus = NoConflictModFiles ? "这个文件夹里没有找到 mod 文件"
-                : HasConflictMatches ? "扫描完成" : HasConflictProblems ? "扫描完成，部分项目未完成分析" : "已分析范围未发现冲突";
-            ResetConflictProgress(notify: true);
-            conflictPhase = HasConflictProblems
-                ? $"{conflictSession.Problems.Count} 个文件未完成分析 · {conflictSession.RangeProblems.Count} 项范围问题"
-                : string.Empty;
-            RefreshConflictVisibility();
+            PublishConflictScanResults(results.Session, finalView, initialRows, parentCount, healthForScan, results.Health,
+                renderingTiming, performance);
             timingOutcome = "完成";
             await RegisterExternalDisabledAsync(modsRoot, sources.Select(source => source.Path), externalDisabledPaths, cancellation.Token);
             await CommitScanCacheAsync(cache, cancellation.Token);
@@ -647,6 +587,104 @@ public sealed partial class MainWindowViewModel
             }
             await FinishScanTimingAsync(performance, timingOutcome, renderingTiming, storage);
         }
+    }
+
+    private void ApplyConflictProgress(int stage, string phase, int completed, int? total, ref int reportedStage)
+    {
+        // 进入新阶段先清掉上一阶段的数字，总数未知时只留阶段名称。
+        if (stage != reportedStage)
+        {
+            reportedStage = stage;
+            ResetConflictProgress(notify: true);
+        }
+        conflictStatus = phase;
+        var safeTotal = total is > 0 ? total.Value : 0;
+        conflictProgressTotal = total is > 0 ? total : null;
+        conflictProgressMaximum = Math.Max(1, safeTotal);
+        conflictCompleted = Math.Min(completed, safeTotal);
+        conflictIndeterminate = total is null or <= 0;
+        OnPropertiesChanged(nameof(ConflictStatus), nameof(ConflictWorkStatus), nameof(ConflictCompleted),
+            nameof(ConflictProgressMaximum), nameof(ConflictProgressText), nameof(ConflictIndeterminate),
+            nameof(ConflictWorkProgressText), nameof(ConflictWorkIndeterminate));
+    }
+
+    private async Task<(ResourceContentComparisonReport, ScriptModuleScanReport, DuplicateReport)> ScanConflictEvidenceAsync(
+        PackageConflictScanReport packages, IReadOnlyList<ScanSource> sources, ConflictScanOptions scanOptions,
+        DuplicateRunInput duplicateInput, CachingStableFileHasher? cache, IStableFileHasher? fileHasher, IResourceContentHasher contentHasher,
+        IProgress<ResourceContentComparisonProgress> contentProgress, IProgress<ScriptModuleScanProgress> scriptProgress,
+        IProgress<DuplicateScanProgress> duplicateProgress, Action<int> setStage, CancellationTokenSource cancellation)
+    {
+        cancellation.Token.ThrowIfCancellationRequested();
+        setStage(1);
+        var comparer = resourceContentComparer ?? new ResourceContentComparer(contentHasher);
+        var contents = await comparer.CompareAsync(new(packages.Candidates) { Options = scanOptions }, contentProgress, cancellation.Token);
+        cancellation.Token.ThrowIfCancellationRequested();
+        setStage(2);
+        var scripts = await scriptModuleScanner.ScanAsync(new(sources), scriptProgress, cancellation.Token);
+        cancellation.Token.ThrowIfCancellationRequested();
+        setStage(3);
+        var duplicates = await duplicateRunService.RunAsync(
+            duplicateInput with { FileHasher = fileHasher, Coverage = cache?.Coverage }, duplicateProgress, cancellation.Token);
+        return (contents, scripts, duplicates);
+    }
+
+    private (ConflictResultSession Session, IReadOnlyList<ConflictResultRow> Rows, int ParentCount, string View, HealthCheckReport Health)
+        BuildConflictScanResults(PackageConflictScanReport packages, ResourceContentComparisonReport contents,
+            ScriptModuleScanReport scripts, DuplicateReport duplicates, IReadOnlyList<ScanSource> sources, string? modsRoot,
+            ScanPerformance performance, string view, string initialFilter, bool initialShowIgnored, IReadOnlySet<string> initialTypes,
+            CancellationToken token)
+    {
+        using var sessionTiming = ScanPerformance.Measure("界面 · 生成冲突会话和结果行");
+        var mapped = new ConflictResultSession();
+        mapped.Replace(packages, contents, scripts, token, duplicates, conflictGroupingMemoryBudgetBytes);
+        mapped.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
+        token.ThrowIfCancellationRequested();
+        var rows = mapped.BuildVisibleRows(view, initialFilter, mapped.GetExpandedKeysSnapshot(), token, initialShowIgnored, initialTypes);
+        if (sessionTiming is not null)
+        {
+            sessionTiming.Files = duplicates.DiscoveredFileCount;
+            sessionTiming.Bytes = performance.Stages.LastOrDefault(stage => stage.Name == "整文件核对 · 枚举目录和文件信息")?.Bytes ?? 0;
+            sessionTiming.Entries = packages.ResourceInventories.Sum(inventory => (long)inventory.ResourceCount);
+            sessionTiming.ResultItems = rows.Count;
+        }
+        var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
+        return (Session: mapped, Rows: rows, ParentCount: rows.Count(row => row.Depth == 0), View: view, Health: health);
+    }
+
+    private static Task<(IReadOnlyList<ConflictResultRow> Rows, int ParentCount)> ProjectConflictScanRowsAsync(
+        ConflictResultSession session, string view, string filter, IReadOnlySet<string> expanded,
+        bool showIgnored, IReadOnlySet<string> types, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            var rows = session.BuildVisibleRows(view, filter, expanded, token, showIgnored, types);
+            return (Rows: rows, ParentCount: rows.Count(row => row.Depth == 0));
+        }, token);
+
+    private void PublishConflictScanResults(ConflictResultSession session, string finalView,
+        IReadOnlyList<ConflictResultRow> initialRows, int parentCount, HealthResultSession healthForScan,
+        HealthCheckReport health, ScanPerformance.Stage? renderingTiming, ScanPerformance performance)
+    {
+        if (renderingTiming is not null)
+        {
+            var sessionTiming = performance.Stages.LastOrDefault(stage => stage.Name == "界面 · 生成冲突会话和结果行");
+            renderingTiming.Files = sessionTiming?.Files ?? 0;
+            renderingTiming.Bytes = sessionTiming?.Bytes ?? 0;
+            renderingTiming.Entries = sessionTiming?.Entries ?? 0;
+            renderingTiming.ResultItems = initialRows.Count;
+        }
+        conflictSession = session;
+        conflictView = finalView;
+        OnPropertyChanged(nameof(ConflictView));
+        PublishConflictRows(initialRows, parentCount);
+        conflictRunState = "complete";
+        PublishHealthReport(healthForScan, health);
+        conflictStatus = NoConflictModFiles ? "这个文件夹里没有找到 mod 文件"
+            : HasConflictMatches ? "扫描完成" : HasConflictProblems ? "扫描完成，部分项目未完成分析" : "已分析范围未发现冲突";
+        ResetConflictProgress(notify: true);
+        conflictPhase = HasConflictProblems
+            ? $"{conflictSession.Problems.Count} 个文件未完成分析 · {conflictSession.RangeProblems.Count} 项范围问题"
+            : string.Empty;
+        RefreshConflictVisibility();
     }
 
     private void ReportConflictFailure(Exception exception)
