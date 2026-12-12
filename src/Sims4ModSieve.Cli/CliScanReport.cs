@@ -199,13 +199,12 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         var duplicateGroups = report.Groups.Select(group => group with
         {
             Files = group.Files.Where(file => !changedPaths.Contains(file.Path)
-                && !problemPaths.Contains(file.Path)
-                && ConflictResultGrouping.MatchesScannedStamp(file, packages, scripts)).ToArray(),
+                && !problemPaths.Contains(file.Path)).ToArray(),
         }).Where(group => group.Files.Count >= 2).ToArray();
 
         var duplicateHashes = duplicateGroups.SelectMany(group => group.Files.Select(file => (file.Path, group.Sha256)))
             .ToDictionary(copy => copy.Path, copy => copy.Sha256, StringComparer.OrdinalIgnoreCase);
-        var (grouping, _) = ConflictResultGrouping.MergeDuplicatePackageGroups(input, result, report, changedPaths, packages, scripts, memoryObserved);
+        var (grouping, _) = ConflictResultGrouping.MergeDuplicatePackageGroups(input, result, report, changedPaths, memoryObserved: memoryObserved);
         foreach (var group in grouping.Groups)
         {
             if (group.Kind == PackageConflictRelationKind.SuspectedSameMod && duplicateGroups.Any(duplicate =>

@@ -455,6 +455,50 @@ public sealed class ConflictGroupingSizeTests
         Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(stream), actual), "Prepare / Build 的字段或顺序偏离门卫加入前的快照。");
     }
 
+    [TestMethod]
+    public void MatchesScannedStampUsesFullPackageStampAndAcceptsMissingEvidence()
+    {
+        var (scan, _, duplicates) = Fanout(1, 2);
+        var file = duplicates.Groups.Single().Files[0];
+        file = file with { Path = file.Path.ToUpperInvariant(), Identity = new(1, 2, 3) };
+        var inventory = scan.ResourceInventories[0] with { ScannedStamp = Stamp with { Identity = file.Identity } };
+        scan = scan with { ResourceInventories = [inventory, scan.ResourceInventories[0]] };
+
+        Assert.IsTrue(ConflictResultGrouping.MatchesScannedStamp(file, scan, null));
+        Assert.IsFalse(ConflictResultGrouping.MatchesScannedStamp(file with { Size = 101 }, scan, null));
+        Assert.IsFalse(ConflictResultGrouping.MatchesScannedStamp(file with { LastWriteTimeUtc = DateTime.UnixEpoch.AddTicks(1) }, scan, null));
+        Assert.IsFalse(ConflictResultGrouping.MatchesScannedStamp(file with { Identity = new(1, 2, 4) }, scan, null));
+        Assert.IsTrue(ConflictResultGrouping.MatchesScannedStamp(file with { Path = "other" }, scan, null));
+        Assert.IsTrue(ConflictResultGrouping.MatchesScannedStamp(file, null, null));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MatchesScannedStampChecksEveryScriptOccurrenceIncludingUncompared(bool mismatchFirst)
+    {
+        var (scan, contents, duplicates) = Fanout(1, 2);
+        var file = duplicates.Groups.Single().Files[0];
+        var good = new ScriptModuleOccurrence("a", file.Path.ToUpperInvariant(), Stamp, [], "a.py", default, default, "hash", 1, null);
+        var bad = good with { ArchiveStamp = Stamp with { Identity = new(1, 2, 3) } };
+        var collision = new ScriptModuleCollision("a", [new("hash", [mismatchFirst ? bad : good])], [mismatchFirst ? good : bad]);
+        var scripts = new ScriptModuleScanReport(default, default, [], new(), 1, 1, [], 1, [collision], [], 0);
+
+        Assert.IsFalse(ConflictResultGrouping.MatchesScannedStamp(file, scan, scripts));
+        Assert.IsTrue(ConflictResultGrouping.MatchesScannedStamp(file, null, scripts with
+        {
+            Collisions = [new("a", [new("hash", [good])], [good])],
+        }));
+        var (input, result, changes, mismatches) = ConflictResultGrouping.BuildPackages(scan, contents, scripts, duplicates);
+        Assert.AreEqual(file, mismatches.Single());
+        Assert.IsTrue(changes.Contains(file.Path.ToUpperInvariant()));
+        Assert.AreEqual(1, input.Files.Count);
+        var full = new PackageConflictGroupingBuilder().Prepare(scan, contents);
+        var merged = ConflictResultGrouping.MergeDuplicatePackageGroups(full, result, duplicates,
+            new HashSet<string>(), scan, scripts);
+        Assert.AreEqual(0, merged.Representatives.Count);
+    }
+
     private static (PackageConflictScanReport, ResourceContentComparisonReport, DuplicateReport) Fanout(int originals, int copies)
     {
         var paths = Enumerable.Range(0, originals).SelectMany(index => Enumerable.Range(0, copies)

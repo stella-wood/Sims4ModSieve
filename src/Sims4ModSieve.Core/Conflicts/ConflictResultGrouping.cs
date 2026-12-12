@@ -14,10 +14,11 @@ public static class ConflictResultGrouping
         Action<ConflictGroupingSize>? sizeObserved = null)
     {
         var groupingBuilder = new PackageConflictGroupingBuilder(memoryBudgetBytes);
-        var prepared = groupingBuilder.Prepare(packages, contents, cancellationToken: cancellationToken,
-            duplicates: duplicates, scripts: scripts, sizeObserved: sizeObserved);
+        var stamps = IndexStamps(duplicates, packages, scripts, cancellationToken);
+        var prepared = groupingBuilder.PrepareIndexed(packages, contents, true, cancellationToken,
+            duplicates, stamps, sizeObserved);
         var stampMismatches = duplicates?.Groups.SelectMany(group => group.Files)
-            .Where(file => !MatchesScannedStamp(file, packages, scripts))
+            .Where(file => !MatchesScannedStamp(file, stamps))
             .DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
         var changedPaths = (duplicates?.Issues ?? []).Where(issue => issue.Code == "file-changed-during-hash")
             .Select(issue => issue.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -32,17 +33,19 @@ public static class ConflictResultGrouping
         return (prepared, grouping, changedPaths, stampMismatches);
     }
 
+    // BuildPackages 返回的 changedPaths 已含文件戳不符的路径；独立调用时传入原报告核对。
     public static (PackageConflictGroupingResult Result, IReadOnlyDictionary<string, string> Representatives)
         MergeDuplicatePackageGroups(PackageConflictGroupingInput input,
         PackageConflictGroupingResult result, DuplicateReport? duplicates, IReadOnlySet<string> changedPaths,
-        PackageConflictScanReport? packages, ScriptModuleScanReport? scripts, Action<string>? memoryObserved = null)
+        PackageConflictScanReport? packages = null, ScriptModuleScanReport? scripts = null, Action<string>? memoryObserved = null)
     {
+        var stamps = IndexStamps(duplicates, packages, scripts, default);
         var representatives = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var packagePaths = input.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var duplicate in duplicates?.Groups ?? [])
         {
             var eligible = duplicate.Files.Where(file => packagePaths.Contains(file.Path) && !changedPaths.Contains(file.Path)
-                && MatchesScannedStamp(file, packages, scripts)).ToArray();
+                && MatchesScannedStamp(file, stamps)).ToArray();
             if (eligible.Length < 2) continue;
             var keep = new DuplicateSelectionService().Select(eligible).KeepPath;
             foreach (var file in eligible) representatives[file.Path] = keep;
@@ -95,6 +98,33 @@ public static class ConflictResultGrouping
         modules.Any(module => module.HasConfirmedDifference) ? ScriptModuleVerdict.Different
             : modules.Any(module => module.Verdict == ScriptModuleVerdict.Incomplete) ? ScriptModuleVerdict.Incomplete
             : ScriptModuleVerdict.Identical;
+
+    internal static Dictionary<string, FileStamp?> IndexStamps(DuplicateReport? duplicates,
+        PackageConflictScanReport? packages, ScriptModuleScanReport? scripts, CancellationToken cancellationToken)
+    {
+        var stamps = new Dictionary<string, FileStamp?>(PathRules.Comparer);
+        if (duplicates is null || duplicates.Groups.Count == 0) return stamps;
+        foreach (var inventory in packages?.ResourceInventories ?? [])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            stamps.TryAdd(inventory.Path, inventory.ScannedStamp);
+        }
+        foreach (var collision in scripts?.Collisions ?? [])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var item in collision.Occurrences)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // 无记录时允许通过；同一路径的证据互相矛盾时，任何副本都不能通过。
+                if (!stamps.TryAdd(item.ArchivePath, item.ArchiveStamp) && stamps[item.ArchivePath] != item.ArchiveStamp)
+                    stamps[item.ArchivePath] = null;
+            }
+        }
+        return stamps;
+    }
+
+    internal static bool MatchesScannedStamp(DuplicateFile file, IReadOnlyDictionary<string, FileStamp?> stamps) =>
+        !stamps.TryGetValue(file.Path, out var stamp) || stamp == new FileStamp(file.Size, file.LastWriteTimeUtc, file.Identity);
 
     public static bool MatchesScannedStamp(DuplicateFile file, PackageConflictScanReport? packages, ScriptModuleScanReport? scripts)
     {

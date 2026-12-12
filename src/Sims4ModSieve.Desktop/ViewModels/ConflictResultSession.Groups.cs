@@ -331,7 +331,7 @@ public sealed partial class ConflictResultSession
     private void RebuildCards(PackageConflictGroupingResult result, CancellationToken token)
     {
         var (merged, representatives) = ConflictResultGrouping.MergeDuplicatePackageGroups(groupingInput!, result,
-            duplicateReport, hashChangedPaths, PackageReport, ScriptReport);
+            duplicateReport, hashChangedPaths);
         packageRepresentatives = representatives;
         Grouping = merged;
         var cards = new List<ConflictCard>();
@@ -368,7 +368,6 @@ public sealed partial class ConflictResultSession
         {
             token.ThrowIfCancellationRequested();
             var files = source.Files.Where(file => !removedPaths.Contains(file.Path) && !hashChangedPaths.Contains(file.Path)
-                && ConflictResultGrouping.MatchesScannedStamp(file, PackageReport, ScriptReport)
                 && !Problems.Any(problem => StringComparer.OrdinalIgnoreCase.Equals(problem.Path, file.Path))).ToArray();
             if (files.Length < 2) continue;
             var selection = new DuplicateSelectionService().Select(files);

@@ -12,7 +12,13 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
     public PackageConflictGroupingInput Prepare(PackageConflictScanReport scanReport,
         ResourceContentComparisonReport contentReport, bool excludeNameMap = true,
         CancellationToken cancellationToken = default, DuplicateReport? duplicates = null,
-        ScriptModuleScanReport? scripts = null, Action<ConflictGroupingSize>? sizeObserved = null)
+        ScriptModuleScanReport? scripts = null, Action<ConflictGroupingSize>? sizeObserved = null) =>
+        PrepareIndexed(scanReport, contentReport, excludeNameMap, cancellationToken, duplicates,
+            ConflictResultGrouping.IndexStamps(duplicates, scanReport, scripts, cancellationToken), sizeObserved);
+
+    internal PackageConflictGroupingInput PrepareIndexed(PackageConflictScanReport scanReport,
+        ResourceContentComparisonReport contentReport, bool excludeNameMap, CancellationToken cancellationToken,
+        DuplicateReport? duplicates, IReadOnlyDictionary<string, FileStamp?> stamps, Action<ConflictGroupingSize>? sizeObserved)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (scanReport.ResourceInventories.Count != scanReport.AnalyzedPackageCount)
@@ -101,7 +107,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
                 cancellationToken.ThrowIfCancellationRequested();
                 if (inventories.ContainsKey(file.Path) && !excludedPaths.Contains(file.Path)
                     && !changedPaths.Contains(file.Path) && file.Size == duplicate.FileSize
-                    && ConflictResultGrouping.MatchesScannedStamp(file, scanReport, scripts))
+                    && ConflictResultGrouping.MatchesScannedStamp(file, stamps))
                     eligible.Add(file);
             }
             if (eligible.Count < 2) continue;
