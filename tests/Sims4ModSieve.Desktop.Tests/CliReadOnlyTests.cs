@@ -1156,6 +1156,52 @@ public sealed class CliReadOnlyTests
     }
 
     [TestMethod]
+    [DataRow("scan-duplicates")]
+    [DataRow("scan-conflicts")]
+    public async Task SummaryOnlyKeepsFullCountsWhenNoPathMatches(string command)
+    {
+        using var temp = new TempDirectory();
+        var source = CreateFilterFixture(temp);
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var baseline = await Run(settings, command, "--source", source, "--json", "-");
+        var scan = await Run(settings, command, "--source", source, "--json", "-",
+            "--summary-only", "--path-contains", "no-such-mod-in-fixture");
+        Assert.AreEqual(1, baseline.ExitCode);
+        Assert.AreEqual(baseline.ExitCode, scan.ExitCode);
+        using var full = JsonDocument.Parse(baseline.Output);
+        using var summary = JsonDocument.Parse(scan.Output);
+        var root = summary.RootElement;
+        AssertFullSummaryUnchanged(full.RootElement, root);
+        Assert.IsGreaterThan(0, root.GetProperty("groupCount").GetInt32());
+        Assert.AreEqual(root.GetProperty("groupCount").GetInt32(), root.GetProperty("omittedGroupCount").GetInt32());
+        Assert.AreEqual(0, root.GetProperty("groups").GetArrayLength());
+    }
+
+    [TestMethod]
+    public async Task ScriptSummaryStillReportsWholeFileHashFailures()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.CreateDirectory("Mods");
+        var first = Path.Combine(source, "a.ts4script");
+        WriteScript(first, "x = 1");
+        WriteScript(Path.Combine(source, "b.ts4script"), "x = 2");
+        var report = new CliScanReport("scan-scripts", "argument", null, new HashSet<string> { first },
+            new([], [], null, "-", null, true, [], [], null, false, true, true),
+            fileHasher: new CountingConflictHasher(first, "hash-failed"));
+        await report.RunAsync([new("mods", source)], null, []);
+        using var summary = JsonDocument.Parse(report.ToJson());
+        var root = summary.RootElement;
+        Assert.AreEqual(1, report.ExitCode);
+        Assert.AreEqual(1, root.GetProperty("groupCount").GetInt32());
+        Assert.AreEqual(1, root.GetProperty("ignoredCount").GetInt32());
+        Assert.AreEqual(1, root.GetProperty("issueCount").GetInt32());
+        Assert.AreEqual(1, root.GetProperty("omittedIssueCount").GetInt32());
+        Assert.AreEqual(1, root.GetProperty("incompleteCount").GetInt32());
+        Assert.AreEqual(0, root.GetProperty("groups").GetArrayLength());
+        Assert.AreEqual(0, root.GetProperty("issues").GetArrayLength());
+    }
+
+    [TestMethod]
     public async Task ConflictJsonAddsTypeNamesAlongsideOriginalResourceKeys()
     {
         using var temp = new TempDirectory();
