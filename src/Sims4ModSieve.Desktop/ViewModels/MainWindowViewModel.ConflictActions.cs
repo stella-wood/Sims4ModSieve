@@ -41,6 +41,17 @@ public sealed partial class MainWindowViewModel
         private set { ShowConflictFileManagementLink = false; SetProperty(ref conflictFileActionStatusText, value); }
     }
 
+    private async Task ObserveFileRowActionAsync(Task action, bool fromHealth = false)
+    {
+        try { await action; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // 刷新结果时操作可能已经完成，不能提示用户直接重复操作。
+            if (fromHealth) ShowHealthActionError("文件操作遇到异常，请重新检查文件状态");
+            else unexpectedErrorHandler.Report("文件操作遇到异常，请核对文件状态", exception);
+        }
+    }
+
     private void InitializeConflictActions()
     {
         CopyConflictPathCommand = new RelayCommand(value =>
@@ -51,8 +62,8 @@ public sealed partial class MainWindowViewModel
         ToggleConflictFileEnabledCommand = new RelayCommand(value =>
         {
             if (value is not ConflictResultRow row) return;
-            if (ConflictActionAppliesToSelection(row)) { ConflictFileActionTask = DisableSelectedConflictFilesAsync(); return; }
-            ConflictFileActionTask = ToggleConflictFileEnabledAsync(row);
+            ConflictFileActionTask = ObserveFileRowActionAsync(ConflictActionAppliesToSelection(row)
+                ? DisableSelectedConflictFilesAsync() : ToggleConflictFileEnabledAsync(row));
         }, CanRunConflictRowAction);
         IgnoreConflictCommand = new RelayCommand(value =>
         {
@@ -101,8 +112,8 @@ public sealed partial class MainWindowViewModel
         DeleteConflictFileCommand = new RelayCommand(value =>
         {
             if (value is not ConflictResultRow row) return;
-            if (ConflictActionAppliesToSelection(row)) { ConflictFileActionTask = DeleteSelectedConflictFilesAsync(); return; }
-            ConflictFileActionTask = DeleteConflictFileAsync(row);
+            ConflictFileActionTask = ObserveFileRowActionAsync(ConflictActionAppliesToSelection(row)
+                ? DeleteSelectedConflictFilesAsync() : DeleteConflictFileAsync(row));
         }, CanRunConflictRowAction);
     }
 

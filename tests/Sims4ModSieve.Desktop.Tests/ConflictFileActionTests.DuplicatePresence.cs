@@ -17,6 +17,44 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed partial class ConflictFileActionTests
 {
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public Task FileRowActionReportsRefreshNoticeFailureOnceAndCanRetry(bool disable, bool selected) => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new TemporaryFiles();
+        var report = Duplicates(files.A, files.B);
+        var failure = new InvalidOperationException("refresh notice");
+        var errors = new List<Exception>();
+        var dialogs = new PresenceDialogs { OnRefresh = () => throw failure, OnError = errors.Add };
+        var model = PresenceModel(files, report, dialogs, out var adapter);
+        var session = await PresenceSessionAsync(model, report);
+        if (selected) SelectPresenceFiles(model, files.A);
+        var row = model.ConflictRows.Single(item => item.File?.Path == files.A);
+        File.Delete(files.B);
+        var command = disable ? model.ToggleConflictFileEnabledCommand : model.DeleteConflictFileCommand;
+
+        command.Execute(row);
+        await model.ConflictFileActionTask;
+
+        Assert.AreSame(failure, errors.Single());
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsTrue(command.CanExecute(row));
+        CollectionAssert.AreEqual(new[] { "refresh:1" }, dialogs.Events);
+        dialogs.OnRefresh = null;
+        command.Execute(row);
+        await model.ConflictFileActionTask;
+
+        Assert.AreEqual(1, errors.Count);
+        CollectionAssert.AreEqual(new[] { "refresh:1", "refresh:1" }, dialogs.Events);
+        Assert.IsEmpty(session.Cards);
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsEmpty(adapter.Deleted);
+        Assert.IsTrue(File.Exists(files.A));
+    });
+
+    [TestMethod]
     [DataRow("delete", "different")]
     [DataRow("bulk-delete", "different")]
     [DataRow("toggle", "different")]
@@ -429,7 +467,13 @@ public sealed partial class ConflictFileActionTests
         public List<FileActionFailure> Failures { get; } = [];
         public bool AllowProblems { get; init; }
         public Action? OnConfirm { get; set; }
-        public void ShowResultRefreshNotice(int count) => Events.Add($"refresh:{count}");
+        public Action? OnRefresh { get; set; }
+        public Action<Exception>? OnError { get; init; }
+        public void ShowResultRefreshNotice(int count)
+        {
+            Events.Add($"refresh:{count}");
+            OnRefresh?.Invoke();
+        }
         public bool ConfirmDeletion(FileDeletionPreflight preflight) => ConfirmFiles("", "");
         public bool ConfirmFiles(string title, string message) { Events.Add("confirm"); OnConfirm?.Invoke(); return true; }
         public void ShowProblems(string title, IReadOnlyList<FileActionFailure> failures)
@@ -437,6 +481,10 @@ public sealed partial class ConflictFileActionTests
             if (AllowProblems) Failures.AddRange(failures);
             else Assert.Fail(title + "\n" + string.Join("\n", failures.Select(failure => failure.Message)));
         }
-        public void Report(string title, Exception exception) => ExceptionDispatchInfo.Throw(exception);
+        public void Report(string title, Exception exception)
+        {
+            if (OnError is null) ExceptionDispatchInfo.Throw(exception);
+            OnError(exception);
+        }
     }
 }

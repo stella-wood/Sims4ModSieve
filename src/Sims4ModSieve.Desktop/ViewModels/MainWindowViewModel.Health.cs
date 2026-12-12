@@ -147,10 +147,10 @@ public sealed partial class MainWindowViewModel
     private void InitializeHealth()
     {
         InitializeHealthSelection();
-        DeleteHealthFileCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
-            ? DeleteSelectedHealthFilesAsync() : DeleteHealthFileAsync(value));
-        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = HealthActionAppliesToSelection(value)
-            ? DisableSelectedHealthFilesAsync() : ToggleHealthFileEnabledAsync(value));
+        DeleteHealthFileCommand = new(value => HealthFileActionTask = ObserveFileRowActionAsync(HealthActionAppliesToSelection(value)
+            ? DeleteSelectedHealthFilesAsync() : DeleteHealthFileAsync(value), fromHealth: true));
+        ToggleHealthFileEnabledCommand = new(value => HealthFileActionTask = ObserveFileRowActionAsync(HealthActionAppliesToSelection(value)
+            ? DisableSelectedHealthFilesAsync() : ToggleHealthFileEnabledAsync(value), fromHealth: true));
         IgnoreHealthCommand = new(value =>
         {
             if (HealthActionAppliesToSelection(value)) IgnoreSelectedHealthFiles();

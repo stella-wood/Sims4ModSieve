@@ -1887,6 +1887,46 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task FileRowActionReportsHealthRefreshFailureOnceAndCanRetry() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "download.part");
+        File.WriteAllText(path, "temporary");
+        fixture.Packages.Files = [new(path)];
+        var bin = new HealthRecycleBin();
+        var dialogs = new HealthDialogs { Confirm = false };
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess()), dialogs: dialogs);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        var errors = 0;
+        var fail = true;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.HealthActionErrorText) && model.HealthActionErrorText.Length > 0) errors++;
+            if (fail && dialogs.Confirmations == 1 && args.PropertyName == nameof(model.HealthRows))
+            {
+                fail = false;
+                throw new InvalidOperationException("health refresh");
+            }
+        };
+
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+
+        Assert.AreEqual(1, errors);
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsTrue(model.DeleteHealthFileCommand.CanExecute(issue));
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+
+        Assert.AreEqual(1, errors);
+        Assert.AreEqual(2, dialogs.Confirmations);
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsEmpty(bin.Deleted);
+        Assert.IsTrue(File.Exists(path));
+    });
+
+    [TestMethod]
     public Task HealthActionFailuresRemainExecutableAndProduceToastWithoutFileChanges() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
