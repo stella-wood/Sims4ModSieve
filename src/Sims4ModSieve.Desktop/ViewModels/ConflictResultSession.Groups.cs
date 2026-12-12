@@ -88,9 +88,10 @@ public sealed partial class ConflictResultSession
     private IReadOnlyDictionary<ResourceKey, ResourceContentComparison> comparisonsByKey = new Dictionary<ResourceKey, ResourceContentComparison>();
     private IReadOnlyDictionary<string, ScriptArchiveInventory> scriptInventoriesByPath = new Dictionary<string, ScriptArchiveInventory>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ConflictProblemRow> originalProblems = [];
-    private IReadOnlyList<PackageConflictPairSummary> originalResources = [];
-    private IReadOnlyList<ScriptConflictPairSummary> originalScripts = [];
+    private Lazy<IReadOnlyList<PackageConflictPairSummary>>? originalResources;
+    private Lazy<IReadOnlyList<ScriptConflictPairSummary>>? originalScripts;
     private IReadOnlyList<ConflictCard> originalCards = [];
+    private Dictionary<string, ConflictCard> duplicateCardsByPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> expiredCardKeys = new(StringComparer.Ordinal);
     private readonly HashSet<string> removedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> ignoredGroups = new(StringComparer.Ordinal);
@@ -109,11 +110,12 @@ public sealed partial class ConflictResultSession
         comparisonsByKey = new Dictionary<ResourceKey, ResourceContentComparison>();
         scriptInventoriesByPath = new Dictionary<string, ScriptArchiveInventory>(StringComparer.OrdinalIgnoreCase);
         originalProblems = [];
-        originalResources = [];
-        originalScripts = [];
+        originalResources = null;
+        originalScripts = null;
         originalCards = [];
         Grouping = null;
         Cards = [];
+        duplicateCardsByPath = new(StringComparer.OrdinalIgnoreCase);
         removedPaths.Clear();
         expiredCardKeys.Clear();
         ignoredGroups.Clear();
@@ -129,8 +131,8 @@ public sealed partial class ConflictResultSession
         comparisonsByKey = ContentReport!.Comparisons.GroupBy(comparison => comparison.Key).ToDictionary(group => group.Key, group => group.First());
         scriptInventoriesByPath = ScriptReport!.ArchiveInventories.ToDictionary(inventory => inventory.Path, StringComparer.OrdinalIgnoreCase);
         originalProblems = Problems;
-        originalResources = Resources;
-        originalScripts = Scripts;
+        originalResources = resourcePairs;
+        originalScripts = scriptPairs;
         RebuildCards(result, token);
         originalCards = Cards;
     }
@@ -159,9 +161,10 @@ public sealed partial class ConflictResultSession
     {
         var snapshot = new ConflictResultSession
         {
-            Resources = Resources, Scripts = Scripts, Problems = Problems, RangeProblems = RangeProblems,
+            resourcePairs = resourcePairs, scriptPairs = scriptPairs, Problems = Problems, RangeProblems = RangeProblems,
             PackageReport = PackageReport, ContentReport = ContentReport, ScriptReport = ScriptReport,
             Cards = Cards, Grouping = Grouping,
+            duplicateCardsByPath = duplicateCardsByPath,
             comparisonsByKey = comparisonsByKey,
             scriptInventoriesByPath = scriptInventoriesByPath,
             groupingInput = groupingInput, duplicateReport = duplicateReport,
@@ -215,18 +218,28 @@ public sealed partial class ConflictResultSession
         removedPaths.UnionWith(prepared.removedPaths);
         foreach (var entry in prepared.groupNumbers) groupNumbers[entry.Key] = entry.Value;
         Cards = prepared.Cards;
+        duplicateCardsByPath = prepared.duplicateCardsByPath;
         Grouping = prepared.Grouping;
         Problems = prepared.Problems;
-        Resources = prepared.Resources;
-        Scripts = prepared.Scripts;
+        resourcePairs = prepared.resourcePairs;
+        scriptPairs = prepared.scriptPairs;
+    }
+
+    private void FilterPairSummaries()
+    {
+        // 后续删除或撤回会修改 removedPaths，既有快照仍需使用当时的路径集合。
+        var removed = new HashSet<string>(removedPaths, StringComparer.OrdinalIgnoreCase);
+        var resources = originalResources!;
+        var scripts = originalScripts!;
+        resourcePairs = new(() => resources.Value.Where(pair => !removed.Contains(pair.FirstPath) && !removed.Contains(pair.SecondPath)).ToArray());
+        scriptPairs = new(() => scripts.Value.Where(pair => !removed.Contains(pair.FirstPath) && !removed.Contains(pair.SecondPath)).ToArray());
     }
 
     private void RebuildActiveGroups()
     {
         if (groupingInput is null) return;
         Problems = originalProblems.Where(problem => !removedPaths.Contains(problem.Path)).ToArray();
-        Resources = originalResources.Where(pair => !removedPaths.Contains(pair.FirstPath) && !removedPaths.Contains(pair.SecondPath)).ToArray();
-        Scripts = originalScripts.Where(pair => !removedPaths.Contains(pair.FirstPath) && !removedPaths.Contains(pair.SecondPath)).ToArray();
+        FilterPairSummaries();
         var active = groupingInput with
         {
             Files = groupingInput.Files.Where(file => !removedPaths.Contains(file.Path)).ToArray(),
@@ -318,6 +331,7 @@ public sealed partial class ConflictResultSession
                     Explanation = ScriptExplanation(modules, detailedScriptCards.Contains(first.Key)),
                 };
             })).OrderBy(card => card.GroupIndex).ToArray();
+        IndexDuplicateCards();
         var groups = Cards.Where(card => card.Package is not null).Select(card => card.Package!).ToArray();
         Grouping = rebuilt with
         {
@@ -385,6 +399,7 @@ public sealed partial class ConflictResultSession
         foreach (var card in ordered)
             if (!groupNumbers.ContainsKey(card.Key)) groupNumbers.Add(card.Key, groupNumbers.Count + 1);
         Cards = ordered.Select(card => card with { GroupIndex = groupNumbers[card.Key] }).ToArray();
+        IndexDuplicateCards();
         foreach (var key in Problems.Select(problem => "problem" + Identity(problem.Path.ToUpperInvariant()))
             .Concat(RangeProblems.Select((problem, index) => "range" + Identity(problem.Path.ToUpperInvariant()) + index)))
             if (!groupNumbers.ContainsKey(key)) groupNumbers.Add(key, groupNumbers.Count + 1);
@@ -426,10 +441,9 @@ public sealed partial class ConflictResultSession
             {
                 var ignoredCount = card.Files.Count(file => IsFileIgnored(file.Path));
                 var isDuplicateGroup = card.Duplicate is not null || card.Type == "script-duplicate";
-                var paths = card.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var copyCount = isDuplicateGroup ? 0
-                    : Cards.Where(other => other.Duplicate is not null)
-                        .Sum(other => Math.Max(0, other.Files.Count(file => paths.Contains(file.Path)) - 1));
+                    : card.Files.Select(file => DuplicateFor(file.Path)).OfType<ConflictCard>()
+                        .GroupBy(duplicate => duplicate.Key).Sum(group => group.Count() - 1);
                 var counts = new List<string>();
                 if (copyCount > 0) counts.Add($"{copyCount} 份重复");
                 if (ignoredCount > 0) counts.Add($"{ignoredCount} 已忽略");
@@ -555,8 +569,18 @@ public sealed partial class ConflictResultSession
     // 会话内路径身份包含卷名，避免不同来源下同名相对路径碰撞。
     private static string RelativeIdentity(string path) => path.Replace(':', '_').TrimStart('\\', '/');
     private static string FileKey(string owner, string path) => owner + "/file" + Identity(path.ToUpperInvariant());
-    private ConflictCard? DuplicateFor(string path) => Cards.FirstOrDefault(card => card.Duplicate is not null
-        && card.Files.Any(file => StringComparer.OrdinalIgnoreCase.Equals(file.Path, path)));
+    private void IndexDuplicateCards()
+    {
+        // 快照仍可能在读取上一版索引。
+        var index = new Dictionary<string, ConflictCard>(StringComparer.OrdinalIgnoreCase);
+        foreach (var card in Cards)
+            if (card.Duplicate is not null)
+                foreach (var file in card.Files)
+                    index.TryAdd(file.Path, card);
+        duplicateCardsByPath = index;
+    }
+
+    private ConflictCard? DuplicateFor(string path) => duplicateCardsByPath.GetValueOrDefault(path);
     private static ConflictGroupLink Link(ConflictCard card) => new(card.Key, card.GroupIndex);
 
     public IReadOnlyList<ConflictTechnicalEntry> TechnicalEntries(ConflictCard card)
@@ -566,14 +590,20 @@ public sealed partial class ConflictResultSession
             return package.ResourceKeys.Select(key =>
             {
                 var comparison = comparisonsByKey[key];
+                var versionByPath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < comparison.ContentGroups.Count; i++)
+                    foreach (var item in comparison.ContentGroups[i].Occurrences)
+                        versionByPath.TryAdd(item.PackagePath, i);
+                var failureByPath = new Dictionary<string, ResourceContentOccurrence>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in comparison.Uncompared)
+                    failureByPath.TryAdd(item.PackagePath, item);
                 var versions = new HashSet<int>();
                 var comparedFiles = 0;
                 var incomplete = false;
                 var cells = card.Files.Select(file =>
                 {
-                    var index = comparison.ContentGroups.ToList().FindIndex(group => group.Occurrences.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.PackagePath, file.Path)));
-                    var group = index < 0 ? null : comparison.ContentGroups[index];
-                    var failed = comparison.Uncompared.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.PackagePath, file.Path));
+                    var group = versionByPath.TryGetValue(file.Path, out var index) ? comparison.ContentGroups[index] : null;
+                    var failed = failureByPath.GetValueOrDefault(file.Path);
                     if (group is not null) { versions.Add(index); comparedFiles++; }
                     if (failed is not null) incomplete = true;
                     var version = group is not null ? $"版本 {index + 1}" : failed is not null ? $"未完成：{failed.Issue!.Message}" : "—";
@@ -593,18 +623,29 @@ public sealed partial class ConflictResultSession
             }).ToArray();
         }
         if (card.Modules is { } modules)
-            return modules.Select(module => new ConflictTechnicalEntry(module.ModuleName, "脚本模块", card.Files.Select(file =>
+            return modules.Select(module =>
             {
-                var index = module.ContentGroups.ToList().FindIndex(group => group.Occurrences.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.ArchivePath, file.Path)));
-                var occurrence = module.Occurrences.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.ArchivePath, file.Path));
-                var version = index >= 0 ? $"版本 {index + 1}" : occurrence.Issue is { } failure ? $"未完成：{failure.Message}" : "未完成";
-                var evidence = file.Path + "\n" + file.TechnicalMetadata + "\n" + occurrence.EntryName;
-                if (occurrence.IsSuccess) evidence += $"\nSHA256 {occurrence.Sha256} · 模块解压大小 {occurrence.ContentLength} 字节";
-                if (occurrence.Issue is { } issue) evidence += $"\n{issue.Code} · {issue.Stage} · {issue.Detail ?? issue.Message}";
-                return new ConflictTechnicalCell(file.Name, version, evidence);
-            }).ToArray())
-            { Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => "内容不同", ScriptModuleVerdict.Identical => "内容相同", _ => "未分析" },
-                HasDifferentVersions = module.HasConfirmedDifference, HasIdenticalVersions = module.Verdict == ScriptModuleVerdict.Identical }).ToArray();
+                var byPath = new Dictionary<string, (int Index, ScriptModuleOccurrence Occurrence)>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < module.ContentGroups.Count; i++)
+                    foreach (var item in module.ContentGroups[i].Occurrences)
+                        byPath.TryAdd(item.ArchivePath, (i, item));
+                foreach (var item in module.Uncompared)
+                    byPath.TryAdd(item.ArchivePath, (-1, item));
+                var cells = card.Files.Select(file =>
+                {
+                    var (index, occurrence) = byPath[file.Path];
+                    var version = index >= 0 ? $"版本 {index + 1}" : occurrence.Issue is { } failure ? $"未完成：{failure.Message}" : "未完成";
+                    var evidence = file.Path + "\n" + file.TechnicalMetadata + "\n" + occurrence.EntryName;
+                    if (occurrence.IsSuccess) evidence += $"\nSHA256 {occurrence.Sha256} · 模块解压大小 {occurrence.ContentLength} 字节";
+                    if (occurrence.Issue is { } issue) evidence += $"\n{issue.Code} · {issue.Stage} · {issue.Detail ?? issue.Message}";
+                    return new ConflictTechnicalCell(file.Name, version, evidence);
+                }).ToArray();
+                return new ConflictTechnicalEntry(module.ModuleName, "脚本模块", cells)
+                {
+                    Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => "内容不同", ScriptModuleVerdict.Identical => "内容相同", _ => "未分析" },
+                    HasDifferentVersions = module.HasConfirmedDifference, HasIdenticalVersions = module.Verdict == ScriptModuleVerdict.Identical,
+                };
+            }).ToArray();
         return [];
     }
 

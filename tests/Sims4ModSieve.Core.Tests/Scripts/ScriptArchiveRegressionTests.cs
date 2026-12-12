@@ -632,6 +632,47 @@ public sealed class ScriptArchiveRegressionTests
     }
 
     [TestMethod]
+    [DataRow(CompressionLevel.NoCompression)]
+    [DataRow(CompressionLevel.Optimal)]
+    public async Task LargeModulesReuseReadBufferAndRespectExactBudget(CompressionLevel compression)
+    {
+        using var temp = new TempDirectory();
+        var data = new byte[64 * 1024 + 37];
+        new Random(42).NextBytes(data);
+        var tail = "x=1"u8.ToArray();
+        temp.WriteBytes("a.ts4script", Zip(compression, ("a.py", data), ("b.py", data), ("c.py", tail)));
+        var chunks = new List<Memory<byte>>();
+        var fs = new TrackingFs(onChunk: chunks.Add);
+        var budget = 2L * data.Length + tail.Length;
+
+        var report = await Scan(temp.Path, new ScriptModuleLimits(MaxTotalProcessedBytes: budget), fs);
+
+        Assert.AreEqual(0, report.Issues.Count);
+        Assert.AreEqual(budget, report.ProcessedBytes);
+        Assert.AreEqual(2, chunks.Count);
+        Assert.AreEqual(chunks[0], chunks[1]);
+    }
+
+    [TestMethod]
+    public async Task CancellationDuringSecondModuleDisposesArchive()
+    {
+        using var temp = new TempDirectory();
+        var data = new byte[64 * 1024 + 37];
+        temp.WriteBytes("a.ts4script", Zip(("a.py", data), ("b.py", data)));
+        using var cancellation = new CancellationTokenSource();
+        var chunks = 0;
+        var fs = new TrackingFs(onChunk: _ =>
+        {
+            if (++chunks == 2) cancellation.Cancel();
+        });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await Scan(temp.Path, fs: fs, cancellationToken: cancellation.Token));
+
+        Assert.AreEqual(1, fs.DisposedCount);
+    }
+
+    [TestMethod]
     public async Task CancellationDuringArchiveReadPropagatesAndDisposesTheStream()
     {
         using var temp = new TempDirectory();
@@ -732,7 +773,7 @@ public sealed class ScriptArchiveRegressionTests
         public override void SetLength(long value) => throw new NotSupportedException();
     }
 
-    private sealed class TrackingFs(Action? onRead = null) : IFileSystemAccess
+    private sealed class TrackingFs(Action? onRead = null, Action<Memory<byte>>? onChunk = null) : IFileSystemAccess
     {
         private readonly PhysicalFileSystemAccess _inner = new();
         private int _opened;
@@ -749,6 +790,7 @@ public sealed class ScriptArchiveRegressionTests
             Interlocked.Increment(ref _opened);
             return new TrackingStream(stream, this, onRead);
         }
+        public void RecordChunk(Memory<byte> chunk) => onChunk?.Invoke(chunk);
         public void RecordDisposal() => Interlocked.Increment(ref _disposed);
     }
     private sealed class TrackingStream(Stream inner, TrackingFs owner, Action? onRead) : Stream
@@ -774,6 +816,7 @@ public sealed class ScriptArchiveRegressionTests
         public override async ValueTask<int> ReadAsync(Memory<byte> b, CancellationToken t = default)
         {
             var read = await inner.ReadAsync(b, t);
+            if (b.Length == 64 * 1024) owner.RecordChunk(b);
             onRead?.Invoke();
             return read;
         }

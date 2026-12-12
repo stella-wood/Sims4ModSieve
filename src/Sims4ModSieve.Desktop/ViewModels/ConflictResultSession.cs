@@ -108,8 +108,10 @@ public sealed partial class ConflictResultSession
         ["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"];
     private const string TechnicalDetailTitle = "技术详情";
     private readonly HashSet<string> expandedKeys = new(StringComparer.Ordinal);
-    public IReadOnlyList<PackageConflictPairSummary> Resources { get; private set; } = [];
-    public IReadOnlyList<ScriptConflictPairSummary> Scripts { get; private set; } = [];
+    private Lazy<IReadOnlyList<PackageConflictPairSummary>>? resourcePairs;
+    private Lazy<IReadOnlyList<ScriptConflictPairSummary>>? scriptPairs;
+    public IReadOnlyList<PackageConflictPairSummary> Resources => resourcePairs?.Value ?? [];
+    public IReadOnlyList<ScriptConflictPairSummary> Scripts => scriptPairs?.Value ?? [];
     public IReadOnlyList<ConflictProblemRow> Problems { get; private set; } = [];
     public IReadOnlyList<ConflictRangeProblem> RangeProblems { get; private set; } = [];
     public PackageConflictScanReport? PackageReport { get; private set; }
@@ -118,8 +120,8 @@ public sealed partial class ConflictResultSession
 
     public void Reset()
     {
-        Resources = [];
-        Scripts = [];
+        resourcePairs = null;
+        scriptPairs = null;
         Problems = [];
         RangeProblems = [];
         PackageReport = null;
@@ -151,11 +153,7 @@ public sealed partial class ConflictResultSession
     {
         var (prepared, grouping, changedPaths, stampMismatches) =
             ConflictResultGrouping.BuildPackages(packages, contents, scripts, duplicates, cancellationToken, memoryBudgetBytes);
-        var builder = new ConflictPairSummaryBuilder();
-        var resources = builder.BuildPackagePairs(packages, contents, cancellationToken)
-            .Where(pair => !changedPaths.Contains(pair.FirstPath) && !changedPaths.Contains(pair.SecondPath)).ToArray();
-        var modules = builder.BuildScriptPairs(scripts, cancellationToken)
-            .Where(pair => !changedPaths.Contains(pair.FirstPath) && !changedPaths.Contains(pair.SecondPath)).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
         var problems = new Dictionary<string, (bool Whole, HashSet<string> Entries, HashSet<ConflictProblemReason> Reasons)>(StringComparer.OrdinalIgnoreCase);
         void Add(string path, bool whole, string? identity, ConflictProblemReason reason)
         {
@@ -259,12 +257,21 @@ public sealed partial class ConflictResultSession
         PackageReport = packages;
         ContentReport = contents;
         ScriptReport = scripts;
-        Resources = resources;
-        Scripts = modules;
+        PreparePairSummaries(packages, contents, scripts, changedPaths);
         Problems = mappedProblems.AsReadOnly();
         RangeProblems = ranges.DistinctBy(problem => problem.IsLink
             ? problem with { Path = problem.Path.ToUpperInvariant(), IsScript = false } : problem).ToArray();
         InitializeGroups(prepared, grouping, duplicates, changedPaths, cancellationToken);
+    }
+
+    private void PreparePairSummaries(PackageConflictScanReport packages, ResourceContentComparisonReport contents,
+        ScriptModuleScanReport scripts, IReadOnlySet<string> changedPaths)
+    {
+        // 旧接口的文件对规则与卡片分组不同。发布后的快照不能依赖扫描令牌或当前会话。
+        resourcePairs = new(() => new ConflictPairSummaryBuilder().BuildPackagePairs(packages, contents)
+            .Where(pair => !changedPaths.Contains(pair.FirstPath) && !changedPaths.Contains(pair.SecondPath)).ToArray());
+        scriptPairs = new(() => new ConflictPairSummaryBuilder().BuildScriptPairs(scripts)
+            .Where(pair => !changedPaths.Contains(pair.FirstPath) && !changedPaths.Contains(pair.SecondPath)).ToArray());
     }
 
     public IReadOnlyList<ConflictResultRow> BuildVisibleRows(string view, string filter,

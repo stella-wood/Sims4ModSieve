@@ -539,6 +539,11 @@ public sealed class DbpfResourceContentHasher(
                     {
                         read = inflater.Inflate(buffer, 0, granted);
                     }
+                    catch (IndexOutOfRangeException exception)
+                    {
+                        // SharpZipLib 构建损坏的动态 Huffman 表时可能越界。
+                        throw new InvalidDataException("Invalid zlib data.", exception);
+                    }
                     finally
                     {
                         // 即使本次调用在校验和处抛错，也结算已交付的输出。

@@ -154,7 +154,7 @@ public sealed class PackageConflictScanner(
         using var groupingTiming = ScanPerformance.Measure("Package · TGI 分组和生成索引报告");
         progress?.Report(new PackageConflictScanProgress(
             PackageConflictScanPhase.Grouping,
-            "正在比对资源编号…",
+            request.SkipConflictCandidates ? "正在整理资源清单…" : "正在比对资源编号…",
             packagePaths.Length,
             packagePaths.Length,
             packagePaths.Length));
@@ -192,7 +192,9 @@ public sealed class PackageConflictScanner(
             }
         }
 
-        var candidates = BuildCandidates(analyzed, validSources, cancellationToken);
+        IReadOnlyList<PackageConflictCandidate> candidates = request.SkipConflictCandidates
+            ? []
+            : BuildCandidates(analyzed, validSources, cancellationToken);
         var report = new PackageConflictScanReport(
             startedAt,
             DateTime.UtcNow,
@@ -221,9 +223,8 @@ public sealed class PackageConflictScanner(
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new PackageConflictScanProgress(
             PackageConflictScanPhase.Completed,
-            candidates.Count == 0
-                ? "扫描完成，没有发现候选冲突"
-                : $"扫描完成，发现 {candidates.Count} 组候选冲突",
+            request.SkipConflictCandidates ? "资源清单整理完成" :
+                candidates.Count == 0 ? "扫描完成，没有发现候选冲突" : $"扫描完成，发现 {candidates.Count} 组候选冲突",
             packagePaths.Length,
             packagePaths.Length,
             packagePaths.Length));
