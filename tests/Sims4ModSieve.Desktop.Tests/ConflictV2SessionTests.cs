@@ -533,6 +533,34 @@ public sealed class ConflictV2SessionTests
     }
 
     [TestMethod]
+    public void SparseCopiesStayLinkedAcrossSnapshotDeletionAndRestore()
+    {
+        var unrelated = Enumerable.Range(1, 120)
+            .Select(i => Resource((ulong)i, ($@"C:\Mods\left{i}.package", "left"), ($@"C:\Mods\right{i}.package", "right")))
+            .ToArray();
+        var inventories = unrelated.SelectMany(item => item.ContentGroups)
+            .SelectMany(group => group.Occurrences).Select(item => (item.PackagePath, 1));
+        var session = V2([.. unrelated, Resource(121, (A, "same"), (B, "same"), (C, "other"))],
+            [.. inventories, (A, 1), (B, 1), (C, 1)], Duplicates(A, B));
+        Assert.AreEqual(122, session.Cards.Count);
+        var mixed = session.Cards.Single(card => card.Package is not null && card.Files.Any(file => file.Path == C));
+        var duplicate = session.Cards.Single(card => card.Duplicate is not null);
+        session.ToggleExpanded(mixed.Key);
+        var snapshot = session.ProjectionSnapshot();
+        var prepared = session.ProjectionSnapshot();
+        prepared.ApplyDeletedPaths([B]);
+        session.AcceptFileChanges(prepared);
+        Assert.IsFalse(Rows(session, "all").Any(row => row.HasCopies));
+        session.ApplyRestoredPaths([B]);
+        foreach (var current in new[] { snapshot, session })
+        {
+            var rows = current.BuildVisibleRows("all", "all", session.GetExpandedKeysSnapshot());
+            StringAssert.Contains(rows.Single(row => row.Key == mixed.Key + "/explanation").Title, "含 1 份重复");
+            Assert.AreEqual(duplicate.Key, rows.Single(row => row.HasCopies).DuplicateLink!.Key);
+        }
+    }
+
+    [TestMethod]
     [DataRow(0)]
     [DataRow(1)]
     [DataRow(3)]
@@ -700,6 +728,39 @@ public sealed class ConflictV2SessionTests
         StringAssert.Contains(copy.CopyText, entry.Identifier + "\t" + entry.TypeName);
         foreach (var cell in entry.Cells) StringAssert.Contains(copy.CopyText, cell.FileName + "\t" + cell.Version + "\t" + cell.Evidence);
         Assert.IsFalse(copy.CopyText.Contains("结论：", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void TechnicalIndexKeepsFirstResourceVersionAndFailureInFileOrder()
+    {
+        var comparison = Resource(1, (A, "first"), (B, "second"), (A.ToUpperInvariant(), "second"), (A, null));
+        var session = V2([comparison], [(A, 1), (B, 1)]);
+        var card = V2([Resource(1, (A, "first"), (B, "second"))], [(A, 1), (B, 1)]).Cards.Single()
+            with { Files = [new(B, Stamp), new(C, Stamp), new(A.ToUpperInvariant(), Stamp)] };
+
+        var entry = session.TechnicalEntries(card).Single();
+
+        CollectionAssert.AreEqual(new[] { "版本 2", "—", "版本 1" }, entry.Cells.Select(cell => cell.Version).ToArray());
+        StringAssert.Contains(entry.Cells[2].Evidence, "SHA256 first");
+        StringAssert.Contains(entry.Cells[2].Evidence, comparison.Uncompared.Single().Issue!.Code);
+        Assert.IsTrue(entry.HasDifferentVersions);
+        Assert.IsFalse(entry.HasIdenticalVersions);
+    }
+
+    [TestMethod]
+    public void TechnicalIndexKeepsFirstScriptOccurrenceAndModuleOrder()
+    {
+        var first = Collision("pkg.z", (A, "one"), (B, "two"), (A.ToUpperInvariant(), "two"));
+        var second = Collision("pkg.a", (B, "same"), (A, "same"));
+        var card = new ConflictCard("script", "script-conflict", "", ConflictPairPriority.NeedsReview,
+            [new(B, Stamp), new(A.ToUpperInvariant(), Stamp)], "", Modules: [first, second]);
+
+        var entries = new ConflictResultSession().TechnicalEntries(card);
+
+        CollectionAssert.AreEqual(new[] { "pkg.z", "pkg.a" }, entries.Select(entry => entry.Identifier).ToArray());
+        CollectionAssert.AreEqual(new[] { "版本 2", "版本 1" }, entries[0].Cells.Select(cell => cell.Version).ToArray());
+        StringAssert.Contains(entries[0].Cells[1].Evidence, "SHA256 one");
+        Assert.IsTrue(entries[1].HasIdenticalVersions);
     }
 
     [TestMethod]
