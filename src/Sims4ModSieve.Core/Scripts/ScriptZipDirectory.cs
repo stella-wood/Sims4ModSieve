@@ -20,6 +20,10 @@ internal sealed class ScriptZipDirectory
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
     private static readonly Encoding LegacyNameEncoding = CodePagesEncodingProvider.Instance.GetEncoding(437)!;
 
+    // Each archive is scanned sequentially, even when different archives run in parallel.
+    private byte[]? inputBuffer;
+    private byte[]? outputBuffer;
+
     private ScriptZipDirectory(IReadOnlyList<ScriptZipEntry> entries) => Entries = entries;
 
     public IReadOnlyList<ScriptZipEntry> Entries { get; }
@@ -104,7 +108,7 @@ internal sealed class ScriptZipDirectory
                 throw Error(ScriptArchiveIssueCode.EntryCorrupt, "Entry data crosses a ZIP record boundary.");
             stream.Position = dataStart;
             var crc = new Crc32();
-            var output = new byte[ChunkBytes];
+            var output = outputBuffer ??= new byte[ChunkBytes];
             long total;
             ScanPerformance.CurrentStage?.BeginContentRead(entry.CompressionMethod != 0);
             if (entry.CompressionMethod == 0)
@@ -146,12 +150,12 @@ internal sealed class ScriptZipDirectory
         }
     }
 
-    private static async Task<long> InflateAsync(
+    private async Task<long> InflateAsync(
         Stream stream, ScriptZipEntry entry, ScriptModuleLimits limits, ResourceContentBudget budget,
         byte[] output, Crc32 crc, Action<byte[], int> append, CancellationToken cancellationToken)
     {
         var inflater = new Inflater(noHeader: true);
-        var input = new byte[ChunkBytes];
+        var input = inputBuffer ??= new byte[ChunkBytes];
         long remaining = entry.CompressedLength;
         long total = 0;
         var zeroOutputSteps = 0;
