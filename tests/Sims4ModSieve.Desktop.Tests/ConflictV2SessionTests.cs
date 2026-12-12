@@ -731,6 +731,39 @@ public sealed class ConflictV2SessionTests
     }
 
     [TestMethod]
+    public void TechnicalIndexKeepsFirstResourceVersionAndFailureInFileOrder()
+    {
+        var comparison = Resource(1, (A, "first"), (B, "second"), (A.ToUpperInvariant(), "second"), (A, null));
+        var session = V2([comparison], [(A, 1), (B, 1)]);
+        var card = V2([Resource(1, (A, "first"), (B, "second"))], [(A, 1), (B, 1)]).Cards.Single()
+            with { Files = [new(B, Stamp), new(C, Stamp), new(A.ToUpperInvariant(), Stamp)] };
+
+        var entry = session.TechnicalEntries(card).Single();
+
+        CollectionAssert.AreEqual(new[] { "版本 2", "—", "版本 1" }, entry.Cells.Select(cell => cell.Version).ToArray());
+        StringAssert.Contains(entry.Cells[2].Evidence, "SHA256 first");
+        StringAssert.Contains(entry.Cells[2].Evidence, comparison.Uncompared.Single().Issue!.Code);
+        Assert.IsTrue(entry.HasDifferentVersions);
+        Assert.IsFalse(entry.HasIdenticalVersions);
+    }
+
+    [TestMethod]
+    public void TechnicalIndexKeepsFirstScriptOccurrenceAndModuleOrder()
+    {
+        var first = Collision("pkg.z", (A, "one"), (B, "two"), (A.ToUpperInvariant(), "two"));
+        var second = Collision("pkg.a", (B, "same"), (A, "same"));
+        var card = new ConflictCard("script", "script-conflict", "", ConflictPairPriority.NeedsReview,
+            [new(B, Stamp), new(A.ToUpperInvariant(), Stamp)], "", Modules: [first, second]);
+
+        var entries = new ConflictResultSession().TechnicalEntries(card);
+
+        CollectionAssert.AreEqual(new[] { "pkg.z", "pkg.a" }, entries.Select(entry => entry.Identifier).ToArray());
+        CollectionAssert.AreEqual(new[] { "版本 2", "版本 1" }, entries[0].Cells.Select(cell => cell.Version).ToArray());
+        StringAssert.Contains(entries[0].Cells[1].Evidence, "SHA256 one");
+        Assert.IsTrue(entries[1].HasIdenticalVersions);
+    }
+
+    [TestMethod]
     public void ResourceTechnicalDetailsDistinguishMissingResourcesFromFailedComparisons()
     {
         const string failedPath = @"C:\Mods\failed.package";

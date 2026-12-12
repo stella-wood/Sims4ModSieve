@@ -582,14 +582,20 @@ public sealed partial class ConflictResultSession
             return package.ResourceKeys.Select(key =>
             {
                 var comparison = comparisonsByKey[key];
+                var versionByPath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < comparison.ContentGroups.Count; i++)
+                    foreach (var item in comparison.ContentGroups[i].Occurrences)
+                        versionByPath.TryAdd(item.PackagePath, i);
+                var failureByPath = new Dictionary<string, ResourceContentOccurrence>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in comparison.Uncompared)
+                    failureByPath.TryAdd(item.PackagePath, item);
                 var versions = new HashSet<int>();
                 var comparedFiles = 0;
                 var incomplete = false;
                 var cells = card.Files.Select(file =>
                 {
-                    var index = comparison.ContentGroups.ToList().FindIndex(group => group.Occurrences.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.PackagePath, file.Path)));
-                    var group = index < 0 ? null : comparison.ContentGroups[index];
-                    var failed = comparison.Uncompared.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.PackagePath, file.Path));
+                    var group = versionByPath.TryGetValue(file.Path, out var index) ? comparison.ContentGroups[index] : null;
+                    var failed = failureByPath.GetValueOrDefault(file.Path);
                     if (group is not null) { versions.Add(index); comparedFiles++; }
                     if (failed is not null) incomplete = true;
                     var version = group is not null ? $"版本 {index + 1}" : failed is not null ? $"未完成：{failed.Issue!.Message}" : "—";
@@ -609,18 +615,29 @@ public sealed partial class ConflictResultSession
             }).ToArray();
         }
         if (card.Modules is { } modules)
-            return modules.Select(module => new ConflictTechnicalEntry(module.ModuleName, "脚本模块", card.Files.Select(file =>
+            return modules.Select(module =>
             {
-                var index = module.ContentGroups.ToList().FindIndex(group => group.Occurrences.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.ArchivePath, file.Path)));
-                var occurrence = module.Occurrences.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.ArchivePath, file.Path));
-                var version = index >= 0 ? $"版本 {index + 1}" : occurrence.Issue is { } failure ? $"未完成：{failure.Message}" : "未完成";
-                var evidence = file.Path + "\n" + file.TechnicalMetadata + "\n" + occurrence.EntryName;
-                if (occurrence.IsSuccess) evidence += $"\nSHA256 {occurrence.Sha256} · 模块解压大小 {occurrence.ContentLength} 字节";
-                if (occurrence.Issue is { } issue) evidence += $"\n{issue.Code} · {issue.Stage} · {issue.Detail ?? issue.Message}";
-                return new ConflictTechnicalCell(file.Name, version, evidence);
-            }).ToArray())
-            { Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => "内容不同", ScriptModuleVerdict.Identical => "内容相同", _ => "未分析" },
-                HasDifferentVersions = module.HasConfirmedDifference, HasIdenticalVersions = module.Verdict == ScriptModuleVerdict.Identical }).ToArray();
+                var byPath = new Dictionary<string, (int Index, ScriptModuleOccurrence Occurrence)>(StringComparer.OrdinalIgnoreCase);
+                for (var i = 0; i < module.ContentGroups.Count; i++)
+                    foreach (var item in module.ContentGroups[i].Occurrences)
+                        byPath.TryAdd(item.ArchivePath, (i, item));
+                foreach (var item in module.Uncompared)
+                    byPath.TryAdd(item.ArchivePath, (-1, item));
+                var cells = card.Files.Select(file =>
+                {
+                    var (index, occurrence) = byPath[file.Path];
+                    var version = index >= 0 ? $"版本 {index + 1}" : occurrence.Issue is { } failure ? $"未完成：{failure.Message}" : "未完成";
+                    var evidence = file.Path + "\n" + file.TechnicalMetadata + "\n" + occurrence.EntryName;
+                    if (occurrence.IsSuccess) evidence += $"\nSHA256 {occurrence.Sha256} · 模块解压大小 {occurrence.ContentLength} 字节";
+                    if (occurrence.Issue is { } issue) evidence += $"\n{issue.Code} · {issue.Stage} · {issue.Detail ?? issue.Message}";
+                    return new ConflictTechnicalCell(file.Name, version, evidence);
+                }).ToArray();
+                return new ConflictTechnicalEntry(module.ModuleName, "脚本模块", cells)
+                {
+                    Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => "内容不同", ScriptModuleVerdict.Identical => "内容相同", _ => "未分析" },
+                    HasDifferentVersions = module.HasConfirmedDifference, HasIdenticalVersions = module.Verdict == ScriptModuleVerdict.Identical,
+                };
+            }).ToArray();
         return [];
     }
 
