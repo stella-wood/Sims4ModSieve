@@ -154,7 +154,7 @@ public sealed class ApplicationDirectorySafetyTests
             model.OpenSettingsCommand.Execute(null);
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(notice.IsVisible);
-            model.ChangeDefaultModsRootCommand.Execute(null);
+            await model.ChangeDefaultModsRootCommand.ExecuteAsync();
             model.Sources.Clear();
             model.ConflictSources.Clear();
             await WpfTestHost.LayoutAsync(window);

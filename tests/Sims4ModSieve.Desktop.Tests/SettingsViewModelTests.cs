@@ -55,7 +55,7 @@ public sealed class SettingsViewModelTests
         var conflictSources = model.ConflictSources.ToArray();
         var status = model.FileActionStatusText;
         model.OpenSettingsCommand.Execute(null);
-        model.ChangeDefaultModsRootCommand.Execute(null);
+        await model.ChangeDefaultModsRootCommand.ExecuteAsync();
         Assert.AreEqual(next, model.ModsRoot);
         CollectionAssert.AreEqual(sources, model.Sources.ToArray());
         CollectionAssert.AreEqual(conflictSources, model.ConflictSources.ToArray());
@@ -253,7 +253,7 @@ public sealed class SettingsViewModelTests
         await PopulateConflictAsync(model);
         var rows = model.ConflictRows;
         var groups = model.Groups;
-        foreach (var command in new[] { model.OpenSettingsCommand, model.GoHomeCommand, model.OpenDuplicateScannerCommand,
+        foreach (var command in new System.Windows.Input.ICommand[] { model.OpenSettingsCommand, model.GoHomeCommand, model.OpenDuplicateScannerCommand,
             model.OpenSettingsCommand, model.OpenConflictCommand, model.OpenSettingsCommand })
         {
             command.Execute(null);
@@ -282,7 +282,7 @@ public sealed class SettingsViewModelTests
         var model = files.Model(picker, run: runner);
         var task = model.StartScanCommand.ExecuteAsync();
         await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        foreach (var command in new[] { model.OpenSettingsCommand, model.ChangeDefaultModsRootCommand, model.ChangeTrayRootCommand,
+        foreach (var command in new System.Windows.Input.ICommand[] { model.OpenSettingsCommand, model.ChangeDefaultModsRootCommand, model.ChangeTrayRootCommand,
             model.ClearTrayRootCommand, model.FindDefaultFolderCommand, model.ApplyDefaultFolderCandidateCommand })
         {
             Assert.IsFalse(command.CanExecute(null));

@@ -18,7 +18,7 @@ public sealed partial class MainWindowViewModel
     private string? gameIndexProgress;
     private string gameIndexFeedback = string.Empty;
 
-    public RelayCommand ChooseGameRootCommand { get; private set; } = null!;
+    public AsyncRelayCommand ChooseGameRootCommand { get; private set; } = null!;
     public RelayCommand OpenGameFolderCommand { get; private set; } = null!;
 
     public bool UseGameBaseInfo
@@ -27,15 +27,20 @@ public sealed partial class MainWindowViewModel
         set
         {
             if (value == useGameBaseInfo || IsBusy) return;
-            GameIndexFeedback = string.Empty;
-            if (TryUpdateSettings(settings => settings with { UseGameBaseInfo = value, Sources = [] }))
-                RefreshGameIndexStatus();
-            else
-            {
-                GameIndexFeedback = SettingsFeedback;
-                SettingsFeedback = string.Empty;
-                OnPropertyChanged();
-            }
+            PendingSettingChange = ObserveSettingChangeAsync(SaveGameBaseInfoAsync(value));
+        }
+    }
+
+    private async Task SaveGameBaseInfoAsync(bool value)
+    {
+        GameIndexFeedback = string.Empty;
+        if (await TryUpdateSettingsAsync(settings => settings with { UseGameBaseInfo = value, Sources = [] }))
+            RefreshGameIndexStatus();
+        else
+        {
+            GameIndexFeedback = SettingsFeedback;
+            SettingsFeedback = string.Empty;
+            OnPropertyChanged(nameof(UseGameBaseInfo));
         }
     }
 
@@ -63,7 +68,7 @@ public sealed partial class MainWindowViewModel
 
     private void InitializeGameIndexSettings()
     {
-        ChooseGameRootCommand = SettingsCommand(ChooseGameRoot);
+        ChooseGameRootCommand = SaveCommand(() => ChooseFolderAsync("Game", "选择游戏安装位置", GameInstallRoot));
         OpenGameFolderCommand = SettingsCommand(() => RunFolderOperation("Game", () => settingsSupport.OpenFolder(GameInstallRoot ?? string.Empty)));
     }
 
@@ -93,13 +98,7 @@ public sealed partial class MainWindowViewModel
             nameof(GameInstallRootDisplay), nameof(ChooseGameRootText), nameof(GameIndexStatusText));
     }
 
-    private void ChooseGameRoot() => RunFolderOperation("Game", () =>
-    {
-        var path = folderPicker.PickFolder("选择游戏安装位置", GameInstallRoot);
-        if (path is not null) SaveGameRoot(path);
-    });
-
-    private void SaveGameRoot(string path, bool refreshIndexStatus = true)
+    private async Task SaveGameRootAsync(string path, bool refreshIndexStatus = true)
     {
         var normalized = NormalizePathOrNull(path);
         if (!GamePackageInventory.IsInstallationAvailable(normalized))
@@ -107,7 +106,7 @@ public sealed partial class MainWindowViewModel
             GameIndexFeedback = "请选择包含 Data 文件夹的游戏安装目录";
             return;
         }
-        if (TryUpdateSettings(settings => settings with { GameRoot = normalized, Sources = [] }))
+        if (await TryUpdateSettingsAsync(settings => settings with { GameRoot = normalized, Sources = [] }))
         {
             GameIndexFeedback = string.Empty;
             CancelDefaultFolderCandidate();
@@ -132,7 +131,8 @@ public sealed partial class MainWindowViewModel
                 var candidate = await Task.Run(() => settingsSupport.FindDefaultFolder("Game"), token);
                 token.ThrowIfCancellationRequested();
                 if (candidate is null || !GamePackageInventory.IsInstallationAvailable(candidate)) return null;
-                SaveGameRoot(candidate, refreshIndexStatus: false);
+                await SaveGameRootAsync(candidate, refreshIndexStatus: false);
+                token.ThrowIfCancellationRequested();
             }
 
             if (savedGameRoot is not { } root) return null;
