@@ -1386,6 +1386,20 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task OnlyStandaloneHealthScanSkipsPackageConflictCandidates() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        await model.StartHealthScanCommand.ExecuteAsync();
+        Assert.IsTrue(fixture.Packages.Request!.SkipConflictCandidates);
+        await model.StartConflictScanCommand.ExecuteAsync();
+        Assert.IsTrue(fixture.Packages.Request!.CollectHealthData);
+        Assert.IsFalse(fixture.Packages.Request.SkipConflictCandidates);
+    });
+
+    [TestMethod]
     public Task HealthScanSkipsContentComparisonAndWholeFileHashAndKeepsBasicResults() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();

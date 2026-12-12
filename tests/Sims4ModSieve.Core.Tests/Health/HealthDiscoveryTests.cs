@@ -12,6 +12,55 @@ namespace Sims4ModSieve.Core.Tests.Health;
 public sealed class HealthDiscoveryTests
 {
     [TestMethod]
+    public async Task HealthDataCollectionKeepsCandidatesInventoriesFailuresAndTray()
+    {
+        var report = await ScanHealthDataAsync(skipCandidates: false);
+        Assert.AreEqual(1, report.Candidates.Count);
+    }
+
+    [TestMethod]
+    public async Task StandaloneHealthSkipsCandidatesButKeepsInventoriesFailuresAndTray()
+    {
+        var report = await ScanHealthDataAsync(skipCandidates: true);
+        Assert.IsEmpty(report.Candidates);
+    }
+
+    private static async Task<PackageConflictScanReport> ScanHealthDataAsync(bool skipCandidates)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var first = temp.WriteFile("Mods/first.package", "first");
+        var second = temp.WriteFile("Mods/second.package", "second");
+        var broken = temp.WriteFile("Mods/broken.package", "broken");
+        var key = new ResourceKey(0x034AEECB, 0, 0x229C);
+        var reader = new FakePackageIndexReader().WithIndex("first.package", key, key with { Instance = 2 })
+            .WithIndex("second.package", key).WithFailure("broken.package");
+        var request = new PackageConflictScanRequest([new("mods", mods)])
+        {
+            CollectHealthData = true,
+            TrayMods = (mods, new HashSet<ulong> { key.Instance }),
+        };
+        if (skipCandidates) request = request with { SkipConflictCandidates = true };
+        var report = await new PackageConflictScanner(new ObservedFileSystem(), reader).ScanAsync(request);
+
+        CollectionAssert.AreEquivalent(new[] { first, second, broken },
+            report.HealthDiscovery!.Files.Select(file => file.Path).ToArray());
+        Assert.AreEqual(broken, report.Issues.Single().Path);
+        Assert.AreEqual(broken, report.IncompletePackagePaths.Single());
+        Assert.AreEqual(2, report.ResourceInventories.Count);
+        foreach (var item in report.ResourceInventories)
+        {
+            Assert.AreEqual(new FileStamp(1, DateTime.UnixEpoch), item.ScannedStamp);
+            Assert.AreEqual(item.Path == first ? 2 : 1, item.ResourceCount);
+            Assert.AreEqual(item.ResourceCount, item.ResourceTypeCounts![key.Type]);
+        }
+        Assert.IsFalse(report.TrayMods!.IsComplete);
+        CollectionAssert.AreEquivalent(new[] { first, second },
+            report.TrayMods.Resources[key.Instance].Select(resource => resource.PackagePath).ToArray());
+        return report;
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task TrayReadsEntireModsOnceWithoutExtendingTheHealthFindings(bool fullModsSelected)

@@ -345,6 +345,7 @@ public sealed partial class MainWindowViewModel
                 var packages = await packageConflictScanner.ScanAsync(new(sources)
                 {
                     Options = options, CollectHealthData = true,
+                    SkipConflictCandidates = true,
                     TrayMods = queries.Count == 0 ? null : (modsRoot, queries.Select(query => query.Instance).ToHashSet()),
                 }, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
