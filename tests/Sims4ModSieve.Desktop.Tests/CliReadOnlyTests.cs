@@ -559,6 +559,66 @@ public sealed class CliReadOnlyTests
     }
 
     [TestMethod]
+    [DataRow("stable", 1)]
+    [DataRow("replaced", 2)]
+    [DataRow("wrong-stamp", 2)]
+    [DataRow("hash-failed", 2)]
+    public async Task ConflictReportReusesOnlyCurrentSuccessfulWholeFileHashes(string scenario, int expectedReads)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var first = temp.WriteBytes("Mods/a.package", new DbpfFixtureBuilder().AddContent([1]).Build());
+        var second = temp.WriteBytes("Mods/b.package", new DbpfFixtureBuilder().AddContent([2]).Build());
+        var hasher = new CountingConflictHasher(first, scenario);
+        var report = new CliScanReport("scan-conflicts", "argument", null, new HashSet<string>(),
+            new([], [], null, "-", null, false, [], [], null, false, false, true),
+            sizeObserved: _ =>
+            {
+                if (scenario != "replaced") return;
+                var modified = File.GetLastWriteTimeUtc(first);
+                File.Move(first, first + ".old");
+                File.WriteAllBytes(first, new DbpfFixtureBuilder().AddContent([3]).Build());
+                File.SetLastWriteTimeUtc(first, modified);
+            }, fileHasher: hasher);
+        await report.RunAsync([new("mods", mods)], null, []);
+        using var json = JsonDocument.Parse(report.ToJson());
+        var root = json.RootElement;
+        Assert.AreEqual(1, report.ExitCode);
+        Assert.AreEqual(scenario == "hash-failed" ? 1 : 2, root.GetProperty("hashedFileCount").GetInt32());
+        var files = root.GetProperty("groups")[0].GetProperty("files").EnumerateArray()
+            .ToDictionary(file => file.GetProperty("path").GetString()!, file => file.GetProperty("sha256").GetString());
+        Assert.AreEqual(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(second))), files[second]);
+        if (scenario == "replaced")
+        {
+            Assert.IsNull(files[first]);
+            Assert.AreEqual("report-file-version-changed", root.GetProperty("issues")[0].GetProperty("code").GetString());
+        }
+        else
+        {
+            Assert.AreEqual(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(first))), files[first]);
+            Assert.AreEqual(scenario == "hash-failed" ? 1 : 0, root.GetProperty("issueCount").GetInt32());
+        }
+        Assert.AreEqual(expectedReads, hasher.Calls[first]);
+        Assert.AreEqual(1, hasher.Calls[second]);
+    }
+
+    private sealed class CountingConflictHasher(string first, string scenario) : IStableFileHasher
+    {
+        private readonly StableFileHasher hasher = new(new PhysicalFileSystemAccess());
+        public System.Collections.Concurrent.ConcurrentDictionary<string, int> Calls { get; } = new();
+
+        public async Task<StableFileHash> HashAsync(string path, CancellationToken cancellationToken = default)
+        {
+            var count = Calls.AddOrUpdate(path, 1, (_, current) => current + 1);
+            if (path == first && count == 1 && scenario == "hash-failed") throw new IOException("hash failed");
+            var hash = await hasher.HashAsync(path, cancellationToken);
+            return path == first && count == 1 && scenario == "wrong-stamp"
+                ? new StableFileHash("stale", hash.Stamp with { Identity = null })
+                : hash;
+        }
+    }
+
+    [TestMethod]
     public async Task ConflictAndScriptCommandsMatchDesktopCardsAndListWholeFileHashes()
     {
         using var temp = new TempDirectory();
