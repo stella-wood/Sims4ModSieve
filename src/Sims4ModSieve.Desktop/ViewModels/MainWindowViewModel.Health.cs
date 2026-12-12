@@ -107,7 +107,7 @@ public sealed partial class MainWindowViewModel
         }.Concat(ConflictSources.Where(source => !PathRulesEqual(source.Path, ModsRoot ?? ""))
             .Select(source => new HealthScopeSource("其他文件夹", source.Path, source.IsEnabled))), folderPicker);
 
-    internal bool ApplyHealthScope(HealthScopeDraft draft)
+    internal async Task<bool> ApplyHealthScopeAsync(HealthScopeDraft draft)
     {
         if (!CanEditSources) return false;
         var mods = draft.Sources.Single(source => source.Kind == "Mods");
@@ -118,7 +118,7 @@ public sealed partial class MainWindowViewModel
         { ShowHealthActionError("文件夹路径无效"); return false; }
         var changedMods = !PathRulesEqual(ModsRoot ?? "", normalizedMods ?? "");
         if ((changedMods || !PathRulesEqual(TrayRoot ?? "", normalizedTray ?? ""))
-            && !TryUpdateSettings(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray, Sources = [] }))
+            && !await TryUpdateSettingsAsync(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray, Sources = [] }))
         { ShowHealthActionError(SettingsFeedback); return false; }
 
         var desired = draft.Sources.Where(source => source.Kind != "Tray" && source.Path is not null)
@@ -306,7 +306,6 @@ public sealed partial class MainWindowViewModel
 
     private async Task StartHealthScanAsync()
     {
-        RefreshAvailability();
         var sources = ConflictSources.Where(source => source.IsEnabled)
             .Select((source, index) => new ScanSource(source.Path, source.Path, true, index, source.Name)).ToArray();
         var modsRoot = ModsRoot;
@@ -325,6 +324,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             var token = cancellation.Token;
+            await RefreshAvailabilityAsync(token);
             // Game index data is only used by the Tray check; skip reading it when Tray is not checked.
             var gameSnapshot = trayRoot is null ? null : await ReadGameIndexAsync(session, token);
             token.ThrowIfCancellationRequested();

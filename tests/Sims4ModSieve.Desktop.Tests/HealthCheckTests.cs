@@ -757,7 +757,7 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
-    public Task ScopeDraftCancelsWithoutChangesAndAppliesModsAsEnabledSource() => WpfTestHost.RunAsync(() =>
+    public Task ScopeDraftCancelsWithoutChangesAndAppliesModsAsEnabledSource() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         using var temp = new TempDirectory();
@@ -769,12 +769,11 @@ public sealed class HealthCheckTests
         draft.Sources.Single(source => source.Kind == "Tray").IsEnabled = false;
         Assert.AreEqual(oldPath, model.ModsRoot);
         Assert.IsTrue(model.CheckTrayInHealth);
-        Assert.IsTrue(model.ApplyHealthScope(draft));
+        Assert.IsTrue(await model.ApplyHealthScopeAsync(draft));
         Assert.AreEqual(next, model.ModsRoot);
         Assert.IsTrue(model.ConflictSources.Any(source => source.Path == next && source.IsEnabled));
         Assert.IsTrue(model.ConflictSources.Any(source => source.Path == oldPath));
         Assert.IsFalse(model.CheckTrayInHealth);
-        return Task.CompletedTask;
     });
 
     [TestMethod]
@@ -1004,7 +1003,7 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
-    public Task ScopeDraftCanUncheckNewModsAfterChoosingPath() => WpfTestHost.RunAsync(() =>
+    public Task ScopeDraftCanUncheckNewModsAfterChoosingPath() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
         using var temp = new TempDirectory();
@@ -1015,9 +1014,8 @@ public sealed class HealthCheckTests
         mods.Path = temp.CreateDirectory("new-mods");
         Assert.IsTrue(mods.IsEnabled);
         mods.IsEnabled = false;
-        Assert.IsTrue(model.ApplyHealthScope(draft));
+        Assert.IsTrue(await model.ApplyHealthScopeAsync(draft));
         Assert.IsFalse(model.ConflictSources.Single(source => source.Path == mods.Path).IsEnabled);
-        return Task.CompletedTask;
     });
 
     [DllImport("user32.dll")]
@@ -1779,6 +1777,31 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task ScanPublishesAvailabilityOnDispatcherWhileSourcesAreLocked() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        await model.AvailabilityRefresh;
+        var missing = new ScanSourceViewModel(Path.Combine(fixture.Root, "Missing"));
+        model.ConflictSources.Add(missing);
+        var uiThread = Environment.CurrentManagedThreadId;
+        bool? locked = null;
+        int? notificationThread = null;
+        missing.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(missing.IsAvailable)) return;
+            locked = model.IsBusy && !model.CanEditSources;
+            notificationThread = Environment.CurrentManagedThreadId;
+        };
+
+        await model.StartHealthScanCommand.ExecuteAsync();
+        Assert.IsTrue(locked);
+        Assert.AreEqual(uiThread, notificationThread);
+        Assert.IsFalse(missing.IsAvailable);
+        Assert.IsTrue(model.CanEditSources);
+    });
+
+    [TestMethod]
     public Task UnavailableSourceWarningsAndOtherScanProblemsStayInResults() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
@@ -1809,6 +1832,7 @@ public sealed class HealthCheckTests
         Assert.AreEqual(2, model.HealthRows.OfType<HealthStatusRow>().Count());
         Directory.CreateDirectory(missing);
         model.OpenConflictCommand.Execute(null);
+        await model.AvailabilityRefresh;
         Assert.IsTrue(source.IsAvailable);
         Assert.AreEqual(2, model.HealthRows.OfType<HealthStatusRow>().Count());
         Assert.AreSame(report, model.HealthReport);

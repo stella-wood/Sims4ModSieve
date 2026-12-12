@@ -108,7 +108,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         AddSourceCommand = new RelayCommand(_ => AddSource(), _ => !IsBusy);
         ScanLinkTargetCommand = new RelayCommand(ScanLinkTarget,
             parameter => !IsBusy && parameter is string target && CanAddLinkTarget(target, ActiveSources));
-        ChangeModsRootCommand = new RelayCommand(_ => ChangeModsRoot(), _ => !IsBusy);
+        ChangeModsRootCommand = new AsyncRelayCommand(ChangeModsRootAsync, exception => ReportUnexpectedError("设置未保存", exception), () => !IsBusy);
         RemoveSourceCommand = new RelayCommand(RemoveSource, _ => !IsBusy);
         StartScanCommand = new AsyncRelayCommand(
             StartScanAsync,
@@ -164,7 +164,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public RelayCommand AddSourceCommand { get; }
 
-    public RelayCommand ChangeModsRootCommand { get; }
+    public AsyncRelayCommand ChangeModsRootCommand { get; }
 
     public RelayCommand RemoveSourceCommand { get; }
 
@@ -370,8 +370,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public void RefreshSavedFolders()
     {
-        if (!IsBusy && settingsStore is DuplicateSettingsStore) ReadSavedSettings();
-        if (!IsBusy && IsSettingsVisible && IsFoldersSettings) RefreshGameIndexStatus();
+        if (IsBusy) return;
+        if (settingsStore is DuplicateSettingsStore) ReadSavedSettings();
+        RefreshAvailability();
+        if (IsSettingsVisible && IsFoldersSettings) RefreshGameIndexStatus();
     }
 
     private void ReadSavedSettings()
@@ -394,7 +396,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ModsRoot = NormalizePathOrNull(settings?.ModsRoot) ?? settingsSupport.FindDefaultFolder("Mods");
         TrayRoot = NormalizePathOrNull(settings?.TrayRoot);
         ApplyGameIndexSettings(settings);
-        RefreshAvailability();
     }
 
     private void ShowScanner()
@@ -420,10 +421,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (path is not null)
         {
             AddSource(ActiveSources, path);
+            RefreshAvailability();
         }
     }
 
-    private void ChangeModsRoot()
+    private async Task ChangeModsRootAsync()
     {
         var path = folderPicker.PickFolder("选择当前游戏的 Mods 文件夹", ModsRoot);
         var normalizedPath = NormalizePathOrNull(path);
@@ -432,7 +434,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (!TrySaveFolder("Mods", normalizedPath))
+        if (!await TrySaveFolderAsync("Mods", normalizedPath))
         {
             fileActionDialogs.ShowProblems("设置未保存", [new FileActionFailure(string.Empty, SettingsFeedback)]);
             return;
@@ -504,7 +506,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task StartScanAsync()
     {
-        RefreshAvailability();
         var enabledSources = Sources.Where(source => source.IsEnabled).ToArray();
         if (enabledSources.Length == 0)
         {
@@ -549,6 +550,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         try
         {
+            await RefreshAvailabilityAsync(scanCancellation.Token);
             using var cache = await OpenScanCacheAsync();
             DuplicateReport report;
             try
@@ -901,36 +903,63 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    internal Task AvailabilityRefresh { get; private set; } = Task.CompletedTask;
+    private int availabilityGeneration;
+    private bool trayAvailable;
+
     private void RefreshAvailability()
     {
-        foreach (var source in Sources.Concat(ConflictSources))
-        {
-            source.RefreshAvailability();
-        }
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        AvailabilityRefresh = !OnDispatcher && dispatcher?.CheckAccess() == true
+            ? dispatcher.InvokeAsync(() => RefreshAvailabilityAsync()).Task.Unwrap()
+            : RefreshAvailabilityAsync();
+    }
 
-        IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot!);
+    private async Task RefreshAvailabilityAsync(CancellationToken token = default)
+    {
+        var generation = ++availabilityGeneration;
+        var sources = Sources.Concat(ConflictSources).ToArray();
+        var mods = ModsRoot;
+        var tray = TrayRoot;
+        var paths = sources.Select(source => source.Path).Append(mods).Append(tray)
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        HashSet<string> Probe() => paths.Where(Directory.Exists).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var available = OnDispatcher ? await Task.Run(Probe).WaitAsync(token) : Probe();
+        if (generation != availabilityGeneration) return;
+        foreach (var source in sources) source.IsAvailable = available.Contains(source.Path);
+        IsModsRootAvailable = mods is not null && available.Contains(mods);
+        trayAvailable = tray is not null && available.Contains(tray);
+        OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
         RefreshHealthSourceWarnings();
     }
 
-    private bool TrySaveFolder(string kind, string? path) => TryUpdateSettings(settings =>
+    private static bool OnDispatcher =>
+        SynchronizationContext.Current is System.Windows.Threading.DispatcherSynchronizationContext;
+
+    private Task<bool> TrySaveFolderAsync(string kind, string? path) => TryUpdateSettingsAsync(settings =>
         kind == "Mods" ? settings with { ModsRoot = path, Sources = [] } : settings with { TrayRoot = path, Sources = [] });
 
-    private bool TryUpdateSettings(Func<DuplicateSettings, DuplicateSettings> update)
+    private async Task<bool> TryUpdateSettingsAsync(Func<DuplicateSettings, DuplicateSettings> update)
     {
+        var ownsBusy = !IsBusy;
+        if (ownsBusy) IsBusy = true;
         try
         {
-            DuplicateSettings next;
-            if (settingsStore is DuplicateSettingsStore disk)
-                next = disk.Update(update);
-            else
+            var current = new DuplicateSettings(ModsRoot, [], TrayRoot)
             {
-                next = update(new DuplicateSettings(ModsRoot, [], TrayRoot)
-                {
-                    HashConcurrency = DuplicateHashConcurrency, UseGameBaseInfo = UseGameBaseInfo, GameRoot = savedGameRoot,
-                });
+                HashConcurrency = DuplicateHashConcurrency, UseGameBaseInfo = UseGameBaseInfo, GameRoot = savedGameRoot,
+            };
+            DuplicateSettings Save()
+            {
+                if (settingsStore is DuplicateSettingsStore disk) return disk.Update(update);
+                var next = update(current);
                 settingsStore.Save(next);
+                return next;
             }
-            ApplySavedSettings(next);
+
+            ApplySavedSettings(OnDispatcher ? await Task.Run(Save) : Save());
+            RefreshAvailability();
             SettingsFeedback = string.Empty;
             return true;
         }
@@ -938,6 +967,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             SettingsFeedback = "设置未保存，请检查配置文件和目录权限";
             return false;
+        }
+        finally
+        {
+            if (ownsBusy) IsBusy = false;
         }
     }
 
@@ -1039,11 +1072,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void RefreshCommands()
     {
         RaiseCanExecuteChanged(GoHomeCommand, OpenDuplicateScannerCommand, OpenConflictCommand, AddSourceCommand,
-            ScanLinkTargetCommand, ChangeModsRootCommand, RemoveSourceCommand, CancelScanCommand,
+            ScanLinkTargetCommand, RemoveSourceCommand, CancelScanCommand,
             CancelConflictScanCommand, ConflictBackCommand, OpenConflictSectionCommand, IgnoreConflictCommand,
             OpenConflictRelationshipsCommand, JumpToConflictGroupCommand, OpenConflictDuplicatesCommand,
             DeleteConflictFileCommand, ToggleConflictFileEnabledCommand);
-        RaiseCanExecuteChanged(StartScanCommand, StartConflictScanCommand,
+        RaiseCanExecuteChanged(ChangeModsRootCommand, StartScanCommand, StartConflictScanCommand,
             DeleteSelectedConflictFilesCommand, DisableSelectedConflictFilesCommand);
         RefreshHealthResults();
         RefreshSettingsCommands();

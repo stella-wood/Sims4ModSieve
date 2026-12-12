@@ -433,7 +433,6 @@ public sealed partial class MainWindowViewModel
 
     private async Task StartConflictScanAsync()
     {
-        RefreshAvailability();
         var sources = ConflictSources.Where(source => source.IsEnabled)
             .Select((source, index) => new ScanSource(source.Path, source.Path, true, index, source.Name)).ToArray();
         using var performance = ScanPerformance.Start("冲突检测");
@@ -493,6 +492,7 @@ public sealed partial class MainWindowViewModel
         var initialShowIgnored = showIgnoredConflicts;
         try
         {
+            await RefreshAvailabilityAsync(cancellation.Token);
             using var cache = await OpenScanCacheAsync();
             var results = await Task.Run(async () =>
             {

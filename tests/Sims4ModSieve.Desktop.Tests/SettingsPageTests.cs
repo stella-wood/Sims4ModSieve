@@ -116,12 +116,12 @@ public sealed class SettingsPageTests
             Assert.IsNull(page.FindName("GameSnapshotPopup"));
             Assert.IsFalse(reader.Started.Task.IsCompleted);
             SaveReview(window, "game-index-folders.png");
-            choose.Command.Execute(null);
+            await ((Sims4ModSieve.Desktop.Infrastructure.AsyncRelayCommand)choose.Command).ExecuteAsync();
             Assert.AreEqual(unavailable, files.Store.Load()!.GameRoot);
-            choose.Command.Execute(null);
+            await ((Sims4ModSieve.Desktop.Infrastructure.AsyncRelayCommand)choose.Command).ExecuteAsync();
             Assert.AreEqual(unavailable, files.Store.Load()!.GameRoot);
             StringAssert.Contains(model.GameIndexFeedback, "Data");
-            choose.Command.Execute(null);
+            await ((Sims4ModSieve.Desktop.Infrastructure.AsyncRelayCommand)choose.Command).ExecuteAsync();
             Assert.AreEqual(root, files.Store.Load()!.GameRoot);
             Assert.AreEqual(root, path.ToolTip);
             Assert.IsFalse(reader.Started.Task.IsCompleted);
@@ -139,11 +139,11 @@ public sealed class SettingsPageTests
             model.CancelDefaultFolderCandidateCommand.Execute(null);
             Assert.AreEqual(root, files.Store.Load()!.GameRoot);
             find.Command.Execute(find.CommandParameter);
-            model.ApplyDefaultFolderCandidateCommand.Execute(null);
+            await model.ApplyDefaultFolderCandidateCommand.ExecuteAsync();
             Assert.AreEqual(defaultRoot, files.Store.Load()!.GameRoot);
             defaultRoot = root;
             find.Command.Execute(find.CommandParameter);
-            model.ApplyDefaultFolderCandidateCommand.Execute(null);
+            await model.ApplyDefaultFolderCandidateCommand.ExecuteAsync();
             Assert.AreEqual(root, files.Store.Load()!.GameRoot);
 
             model.OpenConflictCommand.Execute(null);
@@ -175,10 +175,12 @@ public sealed class SettingsPageTests
 
             var provider = (IToggleProvider)new ToggleButtonAutomationPeer(toggle).GetPattern(PatternInterface.Toggle)!;
             provider.Toggle();
+            await model.PendingSettingChange;
             await WpfTestHost.LayoutAsync(window);
             Assert.IsFalse(files.Store.Load()!.UseGameBaseInfo);
             Assert.AreEqual(GameIndexStatus.NoInformation, status.ToolTip);
             provider.Toggle();
+            await model.PendingSettingChange;
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(files.Store.Load()!.UseGameBaseInfo);
             StringAssert.Contains((string)status.ToolTip, "上次读取");
@@ -368,6 +370,45 @@ public sealed class SettingsPageTests
     });
 
     [TestMethod]
+    public Task ClosingWaitsForBackgroundSaveAndPreservesConcurrentChanges() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var tray = files.Folder("Tray");
+        var model = files.Model();
+        var window = new MainWindow(model);
+        WpfTestHost.ShowOffScreen(window);
+        using var release = new ManualResetEventSlim();
+        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        window.Closed += (_, _) => closed.SetResult();
+        var writer = Task.Run(() => files.Store.Update(settings =>
+        {
+            locked.SetResult();
+            Assert.IsTrue(release.Wait(TimeSpan.FromSeconds(10)));
+            return settings with { TrayRoot = tray };
+        }));
+        try
+        {
+            await locked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            model.DuplicateHashConcurrency = DuplicateHashConcurrency.Four;
+            Assert.IsTrue(model.IsBusy);
+            Assert.IsFalse(model.ChangeModsRootCommand.CanExecute(null));
+            window.Close();
+            Assert.IsFalse(closed.Task.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            await writer;
+            await model.PendingSettingChange.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var saved = files.Store.Load()!;
+        Assert.AreEqual(tray, saved.TrayRoot);
+        Assert.AreEqual(DuplicateHashConcurrency.Four, saved.HashConcurrency);
+    });
+
+    [TestMethod]
     public Task HashConcurrencyPickerSavesSelectionAndRestoresItAfterWriteFailure() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();
@@ -391,6 +432,7 @@ public sealed class SettingsPageTests
             Assert.IsTrue(popup.IsOpen);
             Assert.AreEqual(5, picker.Items.Count);
             picker.SetCurrentValue(Selector.SelectedValueProperty, DuplicateHashConcurrency.Four);
+            await model.PendingSettingChange.WaitAsync(TimeSpan.FromSeconds(10));
             expandCollapse.Collapse();
             Assert.IsFalse(popup.IsOpen);
             Assert.AreEqual(DuplicateHashConcurrency.Four, files.Store.Load()!.HashConcurrency);
@@ -400,6 +442,7 @@ public sealed class SettingsPageTests
             using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 picker.SetCurrentValue(Selector.SelectedValueProperty, DuplicateHashConcurrency.Eight);
+                await model.PendingSettingChange.WaitAsync(TimeSpan.FromSeconds(10));
                 await WpfTestHost.LayoutAsync(window);
                 Assert.AreEqual(DuplicateHashConcurrency.Four, picker.SelectedValue);
                 Assert.AreEqual(DuplicateHashConcurrency.Four, model.DuplicateHashConcurrency);
@@ -759,8 +802,10 @@ public sealed class SettingsPageTests
         model.SelectSettingsSectionCommand.Execute("folders");
         await WpfTestHost.LayoutAsync(window);
         PressSpace((Button)page.FindName("ChangeDefaultModsButton"));
+        await model.PendingSettingChange;
         Assert.AreEqual(mods, model.ModsRoot);
         PressSpace((Button)page.FindName("ChangeTrayButton"));
+        await model.PendingSettingChange;
         Assert.AreEqual(tray, model.TrayRoot);
         await WpfTestHost.LayoutAsync(window);
         PressSpace((Button)page.FindName("OpenTrayButton"));
@@ -778,6 +823,7 @@ public sealed class SettingsPageTests
         model.GoHomeCommand.Execute(null);
         model.OpenSettingsCommand.Execute(null);
         await WpfTestHost.LayoutAsync(window);
+        await model.AvailabilityRefresh;
         Assert.IsTrue(model.HasModsRootAvailabilityWarning);
         SaveReview(window, "folders-missing-920x640.png");
         model.SelectSettingsSectionCommand.Execute("diagnostics");

@@ -37,11 +37,11 @@ public sealed partial class MainWindowViewModel
 
     public RelayCommand OpenSettingsCommand { get; private set; } = null!;
     public RelayCommand SelectSettingsSectionCommand { get; private set; } = null!;
-    public RelayCommand ChangeDefaultModsRootCommand { get; private set; } = null!;
-    public RelayCommand ChangeTrayRootCommand { get; private set; } = null!;
-    public RelayCommand ClearTrayRootCommand { get; private set; } = null!;
+    public AsyncRelayCommand ChangeDefaultModsRootCommand { get; private set; } = null!;
+    public AsyncRelayCommand ChangeTrayRootCommand { get; private set; } = null!;
+    public AsyncRelayCommand ClearTrayRootCommand { get; private set; } = null!;
     public RelayCommand FindDefaultFolderCommand { get; private set; } = null!;
-    public RelayCommand ApplyDefaultFolderCandidateCommand { get; private set; } = null!;
+    public AsyncRelayCommand ApplyDefaultFolderCandidateCommand { get; private set; } = null!;
     public RelayCommand CancelDefaultFolderCandidateCommand { get; private set; } = null!;
     public RelayCommand OpenModsFolderCommand { get; private set; } = null!;
     public RelayCommand OpenTrayFolderCommand { get; private set; } = null!;
@@ -79,7 +79,7 @@ public sealed partial class MainWindowViewModel
     public string TrayRootDisplay => TrayRoot ?? "未设置";
     public bool HasTrayRoot => TrayRoot is not null;
     public string TrayRootActionText => HasTrayRoot ? "更改" : "选择文件夹";
-    public bool HasTrayRootAvailabilityWarning => HasTrayRoot && !Directory.Exists(TrayRoot);
+    public bool HasTrayRootAvailabilityWarning => HasTrayRoot && !trayAvailable;
     public string ApplicationLocationWarning => settingsSupport.GetApplicationLocationWarning(ModsRoot, TrayRoot,
         Sources.Concat(ConflictSources).Where(source => source.IsEnabled).Select(source => source.Path));
     public bool HasApplicationLocationWarning => ApplicationLocationWarning.Length > 0;
@@ -96,10 +96,27 @@ public sealed partial class MainWindowViewModel
         set
         {
             if (value == duplicateHashConcurrency || IsBusy || !Enum.IsDefined(value)) return;
-            if (!TryUpdateSettings(settings => settings with { HashConcurrency = value, Sources = [] }))
-                OnPropertyChanged();
+            PendingSettingChange = ObserveSettingChangeAsync(SaveConcurrencyAsync(value));
         }
     }
+
+    internal Task PendingSettingChange { get; private set; } = Task.CompletedTask;
+
+    private async Task ObserveSettingChangeAsync(Task save)
+    {
+        try { await save; }
+        catch (Exception exception) { ReportUnexpectedError("设置未保存", exception); }
+    }
+
+    private AsyncRelayCommand SaveCommand(Func<Task> save) =>
+        new(() => PendingSettingChange = save(), exception => ReportUnexpectedError("设置未保存", exception), () => !IsBusy);
+
+    private async Task SaveConcurrencyAsync(DuplicateHashConcurrency value)
+    {
+        if (!await TryUpdateSettingsAsync(settings => settings with { HashConcurrency = value, Sources = [] }))
+            OnPropertyChanged(nameof(DuplicateHashConcurrency));
+    }
+
     public string ModsFolderFeedback { get => modsFolderFeedback; private set => SetProperty(ref modsFolderFeedback, value); }
     public string TrayFolderFeedback { get => trayFolderFeedback; private set => SetProperty(ref trayFolderFeedback, value); }
     public string DiagnosticsFeedback { get => diagnosticsFeedback; private set => SetProperty(ref diagnosticsFeedback, value); }
@@ -152,15 +169,15 @@ public sealed partial class MainWindowViewModel
         {
             if (!IsBusy) SelectSettingsSection(section as string);
         }, _ => !IsBusy);
-        ChangeDefaultModsRootCommand = SettingsCommand(ChangeDefaultModsRoot);
-        ChangeTrayRootCommand = SettingsCommand(ChangeTrayRoot);
+        ChangeDefaultModsRootCommand = SaveCommand(() => ChooseFolderAsync("Mods", "选择默认 Mods 文件夹", ModsRoot));
+        ChangeTrayRootCommand = SaveCommand(() => ChooseFolderAsync("Tray", "选择 Tray 文件夹", TrayRoot));
         InitializeGameIndexSettings();
-        ClearTrayRootCommand = SettingsCommand(ClearTrayRoot);
+        ClearTrayRootCommand = SaveCommand(() => SaveFolderAsync("Tray", null));
         FindDefaultFolderCommand = new(kind =>
         {
             if (!IsBusy && kind is "Mods" or "Tray" or "Game") FindDefaultFolder((string)kind);
         }, _ => !IsBusy);
-        ApplyDefaultFolderCandidateCommand = SettingsCommand(ApplyDefaultFolderCandidate);
+        ApplyDefaultFolderCandidateCommand = SaveCommand(ApplyDefaultFolderCandidateAsync);
         CancelDefaultFolderCandidateCommand = SettingsCommand(CancelDefaultFolderCandidate);
         OpenModsFolderCommand = SettingsCommand(() => RunFolderOperation("Mods", () => settingsSupport.OpenFolder(ModsRoot ?? string.Empty)));
         OpenTrayFolderCommand = SettingsCommand(() => RunFolderOperation("Tray", () => settingsSupport.OpenFolder(TrayRoot ?? string.Empty)));
@@ -217,8 +234,6 @@ public sealed partial class MainWindowViewModel
         IsScannerVisible = false;
         IsConflictVisible = false;
         IsSettingsVisible = true;
-        IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot);
-        OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
         RefreshActiveSettingsSection();
     }
 
@@ -274,42 +289,26 @@ public sealed partial class MainWindowViewModel
         CacheClearStatus = CacheClearState.Idle;
     }
 
-    private void ChangeDefaultModsRoot() => RunFolderOperation("Mods", () =>
+    private async Task ChooseFolderAsync(string kind, string title, string? initialDirectory)
     {
-        var path = folderPicker.PickFolder("选择默认 Mods 文件夹", ModsRoot);
-        if (path is not null) SaveFolder("Mods", path);
-    });
+        string? path = null;
+        RunFolderOperation(kind, () => path = folderPicker.PickFolder(title, initialDirectory));
+        if (path is null) return;
+        if (kind == "Game") await SaveGameRootAsync(path);
+        else await SaveFolderAsync(kind, path);
+    }
 
-    private void ChangeTrayRoot() => RunFolderOperation("Tray", () =>
-    {
-        var path = folderPicker.PickFolder("选择 Tray 文件夹", TrayRoot);
-        if (path is not null) SaveFolder("Tray", path);
-    });
-
-    private void ClearTrayRoot() => SaveFolder("Tray", null);
-
-    private bool SaveFolder(string kind, string? path)
+    private async Task SaveFolderAsync(string kind, string? path)
     {
         var normalized = NormalizePathOrNull(path);
         if (path is not null && normalized is null)
         {
             SetFolderFeedback(kind, "文件夹路径无效");
-            return false;
+            return;
         }
-        if (!TrySaveFolder(kind, normalized)) return false;
-        if (kind == "Mods")
-        {
-            ModsRoot = normalized;
-            IsModsRootAvailable = HasModsRoot && Directory.Exists(ModsRoot);
-        }
-        else
-        {
-            TrayRoot = normalized;
-            OnPropertyChanged(nameof(HasTrayRootAvailabilityWarning));
-        }
+        if (!await TrySaveFolderAsync(kind, normalized)) return;
         SetFolderFeedback(kind, string.Empty);
         CancelDefaultFolderCandidate();
-        return true;
     }
 
     private void FindDefaultFolder(string kind) => RunFolderOperation(kind, () =>
@@ -319,10 +318,10 @@ public sealed partial class MainWindowViewModel
         SetFolderFeedback(kind, defaultFolderCandidate is null ? "未找到默认目录" : string.Empty);
     });
 
-    private void ApplyDefaultFolderCandidate()
+    private async Task ApplyDefaultFolderCandidateAsync()
     {
-        if (defaultFolderCandidate is { Kind: "Game" } game) SaveGameRoot(game.Path);
-        else if (defaultFolderCandidate is { } candidate) SaveFolder(candidate.Kind, candidate.Path);
+        if (defaultFolderCandidate is { Kind: "Game" } game) await SaveGameRootAsync(game.Path);
+        else if (defaultFolderCandidate is { } candidate) await SaveFolderAsync(candidate.Kind, candidate.Path);
     }
 
     private void CancelDefaultFolderCandidate()
@@ -381,11 +380,12 @@ public sealed partial class MainWindowViewModel
 
     private void RefreshSettingsCommands()
     {
-        RaiseCanExecuteChanged(OpenSettingsCommand, SelectSettingsSectionCommand, ChangeDefaultModsRootCommand,
-            ChangeTrayRootCommand, ClearTrayRootCommand, FindDefaultFolderCommand, ApplyDefaultFolderCandidateCommand,
+        RaiseCanExecuteChanged(OpenSettingsCommand, SelectSettingsSectionCommand, FindDefaultFolderCommand,
             CancelDefaultFolderCandidateCommand, OpenModsFolderCommand, OpenTrayFolderCommand, OpenLogFolderCommand,
             OpenFeedbackCommand, OpenProjectCommand, OpenAfdianCommand, OpenLicenseCommand,
-            ChooseGameRootCommand, OpenGameFolderCommand);
+            OpenGameFolderCommand);
+        RaiseCanExecuteChanged(ChangeDefaultModsRootCommand, ChangeTrayRootCommand, ClearTrayRootCommand,
+            ApplyDefaultFolderCandidateCommand, ChooseGameRootCommand);
         RaiseCanExecuteChanged(RefreshDiagnosticsCommand, CopyDiagnosticsCommand, CopyScanTimingCommand, ClearCacheCommand);
     }
 }
