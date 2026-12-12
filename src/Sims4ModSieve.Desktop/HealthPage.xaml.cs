@@ -477,82 +477,80 @@ public partial class HealthPage : UserControl
     {
         if (sender is not Button { DataContext: HealthGroupHeader header } button
             || DataContext is not MainWindowViewModel model) return;
-        var sectionTitle = SectionTitleForRow(header);
-        StopSectionScroll();
-        PinSection(sectionTitle);
-        var restoreFocus = button.IsKeyboardFocused;
-        if (ResultListViewport.Capture(HealthRowsList) is not { } viewport || viewport.Container(header) is not { } item)
-        {
-            FinishGroupAnimation();
-            internalScrollUpdate = true;
-            try { model.ToggleHealthGroup(header); }
-            finally { internalScrollUpdate = false; }
-            MarkInternalLayoutSettling();
-            UpdateCurrentSection();
-            return;
-        }
-
-        var top = viewport.Top(item);
-        var itemWidth = item.ActualWidth;
-        FinishGroupAnimation();
-        var original = model.HealthRows;
-        HealthGroupHeader? updated;
-        internalScrollUpdate = true;
-        try { updated = model.ToggleHealthGroup(header); }
-        finally { internalScrollUpdate = false; }
-        if (updated is null) return;
-        var replacement = model.HealthRows;
-        bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
-            && ReferenceEquals(model.HealthRows, replacement);
-        if (UseAnimations && updated.IsExpanded != header.IsExpanded)
-        {
-            AnimateGroup(viewport, updated, header.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
-                row => row is HealthFindingRow, updated.IsExpanded, restoreFocus);
-        }
-        else
-        {
-            RestoreViewport(viewport, updated, top);
-            if (restoreFocus && viewport.Container(updated) is { } restored)
-                ResultListViewport.FindChild<Button>(restored)?.Focus();
-        }
-        UpdateCurrentSection();
+        ChangeExpansion(model, header, button.IsKeyboardFocused, () => model.ToggleHealthGroup(header),
+            row => row.IsExpanded, row => row is HealthFindingRow);
     }
 
     private void HealthTrayGroup_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel model) return;
-        var row = (sender as FrameworkElement)?.DataContext;
-        var sectionTitle = SectionTitleForRow(row);
-        StopSectionScroll();
-        PinSection(sectionTitle);
-        if (sender is not Button { DataContext: HealthTrayHeader header } button
-            || ResultListViewport.Capture(HealthRowsList) is not { } viewport || viewport.Container(header) is not { } item)
+        if (sender is not Button { DataContext: HealthTrayHeader header } button)
         {
-            FinishGroupAnimation();
-            internalScrollUpdate = true;
-            try { model.ToggleHealthTray(); }
-            finally { internalScrollUpdate = false; }
-            MarkInternalLayoutSettling();
-            UpdateCurrentSection();
+            BeginExpansion((sender as FrameworkElement)?.DataContext);
+            ToggleWithoutViewport(model.ToggleHealthTray);
             return;
         }
 
-        var restoreFocus = button.IsKeyboardFocused;
+        ChangeExpansion(model, header, button.IsKeyboardFocused, () =>
+        {
+            model.ToggleHealthTray();
+            return model.HealthRows.OfType<HealthTrayHeader>().FirstOrDefault();
+        }, row => row.IsExpanded, row => row is HealthTrayEntryRow or HealthTrayReferenceRow or HealthTrayMaterialNote);
+    }
+
+    private void HealthTrayEntry_ExpansionChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Expander { DataContext: HealthTrayEntryRow entry } expander
+            || expander.IsExpanded == entry.IsExpanded || DataContext is not MainWindowViewModel model) return;
+        var isExpanded = expander.IsExpanded;
+        ChangeExpansion(model, entry, expander.IsKeyboardFocusWithin, () => model.SetHealthTrayEntryExpanded(entry, isExpanded),
+            row => row.IsExpanded, row => row is HealthTrayReferenceRow or HealthTrayMaterialNote, alwaysAnimate: true);
+    }
+
+    private void BeginExpansion(object? row)
+    {
+        var sectionTitle = SectionTitleForRow(row);
+        StopSectionScroll();
+        PinSection(sectionTitle);
+    }
+
+    private void ToggleWithoutViewport(Action toggle)
+    {
+        FinishGroupAnimation();
+        internalScrollUpdate = true;
+        try { toggle(); }
+        finally { internalScrollUpdate = false; }
+        MarkInternalLayoutSettling();
+        UpdateCurrentSection();
+    }
+
+    private void ChangeExpansion<T>(MainWindowViewModel model, T header, bool restoreFocus, Func<T?> toggle,
+        Func<T, bool> isExpanded, Func<object, bool> isChild, bool alwaysAnimate = false) where T : class
+    {
+        BeginExpansion(header);
+        var viewport = ResultListViewport.Capture(HealthRowsList);
+        if (viewport?.Container(header) is not { } item)
+        {
+            ToggleWithoutViewport(() => toggle());
+            return;
+        }
+
         var top = viewport.Top(item);
         var itemWidth = item.ActualWidth;
         FinishGroupAnimation();
         var original = model.HealthRows;
+        T? updated;
         internalScrollUpdate = true;
-        try { model.ToggleHealthTray(); }
+        try { updated = toggle(); }
         finally { internalScrollUpdate = false; }
+        if (updated is null) return;
         var replacement = model.HealthRows;
-        if (replacement.OfType<HealthTrayHeader>().FirstOrDefault() is not { } updated) return;
         bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
             && ReferenceEquals(model.HealthRows, replacement);
-        if (UseAnimations && updated.IsExpanded != header.IsExpanded)
+        if (UseAnimations && (alwaysAnimate || isExpanded(updated) != isExpanded(header)))
         {
-            AnimateGroup(viewport, updated, header.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
-                row => row is HealthTrayEntryRow or HealthTrayReferenceRow or HealthTrayMaterialNote, updated.IsExpanded, restoreFocus);
+            AnimateGroup(viewport, updated, isExpanded(header) ? original : replacement, replacement, top, itemWidth, IsCurrent,
+                isChild, isExpanded(updated), restoreFocus);
         }
         else
         {
@@ -562,6 +560,7 @@ public partial class HealthPage : UserControl
         }
         UpdateCurrentSection();
     }
+
 
     private void AnimateGroup(ResultListViewport viewport, object header, IReadOnlyList<object> expandedRows,
         IReadOnlyList<object> replacement, double top, double itemWidth, Func<bool> isCurrent, Func<object, bool> isChild, bool isExpanded, bool restoreFocus)
@@ -724,53 +723,6 @@ public partial class HealthPage : UserControl
     {
         if (sender is Button { Tag: Expander expander })
             expander.SetCurrentValue(Expander.IsExpandedProperty, !expander.IsExpanded);
-    }
-
-    private void HealthTrayEntry_ExpansionChanged(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Expander { DataContext: HealthTrayEntryRow entry } expander
-            || expander.IsExpanded == entry.IsExpanded || DataContext is not MainWindowViewModel model) return;
-        var isExpanded = expander.IsExpanded;
-        var sectionTitle = SectionTitleForRow(entry);
-        StopSectionScroll();
-        PinSection(sectionTitle);
-        var restoreFocus = expander.IsKeyboardFocusWithin;
-        var viewport = ResultListViewport.Capture(HealthRowsList);
-        if (viewport?.Container(entry) is not { } item)
-        {
-            FinishGroupAnimation();
-            internalScrollUpdate = true;
-            try { model.SetHealthTrayEntryExpanded(entry, isExpanded); }
-            finally { internalScrollUpdate = false; }
-            MarkInternalLayoutSettling();
-            UpdateCurrentSection();
-            return;
-        }
-
-        var top = viewport.Top(item);
-        var itemWidth = item.ActualWidth;
-        FinishGroupAnimation();
-        var original = model.HealthRows;
-        HealthTrayEntryRow? updated;
-        internalScrollUpdate = true;
-        try { updated = model.SetHealthTrayEntryExpanded(entry, isExpanded); }
-        finally { internalScrollUpdate = false; }
-        if (updated is null) return;
-        var replacement = model.HealthRows;
-        bool IsCurrent() => HealthRowsList.IsVisible && ReferenceEquals(DataContext, model)
-            && ReferenceEquals(model.HealthRows, replacement);
-        if (UseAnimations)
-        {
-            AnimateGroup(viewport, updated, entry.IsExpanded ? original : replacement, replacement, top, itemWidth, IsCurrent,
-                row => row is HealthTrayReferenceRow or HealthTrayMaterialNote, updated.IsExpanded, restoreFocus);
-        }
-        else
-        {
-            RestoreViewport(viewport, updated, top);
-            if (restoreFocus && viewport.Container(updated) is { } restored)
-                ResultListViewport.FindChild<Button>(restored)?.Focus();
-        }
-        UpdateCurrentSection();
     }
 
     private void HealthFilterChoice_Click(object sender, RoutedEventArgs e)

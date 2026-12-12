@@ -153,6 +153,29 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
         return input;
     }
 
+    public static IReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>> BuildGroupsByFile(
+        IReadOnlyList<PackageConflictGroup> groups, CancellationToken cancellationToken = default)
+    {
+        var groupsByFile = new Dictionary<string, List<PackageConflictGroup>>(PathRules.Comparer);
+        foreach (var group in groups)
+        {
+            foreach (var member in group.Members)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!groupsByFile.TryGetValue(member.Path, out var references)) groupsByFile.Add(member.Path, references = []);
+                references.Add(group);
+            }
+        }
+        var frozenIndex = new Dictionary<string, IReadOnlyList<PackageConflictGroup>>(PathRules.Comparer);
+        foreach (var (path, references) in groupsByFile)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            frozenIndex.Add(path, ReadOnlyLists.Freeze(references));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>>(frozenIndex);
+    }
+
     public PackageConflictGroupingResult Build(PackageConflictGroupingInput input, PackageConflictGroupingOptions options,
         CancellationToken cancellationToken = default)
     {
@@ -172,26 +195,9 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             AddGroup(PackageConflictRelationKind.OverrideConflict, card);
         }
         var frozenGroups = ReadOnlyLists.Freeze(groups);
-        var groupsByFile = new Dictionary<string, List<PackageConflictGroup>>(PathRules.Comparer);
-        foreach (var group in frozenGroups)
-        {
-            foreach (var member in group.Members)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!groupsByFile.TryGetValue(member.Path, out var references)) groupsByFile.Add(member.Path, references = []);
-                references.Add(group);
-            }
-        }
-        var frozenIndex = new Dictionary<string, IReadOnlyList<PackageConflictGroup>>(PathRules.Comparer);
-        foreach (var (path, references) in groupsByFile)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            frozenIndex.Add(path, ReadOnlyLists.Freeze(references));
-        }
-        cancellationToken.ThrowIfCancellationRequested();
         return new(relations, frozenGroups, input.ExcludedFiles)
         {
-            GroupsByFile = new ReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>>(frozenIndex),
+            GroupsByFile = BuildGroupsByFile(frozenGroups, cancellationToken),
         };
 
         void AddGroup(PackageConflictRelationKind kind, IReadOnlyList<PackageConflictPairRelation> edges)

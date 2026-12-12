@@ -172,6 +172,25 @@ public sealed class ConflictGroupingSizeTests
     }
 
     [TestMethod]
+    public void MergedGroupsByFilePreservesReferencesAndIsReadOnly()
+    {
+        var (scan, contents, duplicates) = Fanout(3, 2);
+        var (input, result, changes, _) = ConflictResultGrouping.BuildPackages(scan, contents,
+            new(default, default, [], ScriptModuleLimits.Default, 0, 0, [], 0, [], [], 0), duplicates);
+        var merged = ConflictResultGrouping.MergeDuplicatePackageGroups(input, result, duplicates, changes).Result;
+        Assert.IsTrue(merged.Groups.Count > 0);
+        foreach (var group in merged.Groups)
+        foreach (var member in group.Members)
+        {
+            var references = merged.GroupsByFile[member.Path.ToUpperInvariant()];
+            Assert.IsTrue(references.Any(item => ReferenceEquals(item, group)));
+            Assert.ThrowsExactly<NotSupportedException>(() => ((IList<PackageConflictGroup>)references)[0] = group);
+        }
+        Assert.ThrowsExactly<NotSupportedException>(() =>
+            ((IDictionary<string, IReadOnlyList<PackageConflictGroup>>)merged.GroupsByFile).Clear());
+    }
+
+    [TestMethod]
     public void CompletedGroupingRecordsEndMemoryAfterDuplicateMerge()
     {
         var (scan, contents, duplicates) = Fanout(3, 2);

@@ -909,6 +909,25 @@ public sealed class ConflictV2SessionTests
     }
 
     [TestMethod]
+    public void GroupsByFilePreservesReferencesAndIsReadOnlyAfterDeletionAndUndo()
+    {
+        var session = V2([Resource(1, (A, "one"), (B, "two"), (C, "three"))], [(A, 10), (B, 10), (C, 10)]);
+        session.ApplyDeletedPaths([A]);
+        CheckIndex(session.Grouping!);
+        session.ApplyRestoredPaths([A]);
+        CheckIndex(session.Grouping!);
+
+        static void CheckIndex(PackageConflictGroupingResult result)
+        {
+            var references = result.GroupsByFile[B.ToUpperInvariant()];
+            Assert.AreSame(result.Groups.Single(), references.Single());
+            Assert.ThrowsExactly<NotSupportedException>(() => ((IList<PackageConflictGroup>)references)[0] = result.Groups[0]);
+            Assert.ThrowsExactly<NotSupportedException>(() =>
+                ((IDictionary<string, IReadOnlyList<PackageConflictGroup>>)result.GroupsByFile).Clear());
+        }
+    }
+
+    [TestMethod]
     public void DeletedMemberKeepsRemainingDirectRelationsAndTechnicalEvidence()
     {
         var session = V2([Resource(1, (A, "one"), (B, "two"), (C, "three")),
