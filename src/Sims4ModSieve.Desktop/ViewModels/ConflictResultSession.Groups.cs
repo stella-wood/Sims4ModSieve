@@ -336,9 +336,7 @@ public sealed partial class ConflictResultSession
         Grouping = rebuilt with
         {
             Groups = groups,
-            GroupsByFile = groups.SelectMany(group => group.Members.Select(member => (member.Path, Group: group)))
-                .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<PackageConflictGroup>)group.Select(item => item.Group).ToArray(), StringComparer.OrdinalIgnoreCase),
+            GroupsByFile = PackageConflictGroupingBuilder.BuildGroupsByFile(groups),
         };
     }
 
