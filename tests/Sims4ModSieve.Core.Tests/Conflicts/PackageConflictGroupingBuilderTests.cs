@@ -215,6 +215,24 @@ public sealed class PackageConflictGroupingBuilderTests
     }
 
     [TestMethod]
+    public void BundleCountsSharedKeysOnceAndTracksContentPerContainedFile()
+    {
+        var input = builder.Prepare(Scan(("a", 3), ("b", 10), ("c", 3)), Contents(
+            Resource(1, ("a", "x"), ("b", "x"), ("c", "y")),
+            Resource(2, ("a", "x"), ("b", "x")), Resource(3, ("a", "x"), ("b", "x")),
+            Resource(4, ("c", "x"), ("b", "x")), Resource(5, ("c", "x"), ("b", "x"))));
+
+        var group = builder.Build(input, new()).Groups.Single(group => group.BundlePath == "b");
+        Assert.AreEqual(5, group.BundleUniqueResourceCount);
+        var bundle = group.Members.Single(member => member.IsBundle);
+        Assert.AreEqual(5, bundle.SharedResourceCount);
+        Assert.AreEqual(5, bundle.UniqueResourceCount);
+        Assert.IsNull(bundle.ContainedContentIdentical);
+        Assert.AreEqual(true, group.Members.Single(member => member.Path == "a").ContainedContentIdentical);
+        Assert.AreEqual(false, group.Members.Single(member => member.Path == "c").ContainedContentIdentical);
+    }
+
+    [TestMethod]
     public void HiddenPairReducesUniqueCountsOnlyInsideItsOwnOverrideCard()
     {
         var shared = Resource(1, ("a", "x"), ("b", "x"), ("c", "y"));
