@@ -35,6 +35,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     };
     private readonly List<ReportIssue> issues = [];
     private readonly HashSet<(string Path, string Code, string? Entry)> issueKeys = [];
+    private readonly PhysicalFileSystemAccess fileSystem = new();
     private readonly IStableFileHasher hasher = fileHasher ?? new StableFileHasher(new PhysicalFileSystemAccess());
     private IReadOnlyList<ScanSourceSnapshot> sources = [];
     private DuplicateReport? duplicates;
@@ -102,7 +103,6 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         }
         else
         {
-            var fileSystem = new PhysicalFileSystemAccess();
             PackageConflictScanReport? packages = null;
             ResourceContentComparisonReport? contents = null;
             if (command == "scan-conflicts")
@@ -129,11 +129,15 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
             if (packages is not null && contents is not null)
             {
-                var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]));
+                var scannedHashes = new Dictionary<string, StableFileHash>(StringComparer.OrdinalIgnoreCase);
+                var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]) with
+                {
+                    ObserveHash = scannedHashes.Add,
+                });
                 hashedFileCount = report.HashedFileCount;
                 try
                 {
-                    await AddConflicts(packages, contents, scripts, report);
+                    await AddConflicts(packages, contents, scripts, report, scannedHashes);
                 }
                 catch (ConflictGroupingTooLargeException exception)
                 {
@@ -164,7 +168,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     }
 
     private async Task AddConflicts(PackageConflictScanReport packages, ResourceContentComparisonReport contents,
-        ScriptModuleScanReport scripts, DuplicateReport report)
+        ScriptModuleScanReport scripts, DuplicateReport report, IReadOnlyDictionary<string, StableFileHash> scannedHashes)
     {
         foreach (var issue in packages.Issues)
             AddIssue(issue.Path, issue.Code, issue.Message, issue.Stage.ToString(),
@@ -224,7 +228,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             {
                 if (!files.ContainsKey(member.Path) && duplicateHashes.TryGetValue(member.Path, out var hash))
                     AddFile(member.Path, hash, member.ScannedStamp);
-                var file = await GetFileAsync(member.Path, member.ScannedStamp);
+                var file = await GetFileAsync(member.Path, member.ScannedStamp, scannedHashes.GetValueOrDefault(member.Path));
                 if (Visible(member.Path))
                     members.Add(new
                     {
@@ -261,11 +265,12 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             var selection = new DuplicateSelectionService().Select(group.Files.ToArray());
             AddDuplicate(group with { SuggestedKeepPath = selection.KeepPath, SuggestedDeletePaths = selection.DeletePaths });
         }
-        await AddScripts(scripts, changedPaths, duplicateHashes);
+        await AddScripts(scripts, changedPaths, duplicateHashes, scannedHashes);
     }
 
     private async Task AddScripts(ScriptModuleScanReport scripts, IReadOnlySet<string> changedPaths,
-        IReadOnlyDictionary<string, string>? duplicateHashes = null)
+        IReadOnlyDictionary<string, string>? duplicateHashes = null,
+        IReadOnlyDictionary<string, StableFileHash>? scannedHashes = null)
     {
         foreach (var group in ConflictResultGrouping.GroupScripts(scripts.Collisions, changedPaths.Contains))
         {
@@ -282,7 +287,8 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             foreach (var occurrence in modules[0].Occurrences.DistinctBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase))
             {
-                var file = await GetFileAsync(occurrence.ArchivePath, occurrence.ArchiveStamp);
+                var file = await GetFileAsync(occurrence.ArchivePath, occurrence.ArchiveStamp,
+                    scannedHashes?.GetValueOrDefault(occurrence.ArchivePath));
                 if (Visible(file.Path)) members.Add(file);
             }
             if (members.Count == 0) continue;
@@ -346,11 +352,16 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         return file;
     }
 
-    private async Task<ReportFile> GetFileAsync(string path, FileStamp? expected = null, bool reportHashFailure = true)
+    private async Task<ReportFile> GetFileAsync(string path, FileStamp? expected = null,
+        StableFileHash? scannedHash = null, bool reportHashFailure = true)
     {
         if (files.TryGetValue(path, out var file)) return file;
         try
         {
+            if (scannedHash is { Stamp.Identity: not null } && scannedHash.Stamp == expected
+                && fileSystem.GetFileStamp(path) == expected)
+                return AddFile(path, scannedHash.Sha256, scannedHash.Stamp);
+
             var hash = await hasher.HashAsync(path);
             if (expected is null || hash.Stamp == expected)
                 return AddFile(path, hash.Sha256, hash.Stamp);
