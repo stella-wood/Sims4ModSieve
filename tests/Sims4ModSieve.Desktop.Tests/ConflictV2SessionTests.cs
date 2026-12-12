@@ -533,6 +533,34 @@ public sealed class ConflictV2SessionTests
     }
 
     [TestMethod]
+    public void SparseCopiesStayLinkedAcrossSnapshotDeletionAndRestore()
+    {
+        var unrelated = Enumerable.Range(1, 120)
+            .Select(i => Resource((ulong)i, ($@"C:\Mods\left{i}.package", "left"), ($@"C:\Mods\right{i}.package", "right")))
+            .ToArray();
+        var inventories = unrelated.SelectMany(item => item.ContentGroups)
+            .SelectMany(group => group.Occurrences).Select(item => (item.PackagePath, 1));
+        var session = V2([.. unrelated, Resource(121, (A, "same"), (B, "same"), (C, "other"))],
+            [.. inventories, (A, 1), (B, 1), (C, 1)], Duplicates(A, B));
+        Assert.AreEqual(122, session.Cards.Count);
+        var mixed = session.Cards.Single(card => card.Package is not null && card.Files.Any(file => file.Path == C));
+        var duplicate = session.Cards.Single(card => card.Duplicate is not null);
+        session.ToggleExpanded(mixed.Key);
+        var snapshot = session.ProjectionSnapshot();
+        var prepared = session.ProjectionSnapshot();
+        prepared.ApplyDeletedPaths([B]);
+        session.AcceptFileChanges(prepared);
+        Assert.IsFalse(Rows(session, "all").Any(row => row.HasCopies));
+        session.ApplyRestoredPaths([B]);
+        foreach (var current in new[] { snapshot, session })
+        {
+            var rows = current.BuildVisibleRows("all", "all", session.GetExpandedKeysSnapshot());
+            StringAssert.Contains(rows.Single(row => row.Key == mixed.Key + "/explanation").Title, "含 1 份重复");
+            Assert.AreEqual(duplicate.Key, rows.Single(row => row.HasCopies).DuplicateLink!.Key);
+        }
+    }
+
+    [TestMethod]
     [DataRow(0)]
     [DataRow(1)]
     [DataRow(3)]
