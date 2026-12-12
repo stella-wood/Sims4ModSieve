@@ -227,13 +227,14 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 _ => ("resource_conflict", "abnormal", "confirmed"),
             };
             CountGroup(severity);
-            var members = new List<object>();
+            // 摘要也要核对文件版本，哈希失败仍计入读取问题。
+            List<object>? members = options.SummaryOnly ? null : [];
             foreach (var member in group.Members)
             {
                 if (!files.ContainsKey(member.Path) && duplicateHashes.TryGetValue(member.Path, out var hash))
                     AddFile(member.Path, hash, member.ScannedStamp);
                 var file = await GetFileAsync(member.Path, member.ScannedStamp, scannedHashes.GetValueOrDefault(member.Path));
-                if (Visible(member.Path))
+                if (members is not null && Visible(member.Path))
                     members.Add(new
                     {
                         file.Path, file.Sha256, file.Size, file.LastWriteTimeUtc, file.Ignored,
@@ -242,33 +243,30 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                         member.SharedResourceCount, member.UniqueResourceCount,
                     });
             }
-            if (members.Count == 0) continue;
-            groups.Add(new(kind, severity, new
-            {
-                kind, severity, certainty, files = members,
-                resourceKeys = group.ResourceKeys.Select(key => key.Tgi),
-                resourceKeyCount = group.ResourceKeys.Count,
-                resourceTypes = group.ResourceKeys.Select(key => key.Type).Distinct().Order().Select(type => new
+            if (members is not { Count: > 0 }) continue;
+            groups.Add(new(kind, severity, new PackageGroupDetail(
+                kind, severity, certainty, members,
+                options.OmitResourceKeys ? null : group.ResourceKeys.Select(key => key.Tgi),
+                group.ResourceKeys.Count,
+                group.ResourceKeys.Select(key => key.Type).Distinct().Order().Select(type => new
                 {
                     type = $"0x{type:X8}",
                     typeName = LlamaLogicPackageIndexReader.GetResourceTypeDisplayName(type),
                 }),
-                bundlePath = group.BundlePath is { } bundle && Visible(bundle) ? bundle : null,
+                group.BundlePath is { } bundle && Visible(bundle) ? bundle : null,
                 group.BundleUniqueResourceCount,
-                relations = group.Relations.Where(relation => Visible(relation.Pair.FirstPath) && Visible(relation.Pair.SecondPath))
+                group.Relations.Where(relation => Visible(relation.Pair.FirstPath) && Visible(relation.Pair.SecondPath))
                     .Select(relation => new
                     {
                         relation.Pair.FirstPath, relation.Pair.SecondPath, relation.Overlap,
                         relation.Pair.DifferentResourceCount, relation.Pair.IdenticalResourceCount, relation.Pair.IncompleteResourceCount,
-                    }),
-            }, PathRank(group.Members.Select(member => member.Path))));
+                    })), PathRank(group.Members.Select(member => member.Path))));
         }
 
         foreach (var group in duplicateGroups)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var selection = new DuplicateSelectionService().Select(group.Files.ToArray());
-            AddDuplicate(group with { SuggestedKeepPath = selection.KeepPath, SuggestedDeletePaths = selection.DeletePaths });
+            AddDuplicate(group, refreshSelection: true);
         }
         await AddScripts(scripts, changedPaths, duplicateHashes, scannedHashes);
     }
@@ -289,15 +287,15 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 _ => ("script_collision", "incomplete", "possible"),
             };
             CountGroup(severity);
-            var members = new List<ReportFile>();
+            List<ReportFile>? members = options.SummaryOnly ? null : [];
             foreach (var occurrence in modules[0].Occurrences.DistinctBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase))
             {
                 var file = await GetFileAsync(occurrence.ArchivePath, occurrence.ArchiveStamp,
                     scannedHashes?.GetValueOrDefault(occurrence.ArchivePath));
-                if (Visible(file.Path)) members.Add(file);
+                if (members is not null && Visible(file.Path)) members.Add(file);
             }
-            if (members.Count == 0) continue;
+            if (members is not { Count: > 0 }) continue;
             groups.Add(new(kind, severity, new
             {
                 kind, severity, certainty, modules[0].TopLevelName,
@@ -319,22 +317,27 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         }
     }
 
-    private void AddDuplicate(DuplicateGroup group)
+    private void AddDuplicate(DuplicateGroup group, bool refreshSelection = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         CountGroup("risk");
-        var members = new List<object>();
+        List<object>? members = options.SummaryOnly ? null : [];
         foreach (var file in group.Files)
         {
             var member = AddFile(file.Path, group.Sha256, new(file.Size, file.LastWriteTimeUtc, file.Identity));
-            if (Visible(file.Path))
+            if (members is not null && Visible(file.Path))
                 members.Add(new
                 {
                     file.Path, file.Size, file.LastWriteTimeUtc, member.Sha256, member.Ignored,
                     file.SourceIds, file.PrimarySourceIds, file.IsInsideMods, file.DirectoryDepth, file.Identity,
                 });
         }
-        if (members.Count == 0) return;
+        if (members is not { Count: > 0 }) return;
+        if (refreshSelection)
+        {
+            var selection = new DuplicateSelectionService().Select(group.Files.ToArray());
+            group = group with { SuggestedKeepPath = selection.KeepPath, SuggestedDeletePaths = selection.DeletePaths };
+        }
         var kept = Visible(group.SuggestedKeepPath) ? group.SuggestedKeepPath : null;
         groups.Add(new("duplicate", "risk", new
         {
@@ -400,13 +403,12 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
     public string ToJson()
     {
-        var outputGroups = OutputGroups.Select(group =>
+        var outputGroups = OutputGroups.ToArray();
+        var visibleGroups = outputGroups.Select(group =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var detail = JsonSerializer.SerializeToNode(group.Detail, JsonOptions)!.AsObject();
-            if (options.OmitResourceKeys) detail.Remove("resourceKeys");
-            return detail;
-        }).ToArray();
+            return group.Detail;
+        });
         var visibleIssues = OutputIssues.Select(issue =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -433,7 +435,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             schemaVersion = 1, version, command, sourceOrigin, notice, sources, startedAtUtc, completedAtUtc,
             discoveredFileCount, hashedFileCount, ignoredCount = IgnoredCount, incompleteCount = IncompleteCount,
             abnormalCount = AbnormalCount,
-            groupCount, visibleGroupCount = outputGroups.Length, groups = outputGroups, issues = visibleIssues,
+            groupCount, visibleGroupCount = outputGroups.Length, groups = visibleGroups, issues = visibleIssues,
             complete = Complete, omittedGroupCount = OmittedGroupCount, omittedIssueCount = OmittedIssueCount,
             filters = new
             {
@@ -461,6 +463,11 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     }
 
     private sealed record ReportGroup(string Kind, string Severity, object Detail, int PathRank);
+    private sealed record PackageGroupDetail(
+        string Kind, string Severity, string Certainty, IReadOnlyList<object> Files,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IEnumerable<string>? ResourceKeys,
+        int ResourceKeyCount, IEnumerable<object> ResourceTypes, string? BundlePath, int? BundleUniqueResourceCount,
+        IEnumerable<object> Relations);
     private sealed record ReportFile(string Path, string? Sha256, long? Size, DateTime? LastWriteTimeUtc, bool Ignored);
     private sealed record ReportIssue(string Path, string Code, string Message, string Stage, string? Entry,
         bool IsFile, string Kind, string Severity, ConflictGroupingSize? GroupingSize = null);

@@ -12,6 +12,7 @@
 
 ### 命令行
 
+- 三个扫描命令使用 `--summary-only` 时跳过分组明细的构造，`scan-conflicts --omit-resource-keys` 不再逐个生成资源编号字符串，完整计数和读取问题统计不变。
 - CLI 顶层捕获的读写设置、报告等执行异常改为退出码 `4`（原为 `1`），标准错误保留原因，便于调用方区分命令未完成与正常的有发现／未分析结果；`list-disabled` 在账本整体读不了、一条也没列出时同样返回 `4`，列出了但个别条目有问题时仍为 `1`；取消及其他退出码不变（#75）。
 - `scan-duplicates`、`scan-conflicts`、`scan-scripts` 和 `check-health` 支持按 Ctrl+C 取消，标准错误说明取消了哪项检查，退出码为 `1`。
 - `check-health` 新增 `--tray` 和可选 `--tray-root`，只读检查 Tray 缺 CC，使用已有本体索引并在摘要、JSON 和退出码中报告结果（#145）。
