@@ -419,6 +419,76 @@ public sealed class ConflictResultSessionTests
     }
 
     [TestMethod]
+    public void PairSummariesStayWithTheirSnapshotThroughDeleteRestoreAndReset()
+    {
+        var session = Session([Resource(1, (A, "x"), (B, "y"), (C, "z"))],
+            scripts: Scripts([Collision("pkg.a", (A, "x"), (B, "y"), (C, "z"))]));
+        var original = session.ProjectionSnapshot();
+        var prepared = session.ProjectionSnapshot();
+        prepared.ApplyDeletedPaths([C.ToUpperInvariant()]);
+        session.AcceptFileChanges(prepared);
+        var deleted = session.ProjectionSnapshot();
+        session.ApplyRestoredPaths([C]);
+        var restored = session.ProjectionSnapshot();
+        session.Reset();
+
+        Assert.AreEqual(0, session.Resources.Count);
+        Assert.AreEqual(0, session.Scripts.Count);
+        Assert.AreSame(prepared.Resources, deleted.Resources);
+        Assert.AreSame(prepared.Scripts, deleted.Scripts);
+        Assert.AreEqual((A, B), (deleted.Resources.Single().FirstPath, deleted.Resources.Single().SecondPath));
+        Assert.AreEqual((A, B), (deleted.Scripts.Single().FirstPath, deleted.Scripts.Single().SecondPath));
+        Assert.AreEqual(3, original.Resources.Count);
+        Assert.AreEqual(3, original.Scripts.Count);
+        CollectionAssert.AreEqual(original.Resources.ToArray(), restored.Resources.ToArray());
+        CollectionAssert.AreEqual(original.Scripts.ToArray(), restored.Scripts.ToArray());
+        Assert.AreSame(original.Resources[0], restored.Resources[0]);
+        Assert.AreSame(original.Scripts[0], restored.Scripts[0]);
+    }
+
+    [TestMethod]
+    public void PairSummariesSurviveCancellationAfterPublicationAndCancelledReplacement()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var session = new ConflictResultSession();
+        session.Replace(Packages([(A, 1), (B, 1)]), Contents(Resource(1, (A, "same"), (B, "same"))),
+            Scripts([Collision("pkg.a", (A, "x"), (B, "y"))]), cancellation.Token);
+        cancellation.Cancel();
+        Assert.ThrowsExactly<OperationCanceledException>(() => session.Replace(Packages(), Contents(), Scripts(), cancellation.Token));
+
+        Assert.IsTrue(session.Resources.Single().FirstContainedInSecond);
+        Assert.AreEqual("pkg.a", session.Scripts.Single().Modules.Single().Collision.ModuleName);
+    }
+
+    [TestMethod]
+    public void CardProjectionAndFileChangesLeavePairSummariesUnevaluated()
+    {
+        var session = Session([Resource(1, (A, "x"), (B, "y"), (C, "z"))],
+            scripts: Scripts([Collision("pkg.a", (A, "x"), (B, "y"), (C, "z"))]));
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var resources = (Lazy<IReadOnlyList<PackageConflictPairSummary>>)typeof(ConflictResultSession)
+            .GetField("originalResources", flags)!.GetValue(session)!;
+        var scripts = (Lazy<IReadOnlyList<ScriptConflictPairSummary>>)typeof(ConflictResultSession)
+            .GetField("originalScripts", flags)!.GetValue(session)!;
+        var prepared = session.ProjectionSnapshot();
+        prepared.ApplyDeletedPaths([C]);
+        session.AcceptFileChanges(prepared);
+        session.ApplyRestoredPaths([C]);
+        session.ToggleAllGroups(Rows(session, "all"));
+        Assert.IsTrue(Rows(session, "all").Any(row => row.File is not null));
+        var snapshot = session.ProjectionSnapshot();
+        session.Reset();
+
+        Assert.IsFalse(resources.IsValueCreated);
+        Assert.IsFalse(scripts.IsValueCreated);
+        Assert.AreEqual(3, snapshot.Resources.Count);
+        Assert.IsTrue(resources.IsValueCreated);
+        Assert.IsFalse(scripts.IsValueCreated);
+        Assert.AreEqual(3, snapshot.Scripts.Count);
+        Assert.IsTrue(scripts.IsValueCreated);
+    }
+
+    [TestMethod]
     public void KnownTypesFallbackAndCancellation()
     {
         Assert.AreEqual("捏人部件", ConflictResultSession.GetResourceTypeDisplayName(0x034AEECB));

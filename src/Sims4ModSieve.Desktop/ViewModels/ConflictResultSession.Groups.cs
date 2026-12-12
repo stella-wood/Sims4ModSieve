@@ -88,8 +88,8 @@ public sealed partial class ConflictResultSession
     private IReadOnlyDictionary<ResourceKey, ResourceContentComparison> comparisonsByKey = new Dictionary<ResourceKey, ResourceContentComparison>();
     private IReadOnlyDictionary<string, ScriptArchiveInventory> scriptInventoriesByPath = new Dictionary<string, ScriptArchiveInventory>(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<ConflictProblemRow> originalProblems = [];
-    private IReadOnlyList<PackageConflictPairSummary> originalResources = [];
-    private IReadOnlyList<ScriptConflictPairSummary> originalScripts = [];
+    private Lazy<IReadOnlyList<PackageConflictPairSummary>>? originalResources;
+    private Lazy<IReadOnlyList<ScriptConflictPairSummary>>? originalScripts;
     private IReadOnlyList<ConflictCard> originalCards = [];
     private Dictionary<string, ConflictCard> duplicateCardsByPath = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> expiredCardKeys = new(StringComparer.Ordinal);
@@ -110,8 +110,8 @@ public sealed partial class ConflictResultSession
         comparisonsByKey = new Dictionary<ResourceKey, ResourceContentComparison>();
         scriptInventoriesByPath = new Dictionary<string, ScriptArchiveInventory>(StringComparer.OrdinalIgnoreCase);
         originalProblems = [];
-        originalResources = [];
-        originalScripts = [];
+        originalResources = null;
+        originalScripts = null;
         originalCards = [];
         Grouping = null;
         Cards = [];
@@ -131,8 +131,8 @@ public sealed partial class ConflictResultSession
         comparisonsByKey = ContentReport!.Comparisons.GroupBy(comparison => comparison.Key).ToDictionary(group => group.Key, group => group.First());
         scriptInventoriesByPath = ScriptReport!.ArchiveInventories.ToDictionary(inventory => inventory.Path, StringComparer.OrdinalIgnoreCase);
         originalProblems = Problems;
-        originalResources = Resources;
-        originalScripts = Scripts;
+        originalResources = resourcePairs;
+        originalScripts = scriptPairs;
         RebuildCards(result, token);
         originalCards = Cards;
     }
@@ -161,7 +161,7 @@ public sealed partial class ConflictResultSession
     {
         var snapshot = new ConflictResultSession
         {
-            Resources = Resources, Scripts = Scripts, Problems = Problems, RangeProblems = RangeProblems,
+            resourcePairs = resourcePairs, scriptPairs = scriptPairs, Problems = Problems, RangeProblems = RangeProblems,
             PackageReport = PackageReport, ContentReport = ContentReport, ScriptReport = ScriptReport,
             Cards = Cards, Grouping = Grouping,
             duplicateCardsByPath = duplicateCardsByPath,
@@ -221,16 +221,25 @@ public sealed partial class ConflictResultSession
         duplicateCardsByPath = prepared.duplicateCardsByPath;
         Grouping = prepared.Grouping;
         Problems = prepared.Problems;
-        Resources = prepared.Resources;
-        Scripts = prepared.Scripts;
+        resourcePairs = prepared.resourcePairs;
+        scriptPairs = prepared.scriptPairs;
+    }
+
+    private void FilterPairSummaries()
+    {
+        // 后续删除或撤回会修改 removedPaths，既有快照仍需使用当时的路径集合。
+        var removed = new HashSet<string>(removedPaths, StringComparer.OrdinalIgnoreCase);
+        var resources = originalResources!;
+        var scripts = originalScripts!;
+        resourcePairs = new(() => resources.Value.Where(pair => !removed.Contains(pair.FirstPath) && !removed.Contains(pair.SecondPath)).ToArray());
+        scriptPairs = new(() => scripts.Value.Where(pair => !removed.Contains(pair.FirstPath) && !removed.Contains(pair.SecondPath)).ToArray());
     }
 
     private void RebuildActiveGroups()
     {
         if (groupingInput is null) return;
         Problems = originalProblems.Where(problem => !removedPaths.Contains(problem.Path)).ToArray();
-        Resources = originalResources.Where(pair => !removedPaths.Contains(pair.FirstPath) && !removedPaths.Contains(pair.SecondPath)).ToArray();
-        Scripts = originalScripts.Where(pair => !removedPaths.Contains(pair.FirstPath) && !removedPaths.Contains(pair.SecondPath)).ToArray();
+        FilterPairSummaries();
         var active = groupingInput with
         {
             Files = groupingInput.Files.Where(file => !removedPaths.Contains(file.Path)).ToArray(),
