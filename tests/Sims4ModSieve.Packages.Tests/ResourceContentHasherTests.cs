@@ -127,6 +127,24 @@ public sealed class ResourceContentHasherTests
     }
 
     [TestMethod]
+    public async Task MalformedDynamicHuffmanOnlyCorruptsOneResource()
+    {
+        using var temp = new TempDirectory();
+        var deflate = Convert.FromBase64String(
+            "7cQ7DoAgEEBBaxOOsgmyK2LrRQjgFkaAnHOYT4SsMxojRYMNJPv////////PAMltBRlrlHHcTcx6lbKVIn0PZ1QNoVl6AA==");
+        byte[] zlib = [0x78, 0x9C, .. deflate, 0x13, 0xBC, 0x00, 0x01];
+        var path = temp.WriteBytes("a.package", new DbpfFixtureBuilder()
+            .AddContent(zlib, DbpfFixtureBuilder.CompressionZlib, 5052)
+            .AddContent(DbpfFixtureBuilder.Zlib(Content), DbpfFixtureBuilder.CompressionZlib, (uint)Content.Length)
+            .Build());
+
+        var batch = await HashAsync(path, [0, 1]);
+
+        AssertFailure(batch.Results[0], ResourceContentIssueCode.Corrupt);
+        Assert.AreEqual(Convert.ToHexString(SHA256.HashData(Content)), batch.Results[1].Sha256);
+    }
+
+    [TestMethod]
     public async Task WrongAdler32TrailerIsCorrupt()
     {
         using var temp = new TempDirectory();
