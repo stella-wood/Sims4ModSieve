@@ -20,6 +20,7 @@ public sealed record PackageConflictScanRequest(
 {
     public ConflictScanOptions? Options { get; init; }
     public bool CollectHealthData { get; init; }
+    public bool SkipConflictCandidates { get; init; }
     public (string? ModsRoot, IReadOnlySet<ulong> Instances)? TrayMods { get; init; }
 }
 

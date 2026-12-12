@@ -215,6 +215,28 @@ public sealed class PackageConflictGroupingBuilderTests
     }
 
     [TestMethod]
+    public void HiddenPairReducesUniqueCountsOnlyInsideItsOwnOverrideCard()
+    {
+        var shared = Resource(1, ("a", "x"), ("b", "x"), ("c", "y"));
+        var hidden = Resource(2, ("a", "same"), ("b", "same"));
+        var separate = Resource(3, ("a", "x"), ("d", "y"));
+        var input = builder.Prepare(Scan(("a", 10), ("b", 10), ("c", 10), ("d", 10)),
+            Contents(shared, shared, hidden, separate));
+
+        var result = builder.Build(input, new(new(OverrideConflictCardRuleKind.ByExactSharedKeySet)));
+
+        Assert.AreEqual(2, result.GroupsByFile["A"].Count);
+        Assert.AreEqual(1, result.Relations.Count(edge => edge.Kind == PackageConflictRelationKind.Hidden));
+        var first = result.GroupsByFile["A"].Single(group => group.Members.Count == 3);
+        CollectionAssert.AreEqual(new[] { shared.Key }, first.ResourceKeys.ToArray());
+        CollectionAssert.AreEqual(new[] { 1, 1, 1 }, first.Members.Select(member => member.SharedResourceCount).ToArray());
+        CollectionAssert.AreEqual(new[] { 8, 8, 9 }, first.Members.Select(member => member.UniqueResourceCount).ToArray());
+        var second = result.GroupsByFile["A"].Single(group => group.Members.Count == 2);
+        CollectionAssert.AreEqual(new[] { separate.Key }, second.ResourceKeys.ToArray());
+        Assert.IsTrue(second.Members.All(member => member.SharedResourceCount == 1 && member.UniqueResourceCount == 9));
+    }
+
+    [TestMethod]
     public void CardCountsArePerFileUseAllSharedKeysAndDeduplicateRecords()
     {
         var first = Resource(1, ("a", "x"), ("b", "y"));

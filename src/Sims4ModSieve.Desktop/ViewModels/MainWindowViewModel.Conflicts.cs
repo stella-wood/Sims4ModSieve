@@ -129,6 +129,7 @@ public sealed partial class MainWindowViewModel
     public bool HasConflictProblems => conflictSession.Problems.Count > 0 || conflictSession.RangeProblems.Count > 0;
     public bool ShowConflictWarning => IsConflictComplete && !HasConflictMatches && !HasConflictProblems;
     public bool HasConflictMatches => conflictSession.Cards.Count > 0;
+    internal IReadOnlyList<ConflictCard> ConflictCards => conflictSession.Cards;
     public IReadOnlyList<PackageConflictPairSummary> ConflictResources => conflictSession.Resources;
     public IReadOnlyList<ScriptConflictPairSummary> ConflictScripts => conflictSession.Scripts;
     public IReadOnlyList<ConflictProblemRow> ConflictProblems => conflictSession.Problems;

@@ -150,7 +150,11 @@ public sealed class DuplicateScanner(
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (outcomes[index].Hash is { } hash)
-                hashedCandidates.Add(new HashedCandidate(hashCandidates[index].Path, hash));
+            {
+                var path = hashCandidates[index].Path;
+                hashedCandidates.Add(new HashedCandidate(path, hash));
+                request.ObserveHash?.Invoke(path, hash);
+            }
             else if (outcomes[index].Issue is { } issue)
                 issues.Add(issue);
         }

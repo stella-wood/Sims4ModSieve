@@ -17,6 +17,7 @@ public sealed record DuplicateScanRequest(
     public Action<Diagnostics.ScanConcurrencyDecision>? ConcurrencyDecided { get; init; }
     public ScanCoverage? Coverage { get; init; }
     public Action<string>? ObserveFile { get; init; }
+    public Action<string, StableFileHash>? ObserveHash { get; init; }
 }
 
 public enum DuplicateScanPhase

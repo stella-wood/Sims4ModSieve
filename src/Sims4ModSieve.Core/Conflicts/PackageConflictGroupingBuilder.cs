@@ -12,7 +12,13 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
     public PackageConflictGroupingInput Prepare(PackageConflictScanReport scanReport,
         ResourceContentComparisonReport contentReport, bool excludeNameMap = true,
         CancellationToken cancellationToken = default, DuplicateReport? duplicates = null,
-        ScriptModuleScanReport? scripts = null, Action<ConflictGroupingSize>? sizeObserved = null)
+        ScriptModuleScanReport? scripts = null, Action<ConflictGroupingSize>? sizeObserved = null) =>
+        PrepareIndexed(scanReport, contentReport, excludeNameMap, cancellationToken, duplicates,
+            ConflictResultGrouping.IndexStamps(duplicates, scanReport, scripts, cancellationToken), sizeObserved);
+
+    internal PackageConflictGroupingInput PrepareIndexed(PackageConflictScanReport scanReport,
+        ResourceContentComparisonReport contentReport, bool excludeNameMap, CancellationToken cancellationToken,
+        DuplicateReport? duplicates, IReadOnlyDictionary<string, FileStamp?> stamps, Action<ConflictGroupingSize>? sizeObserved)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (scanReport.ResourceInventories.Count != scanReport.AnalyzedPackageCount)
@@ -101,7 +107,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
                 cancellationToken.ThrowIfCancellationRequested();
                 if (inventories.ContainsKey(file.Path) && !excludedPaths.Contains(file.Path)
                     && !changedPaths.Contains(file.Path) && file.Size == duplicate.FileSize
-                    && ConflictResultGrouping.MatchesScannedStamp(file, scanReport, scripts))
+                    && ConflictResultGrouping.MatchesScannedStamp(file, stamps))
                     eligible.Add(file);
             }
             if (eligible.Count < 2) continue;
@@ -156,6 +162,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             throw new ArgumentOutOfRangeException(nameof(options.SameModThreshold));
         var files = input.Files.ToDictionary(file => file.Path, PathRules.Comparer);
         var relations = ClassifyPairs(input.Pairs, files, options, cancellationToken);
+        var (firstPair, nextPair) = IndexPairs(input.Pairs, cancellationToken);
         var groups = new List<PackageConflictGroup>();
         BuildBundleGroups();
         BuildSameModGroups();
@@ -187,12 +194,22 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             GroupsByFile = new ReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>>(frozenIndex),
         };
 
+        IEnumerable<PackageConflictPairSummary> MemberPairs(HashSet<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (var i = firstPair.GetValueOrDefault(path, -1); i >= 0; i = nextPair[i])
+                    yield return input.Pairs[i];
+            }
+        }
+
         void AddGroup(PackageConflictRelationKind kind, IReadOnlyList<PackageConflictPairRelation> edges,
             string? bundlePath = null)
         {
             var paths = edges.SelectMany(edge => new[] { edge.Pair.FirstPath, edge.Pair.SecondPath })
                 .ToHashSet(PathRules.Comparer);
-            var allCounts = CalculateMemberCounts(paths, input.Pairs, cancellationToken);
+            var allCounts = CalculateMemberCounts(paths, MemberPairs(paths), cancellationToken);
             var displayCounts = kind == PackageConflictRelationKind.OverrideConflict
                 ? CalculateMemberCounts(paths, edges.Select(edge => edge.Pair), cancellationToken) : allCounts;
             var members = new List<PackageConflictGroupMember>();
@@ -301,6 +318,32 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
         }
         cancellationToken.ThrowIfCancellationRequested();
         return ReadOnlyLists.Freeze(relations);
+    }
+
+    private static (Dictionary<string, int> First, int[] Next) IndexPairs(
+        IReadOnlyList<PackageConflictPairSummary> pairs, CancellationToken cancellationToken)
+    {
+        var degrees = new Dictionary<string, int>(PathRules.Comparer);
+        foreach (var pair in pairs)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            degrees[pair.FirstPath] = degrees.GetValueOrDefault(pair.FirstPath) + 1;
+            degrees[pair.SecondPath] = degrees.GetValueOrDefault(pair.SecondPath) + 1;
+        }
+
+        // 每对只挂在关联较少的一端，避免多组共用一个文件时反复遍历它的所有关系。
+        // 每对只保留同一路径的下一项下标，不复制文件对或资源明细。
+        var first = new Dictionary<string, int>(PathRules.Comparer);
+        var next = new int[pairs.Count];
+        for (var i = pairs.Count - 1; i >= 0; i--)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var pair = pairs[i];
+            var path = degrees[pair.FirstPath] <= degrees[pair.SecondPath] ? pair.FirstPath : pair.SecondPath;
+            next[i] = first.GetValueOrDefault(path, -1);
+            first[path] = i;
+        }
+        return (first, next);
     }
 
     private static Dictionary<string, HashSet<ResourceKey>> CalculateMemberCounts(HashSet<string> paths,

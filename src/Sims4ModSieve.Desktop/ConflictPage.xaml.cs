@@ -137,14 +137,13 @@ public partial class ConflictPage : UserControl
     {
         if (DataContext is not MainWindowViewModel model || FloatingTechnicalCollapse.DataContext is not ConflictResultRow toggle) return;
         StopTechnicalScroll();
-        var resources = model.ConflictResources;
-        var scripts = model.ConflictScripts;
+        var cards = model.ConflictCards;
         model.ToggleConflictExpandedCommand.Execute(toggle);
         var refresh = model.ConflictRowsRefreshTask;
         await refresh;
         if (!ReferenceEquals(DataContext, model) || !ConflictRowsList.IsVisible || !model.IsConflictComplete
             || !ReferenceEquals(model.ConflictRowsRefreshTask, refresh)
-            || !ReferenceEquals(model.ConflictResources, resources) || !ReferenceEquals(model.ConflictScripts, scripts)) return;
+            || !ReferenceEquals(model.ConflictCards, cards)) return;
         var card = model.ConflictRows.FirstOrDefault(row => row.Key == toggle.OwnerKey);
         if (card is not null) ConflictRowsList.ScrollIntoView(card);
     }
