@@ -68,9 +68,7 @@ public static class ConflictResultGrouping
         var merged = result with
         {
             Groups = packageGroups,
-            GroupsByFile = packageGroups.SelectMany(group => group.Members.Select(member => (member.Path, Group: group)))
-                .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<PackageConflictGroup>)group.Select(item => item.Group).ToArray(), StringComparer.OrdinalIgnoreCase),
+            GroupsByFile = PackageConflictGroupingBuilder.BuildGroupsByFile(packageGroups),
         };
         // 常规扫描不强制 GC；这个值包含尚未回收的临时对象，不能当作存活堆或阶段峰值。
         var memory = FormattableString.Invariant($"冲突分组内存：阶段=合并副本后；结束托管内存字节={GC.GetTotalMemory(false)}；强制GC=false");

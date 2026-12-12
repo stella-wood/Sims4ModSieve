@@ -1299,6 +1299,57 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task HealthExpansionWithoutAnimationKeepsPositionAndKeyboardFocus() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        TrayReference missing = new(TrayReferenceKind.Object, 42, 1, false);
+        var tray = TrayCcCheck.Compare("Tray",
+            [new(1, "家庭样本", TrayEntryType.Household, [missing], TrayReadStatus.Complete, null)],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true), new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = new HealthResultSession { State = HealthRunState.Complete };
+        session.ReplaceReport(new([
+            new(HealthIssueGroup.ReadStatus, PackageReadIssueCode.MagicMismatch, Path.Combine(fixture.Root, "broken.package"), "文件损坏")
+                { Kind = HealthIssueKind.DamagedFile, Severity = HealthIssueSeverity.Abnormal }
+        ], true) { Tray = tray }, new HashSet<string>());
+        SetField(model, "healthSession", session);
+        var window = OpenWindow(model);
+        try
+        {
+            window.Activate();
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            page.UseAnimationsOverride = false;
+            var list = (ListBox)page.FindName("HealthRowsList");
+            var viewport = ResultListViewport.Capture(list)!;
+            async Task Toggle<T>(Func<T, bool> expanded) where T : class
+            {
+                var row = model.HealthRows.OfType<T>().Single();
+                var item = viewport.Container(row)!;
+                var button = Descendants<Button>(item).Single(b => b.Name == "ChevronButton");
+                Assert.IsTrue(button.Focus(), typeof(T).Name);
+                var top = viewport.Top(item);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+                await WpfTestHost.LayoutAsync(window);
+                var updated = model.HealthRows.OfType<T>().Single();
+                Assert.AreNotEqual(expanded(row), expanded(updated));
+                var restored = viewport.Container(updated)!;
+                Assert.AreEqual(top, viewport.Top(restored), 1.5, typeof(T).Name);
+                Assert.IsTrue(restored.IsKeyboardFocusWithin, typeof(T).Name);
+            }
+            await Toggle<HealthGroupHeader>(row => row.IsExpanded);
+            await Toggle<HealthGroupHeader>(row => row.IsExpanded);
+            await Toggle<HealthTrayHeader>(row => row.IsExpanded);
+            await Toggle<HealthTrayEntryRow>(row => row.IsExpanded);
+            await Toggle<HealthTrayEntryRow>(row => row.IsExpanded);
+            await Toggle<HealthTrayHeader>(row => row.IsExpanded);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public Task TrayEntryRendersTypeIconsAndOnlyMissingReferenceDetails() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();
@@ -1898,6 +1949,46 @@ public sealed class HealthCheckTests
         await model.RestoreManagedFilesAsync(store.Load().Deleted.Select(record => record.Id).ToArray());
         Assert.IsTrue(File.Exists(path));
         Assert.AreEqual(0, model.HealthRows.Count, "旧历史恢复不能回填新扫描");
+    });
+
+    [TestMethod]
+    public Task FileRowActionReportsHealthRefreshFailureOnceAndCanRetry() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(fixture.Root, "download.part");
+        File.WriteAllText(path, "temporary");
+        fixture.Packages.Files = [new(path)];
+        var bin = new HealthRecycleBin();
+        var dialogs = new HealthDialogs { Confirm = false };
+        var model = fixture.CreateModel(actions: new FileActionService(bin, new PhysicalFileMetadataAccess()), dialogs: dialogs);
+        await model.StartHealthScanCommand.ExecuteAsync();
+        var issue = model.HealthReport!.Issues.Single();
+        var errors = 0;
+        var fail = true;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.HealthActionErrorText) && model.HealthActionErrorText.Length > 0) errors++;
+            if (fail && dialogs.Confirmations == 1 && args.PropertyName == nameof(model.HealthRows))
+            {
+                fail = false;
+                throw new InvalidOperationException("health refresh");
+            }
+        };
+
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+
+        Assert.AreEqual(1, errors);
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsTrue(model.DeleteHealthFileCommand.CanExecute(issue));
+        model.DeleteHealthFileCommand.Execute(issue);
+        await model.HealthFileActionTask;
+
+        Assert.AreEqual(1, errors);
+        Assert.AreEqual(2, dialogs.Confirmations);
+        Assert.IsFalse(model.IsBusy);
+        Assert.IsEmpty(bin.Deleted);
+        Assert.IsTrue(File.Exists(path));
     });
 
     [TestMethod]

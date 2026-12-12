@@ -92,7 +92,8 @@ internal static class CliCommands
                     };
                     return await CliGameIndexCommands.RunAsync(operands[0], gameRoot, settings, output, cancellationToken);
                 case "scan-conflicts" or "scan-scripts" or "scan-duplicates":
-                    return await ScanAsync(command, operands, settings, output, error, documentsDirectory, conflictGroupingMemoryBudgetBytes, storageProfile, applicationDirectory);
+                    return await ScanAsync(command, operands, settings, output, error, documentsDirectory,
+                        conflictGroupingMemoryBudgetBytes, storageProfile, applicationDirectory, cancellationToken);
                 case var fileCommand when CliFileCommands.IsFileCommand(fileCommand):
                     return await new CliFileCommands(settings, recycleBin ?? new WindowsRecycleBinAdapter(),
                         applicationDirectory).RunAsync(command, operands, output, error);
@@ -102,7 +103,14 @@ internal static class CliCommands
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await error.WriteLineAsync(command == "check-health" ? "健康检查已取消，本次检查未完成。" : "已取消游戏本体索引建库。");
+            await error.WriteLineAsync(command switch
+            {
+                "scan-duplicates" => "重复文件检测已取消。",
+                "scan-conflicts" => "冲突检测已取消。",
+                "scan-scripts" => "脚本检测已取消。",
+                "check-health" => "健康检查已取消，本次检查未完成。",
+                _ => "已取消游戏本体索引建库。",
+            });
             return 1;
         }
         catch (ArgumentException exception)
@@ -182,8 +190,9 @@ internal static class CliCommands
 
     private static async Task<int> ScanAsync(string command, string[] args, DuplicateSettingsStore settings,
         TextWriter output, TextWriter error, string? documentsDirectory, long? conflictGroupingMemoryBudgetBytes,
-        IStorageProfile? storageProfile, string? applicationDirectory)
+        IStorageProfile? storageProfile, string? applicationDirectory, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var options = ParseScanOptions(command, args);
         var explicitSources = options.Sources.Count > 0;
         var savedSettings = explicitSources ? TryLoadSettings(settings) : settings.Load();
@@ -226,6 +235,7 @@ internal static class CliCommands
 
         if (!explicitSources) await error.WriteLineAsync(SettingsNotice);
         await error.WriteLineAsync("正在扫描…");
+        cancellationToken.ThrowIfCancellationRequested();
         using var cache = options.NoCache ? null : CachingStableFileHasher.Open(settings.DataDirectory);
         var concurrency = savedSettings?.HashConcurrency is { } value && Enum.IsDefined(value)
             ? value : DuplicateHashConcurrency.Auto;
@@ -241,35 +251,39 @@ internal static class CliCommands
                     error.WriteLine(size.DiagnosticText);
                     if (size.ExceedsLimit) error.WriteLine(size.WarningMessage);
                 }, memoryObserved: error.WriteLine,
-                scanOptions: scanOptions, fileHasher: hasher, resourceHasher: resourceHasher, coverage: cache?.Coverage);
+                scanOptions: scanOptions, fileHasher: hasher, resourceHasher: resourceHasher, coverage: cache?.Coverage,
+                cancellationToken: cancellationToken);
             await report.RunAsync(sources, modsRoot, extensions, observeFile);
             return report;
         }
         var resourceHasher = DbpfResourceContentHasher.CreateDefault();
-        var scan = cache is null ? await RunScanAsync(null, resourceHasher) : await cache.RunAsync(resourceHasher, RunScanAsync);
+        var scan = cache is null ? await RunScanAsync(null, resourceHasher) : await cache.RunAsync(resourceHasher, RunScanAsync, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var hasSources = scan.Sources.Count > 0;
+        var json = scan.ToJson();
+        cancellationToken.ThrowIfCancellationRequested();
+        var html = htmlPath is null ? null : scan.ToHtml();
+
+        // 一旦开始输出就写完整份报告，避免取消截断 JSON 或只写出两份报告中的一份。
+        cancellationToken.ThrowIfCancellationRequested();
+        if (stdoutJson)
+            await output.WriteLineAsync(json);
+        else
+            await WriteReportAsync(jsonPath!, json);
+        if (htmlPath is not null) await WriteReportAsync(htmlPath, html!);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (hasSources) cache?.Commit(cancellationToken);
         if (hasSources)
             await summary.WriteLineAsync($"扫描目录（{(explicitSources ? "--source" : "设置")}）：{string.Join("、", scan.Sources.Select(source => source.Path))}");
         else
             await error.WriteLineAsync(explicitSources ? "没有可用的 --source 目录。" :
                 "没有可用的 Mods 目录。请运行 find-mods 或 config set-mods <路径>。");
-        var json = scan.ToJson();
-        if (stdoutJson)
-            await output.WriteLineAsync(json);
-        else
-        {
-            await WriteReportAsync(jsonPath!, json);
-            await summary.WriteLineAsync($"JSON：{jsonPath}");
-        }
-        if (htmlPath is not null)
-        {
-            await WriteReportAsync(htmlPath, scan.ToHtml());
-            await summary.WriteLineAsync($"HTML：{htmlPath}");
-        }
+        if (!stdoutJson) await summary.WriteLineAsync($"JSON：{jsonPath}");
+        if (htmlPath is not null) await summary.WriteLineAsync($"HTML：{htmlPath}");
         await summary.WriteLineAsync(scan.SummaryText);
         if (options.JsonPath is null && (options.HasOutputFilters || options.HideIgnored))
             await error.WriteLineAsync(scan.OutputOmissionsText);
-        if (hasSources) cache?.Commit();
         if (registrationRoot is not null)
         {
             try
@@ -468,7 +482,9 @@ internal static class CliCommands
             output.WriteLine("guide  阅读给 AI 助手的操作说明。例：Sims4ModSieve.Cli guide");
         if (command is null || CliFileCommands.IsFileCommand(command)) CliFileCommands.PrintHelp(output, command);
         if (command is null) output.WriteLine("使用 <命令> --help 查看命令帮助。");
-        output.WriteLine("退出码：0 成功或无发现，1 有发现、未分析项或读取失败，2 参数错误或无可用目录，3 文件操作全部或部分失败，4 命令未能执行完（读写设置或报告失败等，标准错误有原因）。");
+        if (command is null or "check-health" || scans.Any(scan => scan.Command == command))
+            output.WriteLine("检测或健康检查期间按 Ctrl+C 可取消，退出码为 1，标准错误提示已取消。");
+        output.WriteLine("退出码：0 成功或无发现，1 有发现、未分析项、读取失败或取消，2 参数错误或无可用目录，3 文件操作全部或部分失败，4 命令未能执行完（读写设置或报告失败等，标准错误有原因）。");
     }
 
     internal sealed record ScanOptions(List<string> Sources, List<string> Extensions, string? ModsRoot,

@@ -153,6 +153,29 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
         return input;
     }
 
+    public static IReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>> BuildGroupsByFile(
+        IReadOnlyList<PackageConflictGroup> groups, CancellationToken cancellationToken = default)
+    {
+        var groupsByFile = new Dictionary<string, List<PackageConflictGroup>>(PathRules.Comparer);
+        foreach (var group in groups)
+        {
+            foreach (var member in group.Members)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!groupsByFile.TryGetValue(member.Path, out var references)) groupsByFile.Add(member.Path, references = []);
+                references.Add(group);
+            }
+        }
+        var frozenIndex = new Dictionary<string, IReadOnlyList<PackageConflictGroup>>(PathRules.Comparer);
+        foreach (var (path, references) in groupsByFile)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            frozenIndex.Add(path, ReadOnlyLists.Freeze(references));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>>(frozenIndex);
+    }
+
     public PackageConflictGroupingResult Build(PackageConflictGroupingInput input, PackageConflictGroupingOptions options,
         CancellationToken cancellationToken = default)
     {
@@ -172,62 +195,17 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             AddGroup(PackageConflictRelationKind.OverrideConflict, card);
         }
         var frozenGroups = ReadOnlyLists.Freeze(groups);
-        var groupsByFile = new Dictionary<string, List<PackageConflictGroup>>(PathRules.Comparer);
-        foreach (var group in frozenGroups)
-        {
-            foreach (var member in group.Members)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!groupsByFile.TryGetValue(member.Path, out var references)) groupsByFile.Add(member.Path, references = []);
-                references.Add(group);
-            }
-        }
-        var frozenIndex = new Dictionary<string, IReadOnlyList<PackageConflictGroup>>(PathRules.Comparer);
-        foreach (var (path, references) in groupsByFile)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            frozenIndex.Add(path, ReadOnlyLists.Freeze(references));
-        }
-        cancellationToken.ThrowIfCancellationRequested();
         return new(relations, frozenGroups, input.ExcludedFiles)
         {
-            GroupsByFile = new ReadOnlyDictionary<string, IReadOnlyList<PackageConflictGroup>>(frozenIndex),
+            GroupsByFile = BuildGroupsByFile(frozenGroups, cancellationToken),
         };
 
-        IEnumerable<PackageConflictPairSummary> MemberPairs(HashSet<string> paths)
-        {
-            foreach (var path in paths)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                for (var i = firstPair.GetValueOrDefault(path, -1); i >= 0; i = nextPair[i])
-                    yield return input.Pairs[i];
-            }
-        }
-
-        void AddGroup(PackageConflictRelationKind kind, IReadOnlyList<PackageConflictPairRelation> edges,
-            string? bundlePath = null)
+        void AddGroup(PackageConflictRelationKind kind, IReadOnlyList<PackageConflictPairRelation> edges)
         {
             var paths = edges.SelectMany(edge => new[] { edge.Pair.FirstPath, edge.Pair.SecondPath })
                 .ToHashSet(PathRules.Comparer);
-            var allCounts = CalculateMemberCounts(paths, MemberPairs(paths), cancellationToken);
-            var displayCounts = kind == PackageConflictRelationKind.OverrideConflict
-                ? CalculateMemberCounts(paths, edges.Select(edge => edge.Pair), cancellationToken) : allCounts;
-            var members = new List<PackageConflictGroupMember>();
-            foreach (var path in paths.Order(PathRules.OrderComparer))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var file = files[path];
-                var isBundle = bundlePath is not null && PathRules.Comparer.Equals(path, bundlePath);
-                bool? identical = bundlePath is null || isBundle ? null
-                    : !edges.Single(edge => PathRules.Comparer.Equals(edge.ContainedPath, path)).HasDifferentContent;
-                members.Add(new(path, file.ScannedStamp, file.ResourceCount, displayCounts[path].Count,
-                    file.ResourceCount - allCounts[path].Count, isBundle, identical));
-            }
-            var keys = displayCounts.Values.SelectMany(set => set).Distinct().Order();
-            // 合集独有数只扣包含边的并集，其他被包含文件之间的撞号不影响 B。
-            int? unique = bundlePath is null ? null : files[bundlePath].ResourceCount
-                - edges.SelectMany(edge => edge.Pair.Resources).Select(match => match.Key).Distinct().Count();
-            groups.Add(new(kind, ReadOnlyLists.Freeze(members), ReadOnlyLists.Freeze(keys), edges, bundlePath, unique));
+            var pairs = MemberPairIndices(paths, firstPair, nextPair, cancellationToken).Select(i => input.Pairs[i]);
+            groups.Add(CalculateGroup(kind, paths, files, edges, pairs, cancellationToken).Group);
         }
 
         void BuildBundleGroups()
@@ -237,7 +215,7 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
                 .OrderBy(group => group.Key, PathRules.OrderComparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AddGroup(PackageConflictRelationKind.BundleContainment, ReadOnlyLists.Freeze(bundle), bundle.Key);
+                AddGroup(PackageConflictRelationKind.BundleContainment, ReadOnlyLists.Freeze(bundle));
             }
         }
 
@@ -344,6 +322,72 @@ public sealed class PackageConflictGroupingBuilder(long? memoryBudgetBytes = nul
             first[path] = i;
         }
         return (first, next);
+    }
+
+    private static IEnumerable<int> MemberPairIndices(HashSet<string> paths, Dictionary<string, int> firstPair,
+        int[] nextPair, CancellationToken cancellationToken)
+    {
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (var i = firstPair.GetValueOrDefault(path, -1); i >= 0; i = nextPair[i])
+                yield return i;
+        }
+    }
+
+    public static (IReadOnlyList<PackageConflictPairRelation> Relations,
+        IReadOnlyDictionary<PackageConflictGroup, (PackageConflictGroup Group, IEnumerable<PackageConflictPairSummary> DisplayPairs)> Updates)
+        RecalculateActiveGroups(PackageConflictGroupingInput active, IEnumerable<PackageConflictGroup> originalGroups)
+    {
+        var files = active.Files.ToDictionary(file => file.Path, PathRules.Comparer);
+        var relations = ClassifyPairs(active.Pairs, files, new(), default);
+        var (first, next) = IndexPairs(active.Pairs, default);
+        var updates = new Dictionary<PackageConflictGroup, (PackageConflictGroup, IEnumerable<PackageConflictPairSummary>)>(
+            ReferenceEqualityComparer.Instance);
+        foreach (var group in originalGroups)
+        {
+            var paths = group.Members.Select(member => member.Path).Where(files.ContainsKey).ToHashSet(PathRules.Comparer);
+            if (paths.Count == group.Members.Count) continue;
+            var edges = group.Relations.Where(edge => paths.Contains(edge.Pair.FirstPath) && paths.Contains(edge.Pair.SecondPath)).ToArray();
+            // 索引按路径枚举，原卡的资源键仍按文件对在扫描结果中的顺序排列。
+            var pairs = MemberPairIndices(paths, first, next, default)
+                .Where(i => paths.Contains(active.Pairs[i].FirstPath) && paths.Contains(active.Pairs[i].SecondPath))
+                .Order().Select(i => active.Pairs[i]).ToArray();
+            updates[group] = CalculateGroup(group.Kind, paths, files, edges, pairs, default, group);
+        }
+        return (relations, updates);
+    }
+
+    private static (PackageConflictGroup Group, IEnumerable<PackageConflictPairSummary> DisplayPairs) CalculateGroup(
+        PackageConflictRelationKind kind, HashSet<string> paths, Dictionary<string, PackageConflictGroupingFile> files,
+        IReadOnlyList<PackageConflictPairRelation> edges, IEnumerable<PackageConflictPairSummary> pairs,
+        CancellationToken cancellationToken, PackageConflictGroup? original = null)
+    {
+        var allCounts = CalculateMemberCounts(paths, pairs, cancellationToken);
+        var displayPairs = kind == PackageConflictRelationKind.OverrideConflict ? edges.Select(edge => edge.Pair) : pairs;
+        var displayCounts = kind == PackageConflictRelationKind.OverrideConflict
+            ? CalculateMemberCounts(paths, displayPairs, cancellationToken) : allCounts;
+        var members = new List<PackageConflictGroupMember>();
+        var orderedPaths = original is null ? paths.Order(PathRules.OrderComparer)
+            : original.Members.Select(member => member.Path).Where(paths.Contains);
+        foreach (var path in orderedPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var file = files[path];
+            var isBundle = kind == PackageConflictRelationKind.BundleContainment
+                && edges.Any(edge => PathRules.Comparer.Equals(edge.BundlePath, path));
+            var containment = kind == PackageConflictRelationKind.BundleContainment
+                ? edges.FirstOrDefault(edge => PathRules.Comparer.Equals(edge.ContainedPath, path)) : null;
+            members.Add(new(path, file.ScannedStamp, file.ResourceCount, displayCounts[path].Count,
+                file.ResourceCount - allCounts[path].Count, isBundle, containment is null ? null : !containment.HasDifferentContent));
+        }
+        var keys = original is null ? displayCounts.Values.SelectMany(set => set).Distinct().Order()
+            : displayPairs.SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct();
+        // 合集独有数只扣包含边的并集，其他被包含文件之间的撞号不影响 B。
+        var bundle = members.FirstOrDefault(member => member.IsBundle);
+        int? unique = bundle is null ? null : bundle.ResourceCount
+            - edges.SelectMany(edge => edge.Pair.Resources).Select(match => match.Key).Distinct().Count();
+        return (new(kind, ReadOnlyLists.Freeze(members), ReadOnlyLists.Freeze(keys), edges, bundle?.Path, unique), displayPairs);
     }
 
     private static Dictionary<string, HashSet<ResourceKey>> CalculateMemberCounts(HashSet<string> paths,

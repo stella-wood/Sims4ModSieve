@@ -245,7 +245,8 @@ public sealed partial class ConflictResultSession
             Files = groupingInput.Files.Where(file => !removedPaths.Contains(file.Path)).ToArray(),
             Pairs = groupingInput.Pairs.Where(pair => !removedPaths.Contains(pair.FirstPath) && !removedPaths.Contains(pair.SecondPath)).ToArray(),
         };
-        var rebuilt = new PackageConflictGroupingBuilder().Build(active, new());
+        var (relations, updates) = PackageConflictGroupingBuilder.RecalculateActiveGroups(active,
+            originalCards.Select(card => card.Package).OfType<PackageConflictGroup>());
         // 成功删除保留当前排查卡；缺失刷新时不足两份的卡由 expiredCardKeys 排除。
         Cards = originalCards.Select(card =>
         {
@@ -255,39 +256,9 @@ public sealed partial class ConflictResultSession
             var explanation = card.Explanation;
             if (package is not null)
             {
-                var relations = package.Relations.Where(relation => !removedPaths.Contains(relation.Pair.FirstPath)
-                    && !removedPaths.Contains(relation.Pair.SecondPath)).ToArray();
-                var paths = files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var allPairs = active.Pairs.Where(pair => paths.Contains(pair.FirstPath) && paths.Contains(pair.SecondPath)).ToArray();
-                var displayPairs = package.Kind == PackageConflictRelationKind.OverrideConflict
-                    ? relations.Select(relation => relation.Pair).ToArray() : allPairs;
-                static int CountShared(IEnumerable<PackageConflictPairSummary> source, string path) => source
-                    .Where(pair => StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, path)
-                        || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, path))
-                    .SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct().Count();
-                var members = package.Members.Where(member => paths.Contains(member.Path)).Select(member =>
-                {
-                    var shared = CountShared(allPairs, member.Path);
-                    var displayShared = CountShared(displayPairs, member.Path);
-                    var containment = relations.FirstOrDefault(relation => StringComparer.OrdinalIgnoreCase.Equals(relation.ContainedPath, member.Path));
-                    return member with
-                    {
-                        SharedResourceCount = displayShared, UniqueResourceCount = member.ResourceCount - shared,
-                        IsBundle = relations.Any(relation => StringComparer.OrdinalIgnoreCase.Equals(relation.BundlePath, member.Path)),
-                        ContainedContentIdentical = containment is null ? null : !containment.HasDifferentContent,
-                    };
-                }).ToArray();
-                var bundle = members.FirstOrDefault(member => member.IsBundle);
-                package = package with
-                {
-                    Members = members,
-                    Relations = relations,
-                    ResourceKeys = displayPairs.SelectMany(pair => pair.Resources).Select(match => match.Key).Distinct().ToArray(),
-                    BundlePath = bundle?.Path,
-                    BundleUniqueResourceCount = bundle is null ? null : bundle.ResourceCount
-                        - relations.SelectMany(relation => relation.Pair.Resources).Select(match => match.Key).Distinct().Count(),
-                };
-                explanation = PackageExplanation(package, displayPairs);
+                var update = updates[package];
+                package = update.Group;
+                explanation = PackageExplanation(package, update.DisplayPairs);
             }
             var duplicate = card.Duplicate;
             if (duplicate is not null && files.Length > 0)
@@ -333,12 +304,11 @@ public sealed partial class ConflictResultSession
             })).OrderBy(card => card.GroupIndex).ToArray();
         IndexDuplicateCards();
         var groups = Cards.Where(card => card.Package is not null).Select(card => card.Package!).ToArray();
-        Grouping = rebuilt with
+        Grouping = Grouping! with
         {
+            Relations = relations,
             Groups = groups,
-            GroupsByFile = groups.SelectMany(group => group.Members.Select(member => (member.Path, Group: group)))
-                .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<PackageConflictGroup>)group.Select(item => item.Group).ToArray(), StringComparer.OrdinalIgnoreCase),
+            GroupsByFile = PackageConflictGroupingBuilder.BuildGroupsByFile(groups),
         };
     }
 

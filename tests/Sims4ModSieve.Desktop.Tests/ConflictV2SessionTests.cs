@@ -909,6 +909,25 @@ public sealed class ConflictV2SessionTests
     }
 
     [TestMethod]
+    public void GroupsByFilePreservesReferencesAndIsReadOnlyAfterDeletionAndUndo()
+    {
+        var session = V2([Resource(1, (A, "one"), (B, "two"), (C, "three"))], [(A, 10), (B, 10), (C, 10)]);
+        session.ApplyDeletedPaths([A]);
+        CheckIndex(session.Grouping!);
+        session.ApplyRestoredPaths([A]);
+        CheckIndex(session.Grouping!);
+
+        static void CheckIndex(PackageConflictGroupingResult result)
+        {
+            var references = result.GroupsByFile[B.ToUpperInvariant()];
+            Assert.AreSame(result.Groups.Single(), references.Single());
+            Assert.ThrowsExactly<NotSupportedException>(() => ((IList<PackageConflictGroup>)references)[0] = result.Groups[0]);
+            Assert.ThrowsExactly<NotSupportedException>(() =>
+                ((IDictionary<string, IReadOnlyList<PackageConflictGroup>>)result.GroupsByFile).Clear());
+        }
+    }
+
+    [TestMethod]
     public void DeletedMemberKeepsRemainingDirectRelationsAndTechnicalEvidence()
     {
         var session = V2([Resource(1, (A, "one"), (B, "two"), (C, "three")),
@@ -928,6 +947,42 @@ public sealed class ConflictV2SessionTests
         Assert.AreEqual(C, session.Relationships(B)!.Related.Single().File.Path);
         Assert.IsNull(session.Relationships(A));
         Assert.IsTrue(Rows(session).Single(row => row.OwnerKey == original.Key && row.IsTechnicalToggle).IsExpanded);
+    }
+
+    [TestMethod]
+    public void PartialRestoreCountsHiddenPairsWithoutDisplayingThemOnOverrideCard()
+    {
+        var session = V2([Resource(1, (A, "different"), (B, "same"), (C, "same")),
+            Resource(2, (B, "same"), (C, "same"))], [(A, 10), (B, 10), (C, 10)]);
+        var original = session.Cards.Single();
+        session.ApplyDeletedPaths([A, C]);
+        Assert.AreEqual(10, session.Cards.Single().Package!.Members.Single().UniqueResourceCount);
+        session.ApplyRestoredPaths([C]);
+        var card = session.Cards.Single();
+        Assert.AreEqual(original.Key, card.Key);
+        Assert.AreEqual(original.GroupIndex, card.GroupIndex);
+        Assert.AreEqual(0, card.Package!.ResourceKeys.Count);
+        Assert.AreEqual(2, card.Package.Members.Count);
+        Assert.IsTrue(card.Package.Members.All(member => member.SharedResourceCount == 0 && member.UniqueResourceCount == 8));
+    }
+
+    [TestMethod]
+    public void PartialRestoreOfBundleRecomputesDirectionAndDifferentContent()
+    {
+        var session = V2([Resource(1, (A, "same"), (B, "same")), Resource(2, (A, "same"), (B, "same")),
+            Resource(3, (A, "same"), (B, "same")), Resource(4, (B, "same"), (C, "other")),
+            Resource(5, (B, "same"), (C, "same")), Resource(6, (B, "same"), (C, "same"))], [(A, 3), (B, 10), (C, 3)]);
+        session.ApplyDeletedPaths([A, B]);
+        var remaining = session.Cards.Single().Package!;
+        Assert.IsNull(remaining.BundlePath);
+        Assert.IsNull(remaining.BundleUniqueResourceCount);
+        Assert.IsNull(remaining.Members.Single().ContainedContentIdentical);
+        session.ApplyRestoredPaths([B]);
+        var restored = session.Cards.Single().Package!;
+        Assert.AreEqual(B, restored.BundlePath);
+        Assert.AreEqual(7, restored.BundleUniqueResourceCount);
+        Assert.AreEqual(B, restored.Members.Single(member => member.IsBundle).Path);
+        Assert.AreEqual(false, restored.Members.Single(member => member.Path == C).ContainedContentIdentical);
     }
 
     [TestMethod]

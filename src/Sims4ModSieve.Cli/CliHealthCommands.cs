@@ -147,6 +147,7 @@ internal static class CliHealthCommands
                     && !trayEntries.Any(entry => entry.Status != TrayReadStatus.Complete),
             };
         }
+        cancellationToken.ThrowIfCancellationRequested();
         var completedAtUtc = DateTime.UtcNow;
         var ordered = report.Issues.OrderBy(issue => SeverityOrder(issue.Severity))
             .ThenBy(issue => issue.Kind == HealthIssueKind.ScriptNotLoadable ? 1 : 0)
@@ -162,6 +163,7 @@ internal static class CliHealthCommands
                 issue.Path, issue.Code, message = issue.Summary, entry = issue.EntryName, issue.Size, issue.Depth,
             }).ToArray(),
         }).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
         if (jsonPath is not null)
         {
             var jsonReport = (JsonObject)JsonSerializer.SerializeToNode(new
@@ -204,10 +206,12 @@ internal static class CliHealthCommands
                 }, JsonOptions);
             }
             var json = jsonReport.ToJsonString(JsonOptions);
+            cancellationToken.ThrowIfCancellationRequested();
             if (jsonPath == "-") await output.WriteLineAsync(json);
             else await CliCommands.WriteReportAsync(jsonPath, json);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var summary = jsonPath is null ? output : error;
         await summary.WriteLineAsync($"Mods：{modsRoot}");
         await summary.WriteLineAsync(string.Join(" · ", sections.Select(section => $"{section.title} {section.issueCount} 项")));
