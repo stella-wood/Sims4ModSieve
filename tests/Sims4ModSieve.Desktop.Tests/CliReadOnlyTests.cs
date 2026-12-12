@@ -500,6 +500,67 @@ public sealed class CliReadOnlyTests
     }
 
     [TestMethod]
+    [DataRow("scan-duplicates", "重复文件检测")]
+    [DataRow("scan-conflicts", "冲突检测")]
+    [DataRow("scan-scripts", "脚本检测")]
+    [DataRow("check-health", "健康检查")]
+    public async Task CanceledScanReturnsOneWithoutPublishingReports(string command, string operation)
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        var settings = new DuplicateSettingsStore(temp.Path);
+        var json = Path.Combine(temp.Path, "report.json");
+        var html = Path.Combine(temp.Path, "report.html");
+        string[] args = [command, command == "check-health" ? "--mods-root" : "--source", mods, "--json", json];
+        if (command == "scan-duplicates") args = [.. args, "--html", html];
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var exit = await CliCommands.RunAsync(args, settings, output, error, cancellationToken: cancellation.Token);
+
+        Assert.AreEqual(1, exit, error.ToString());
+        StringAssert.Contains(error.ToString(), operation + "已取消");
+        Assert.IsFalse(error.ToString().Contains("扫描目录", StringComparison.Ordinal));
+        Assert.AreEqual("", output.ToString());
+        Assert.IsFalse(File.Exists(json));
+        Assert.IsFalse(File.Exists(html));
+    }
+
+    [TestMethod]
+    public async Task CancellationDuringConflictGroupingDiscardsStagedHashesAndStdout()
+    {
+        using var temp = new TempDirectory();
+        var mods = CreateFilterFixture(temp);
+        var settings = new DuplicateSettingsStore(temp.Path);
+        using var output = new StringWriter();
+        using var cancellation = new CancellationTokenSource();
+        using var error = new CancelOnGroupingWriter(cancellation);
+
+        var exit = await CliCommands.RunAsync(["scan-conflicts", "--source", mods, "--json", "-"],
+            settings, output, error, cancellationToken: cancellation.Token);
+
+        Assert.IsTrue(cancellation.IsCancellationRequested);
+        Assert.AreEqual(1, exit);
+        Assert.AreEqual("", output.ToString());
+        StringAssert.Contains(error.ToString(), "冲突检测已取消");
+        Assert.IsFalse(error.ToString().Contains("组结果", StringComparison.Ordinal));
+        var cache = new SqliteSha256Cache(SqliteSha256Cache.DatabasePath(settings.DataDirectory));
+        var first = Path.Combine(mods, "a.package");
+        Assert.IsNull(cache.GetSha256(first, new PhysicalFileSystemAccess().GetFileStamp(first)));
+    }
+
+    private sealed class CancelOnGroupingWriter(CancellationTokenSource cancellation) : StringWriter
+    {
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            if (value?.StartsWith("冲突分组规模", StringComparison.Ordinal) == true) cancellation.Cancel();
+        }
+    }
+
+    [TestMethod]
     public async Task DuplicateCommandBypassesCacheOnRequestAndFallsBackForBadDatabase()
     {
         using var temp = new TempDirectory();

@@ -17,7 +17,8 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     long? memoryBudgetBytes = null,
     Action<ConflictGroupingSize>? sizeObserved = null, Action<string>? memoryObserved = null,
     ConflictScanOptions? scanOptions = null, IStableFileHasher? fileHasher = null,
-    IResourceContentHasher? resourceHasher = null, ScanCoverage? coverage = null)
+    IResourceContentHasher? resourceHasher = null, ScanCoverage? coverage = null,
+    CancellationToken cancellationToken = default)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -93,7 +94,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         };
         if (command == "scan-duplicates")
         {
-            duplicates = await duplicateScanner.ScanAsync(DuplicateRequest(extensions));
+            duplicates = await duplicateScanner.ScanAsync(DuplicateRequest(extensions), cancellationToken);
             sources = duplicates.Sources;
             discoveredFileCount = duplicates.DiscoveredFileCount;
             hashedFileCount = duplicates.HashedFileCount;
@@ -108,9 +109,9 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             if (command == "scan-conflicts")
             {
                 packages = await new PackageConflictScanner(fileSystem, LlamaLogicPackageIndexReader.CreateDefault())
-                    .ScanAsync(new(scanSources) { Options = snapshot });
+                    .ScanAsync(new(scanSources) { Options = snapshot }, cancellationToken);
                 contents = await new ResourceContentComparer(resourceHasher ?? DbpfResourceContentHasher.CreateDefault())
-                    .CompareAsync(new(packages.Candidates) { Options = snapshot });
+                    .CompareAsync(new(packages.Candidates) { Options = snapshot }, cancellationToken);
             }
 
             var scripts = await new ScriptModuleScanner(fileSystem)
@@ -118,7 +119,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 {
                     Coverage = command == "scan-scripts" ? coverage : null,
                     ObserveFile = command == "scan-scripts" ? observeFile : null,
-                });
+                }, cancellationToken: cancellationToken);
             sources = (packages?.Sources ?? []).Concat(scripts.Sources)
                 .DistinctBy(source => source.Path, StringComparer.OrdinalIgnoreCase).ToArray();
             discoveredFileCount = scripts.DiscoveredArchiveCount + (packages?.DiscoveredPackageCount ?? 0);
@@ -129,7 +130,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
             if (packages is not null && contents is not null)
             {
-                var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]));
+                var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]), cancellationToken);
                 hashedFileCount = report.HashedFileCount;
                 try
                 {
@@ -145,6 +146,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 await AddScripts(scripts, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var rejectedSources = issues.Where(issue => issue.Stage == nameof(ScanIssueStage.SourceValidation))
             .Select(issue => issue.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         sources = sources.Where(source => !rejectedSources.Contains(source.Path)).ToArray();
@@ -152,6 +154,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         // A finding's whole-file hash must describe the file version used as its evidence.
         foreach (var issue in issues.Where(issue => issue.IsFile).ToArray())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (issue.Code is "file-changed-during-hash" or "hash-scan-stamp-mismatch"
                 or PackageReadIssueCode.ChangedDuringRead or ScriptArchiveIssueCode.ChangedDuringRead
                 or ResourceContentIssueCode.ChangedDuringRead or ResourceContentIssueCode.ChangedSinceScan
@@ -176,7 +179,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 occurrence.Issue?.Message ?? "资源内容未比完", "resource", occurrence.Key.Tgi, isFile: true);
 
         var (input, result, changedPaths, stampMismatches) =
-            ConflictResultGrouping.BuildPackages(packages, contents, scripts, report,
+            ConflictResultGrouping.BuildPackages(packages, contents, scripts, report, cancellationToken,
                 memoryBudgetBytes: memoryBudgetBytes, sizeObserved: size =>
                 {
                     groupingTooLarge = size.ExceedsLimit;
@@ -205,9 +208,11 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
         var duplicateHashes = duplicateGroups.SelectMany(group => group.Files.Select(file => (file.Path, group.Sha256)))
             .ToDictionary(copy => copy.Path, copy => copy.Sha256, StringComparer.OrdinalIgnoreCase);
+        cancellationToken.ThrowIfCancellationRequested();
         var (grouping, _) = ConflictResultGrouping.MergeDuplicatePackageGroups(input, result, report, changedPaths, packages, scripts, memoryObserved);
         foreach (var group in grouping.Groups)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (group.Kind == PackageConflictRelationKind.SuspectedSameMod && duplicateGroups.Any(duplicate =>
                 group.Members.All(member => duplicate.Files.Any(copy => StringComparer.OrdinalIgnoreCase.Equals(copy.Path, member.Path)))))
                 continue;
@@ -258,6 +263,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
         foreach (var group in duplicateGroups)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var selection = new DuplicateSelectionService().Select(group.Files.ToArray());
             AddDuplicate(group with { SuggestedKeepPath = selection.KeepPath, SuggestedDeletePaths = selection.DeletePaths });
         }
@@ -269,6 +275,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     {
         foreach (var group in ConflictResultGrouping.GroupScripts(scripts.Collisions, changedPaths.Contains))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var modules = group.OrderBy(module => module.ModuleName, StringComparer.Ordinal).ToArray();
             var verdict = ConflictResultGrouping.GetScriptVerdict(modules);
             var (kind, severity, certainty) = verdict switch
@@ -309,6 +316,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
     private void AddDuplicate(DuplicateGroup group)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         CountGroup("risk");
         var members = new List<object>();
         foreach (var file in group.Files)
@@ -348,10 +356,11 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
 
     private async Task<ReportFile> GetFileAsync(string path, FileStamp? expected = null, bool reportHashFailure = true)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (files.TryGetValue(path, out var file)) return file;
         try
         {
-            var hash = await hasher.HashAsync(path);
+            var hash = await hasher.HashAsync(path, cancellationToken);
             if (expected is null || hash.Stamp == expected)
                 return AddFile(path, hash.Sha256, hash.Stamp);
             if (reportHashFailure)
@@ -383,12 +392,14 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
     {
         var outputGroups = OutputGroups.Select(group =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var detail = JsonSerializer.SerializeToNode(group.Detail, JsonOptions)!.AsObject();
             if (options.OmitResourceKeys) detail.Remove("resourceKeys");
             return detail;
         }).ToArray();
         var visibleIssues = OutputIssues.Select(issue =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var detail = JsonSerializer.SerializeToNode(new
             {
                 issue.Path, issue.Code, issue.Message, issue.Stage, issue.Entry, issue.Kind, issue.Severity,
