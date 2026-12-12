@@ -334,6 +334,33 @@ public sealed class ConflictScanFlowTests
     }
 
     [TestMethod]
+    public async Task CancellingContentComparisonDefersConflictAndHealthResultsUntilRescan()
+    {
+        using var files = new TemporaryFiles();
+        var mods = files.Directory("CancelComparison");
+        var scanner = new SignalingScanner();
+        scanner.Release.SetResult();
+        var comparer = new SignalingComparer();
+        var model = CreateViewModel(new FakeSettingsStore(new DuplicateSettings(mods,
+            [new SavedScanSource(mods, true)])), scanner, comparer, new EmptyScriptScanner());
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("basic");
+
+        var scan = model.StartConflictScanCommand.ExecuteAsync();
+        await comparer.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        model.CancelConflictScanCommand.Execute(null);
+        await scan.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.AreEqual("cancelled", model.ConflictRunState);
+        Assert.IsFalse(model.IsConflictComplete);
+        Assert.IsNull(model.HealthReport);
+
+        comparer.Done.SetResult();
+        await model.StartConflictScanCommand.ExecuteAsync();
+        Assert.IsTrue(model.IsConflictComplete);
+        Assert.IsNotNull(model.HealthReport);
+    }
+
+    [TestMethod]
     public async Task CancellationUnlocksSourcesAndNavigationWithoutPublishingSuccess()
     {
         using var files = new TemporaryFiles();

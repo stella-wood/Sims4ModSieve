@@ -407,131 +407,152 @@ public sealed partial class ConflictResultSession
                 && (view == "all" || view == "resources" && card.Package is not null
                     || view == "scripts" && card.Modules is not null || view == "duplicates" && card.Duplicate is not null);
             var rank = included ? search.Rank(card.Files.Where(file => showIgnored || !IsFileIgnored(file.Path)).Select(file => file.Path)) : -1;
-            cards.Add((card.Priority, card.Key, included, rank, () =>
-            {
-                var ignoredCount = card.Files.Count(file => IsFileIgnored(file.Path));
-                var isDuplicateGroup = card.Duplicate is not null || card.Type == "script-duplicate";
-                var copyCount = isDuplicateGroup ? 0
-                    : card.Files.Select(file => DuplicateFor(file.Path)).OfType<ConflictCard>()
-                        .GroupBy(duplicate => duplicate.Key).Sum(group => group.Count() - 1);
-                var counts = new List<string>();
-                if (copyCount > 0) counts.Add($"{copyCount} 份重复");
-                if (ignoredCount > 0) counts.Add($"{ignoredCount} 已忽略");
-                var summary = $"这 {card.Files.Count} 份文件" + (counts.Count > 0 ? " (含 " + string.Join("、", counts) + ")" : "");
-                var kind = card.Package is not null ? ConflictRowKind.Resource : card.Modules is not null ? ConflictRowKind.Module : ConflictRowKind.Duplicate;
-                var visibleFiles = VisibleCardFiles(card, showIgnored, token).ToArray();
-                if (!add(new ConflictResultRow(card.Key, kind, 0, card.Title, Priority: card.Priority, IsExpandable: true,
-                    FileCountText: $"{card.Files.Count} 文件" + (ignoredCount > 0 ? $" · {ignoredCount} 已忽略" : ""), IsIgnored: ignored, OwnerKey: card.Key)
-                {
-                    // 收起仅隐藏文件行，组勾选仍按相同的筛选和副本折叠结果计算。
-                    SelectionFiles = visibleFiles.Where(file => file.HasStamp).ToArray(),
-                })) return;
-                var duplicateLink = card.Duplicate is not null && !card.HasRemovedFiles ? Link(card) : null;
-                var explanation = card.Type == "collection" ? card.Explanation
-                    : card.Duplicate is not null ? $"共有 {DuplicateGroupCount} 组重复" + (duplicateLink is null ? "" : "，")
-                    : summary + (counts.Count > 0 ? " " : "") + card.Explanation;
-                add(new(card.Key + "/explanation", ConflictRowKind.Explanation, 1,
-                    explanation.TrimEnd('。'), OwnerKey: card.Key, IsIgnored: ignored, DuplicateLink: duplicateLink));
-                var activeFiles = card.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var annotationPairs = card.Package is null ? null : card.HasRemovedFiles && card.Package.Kind != PackageConflictRelationKind.OverrideConflict
-                    ? groupingInput!.Pairs.Where(pair => activeFiles.Contains(pair.FirstPath) && activeFiles.Contains(pair.SecondPath)).ToArray()
-                    : card.Package.Relations.Select(relation => relation.Pair).ToArray();
-                var visibleIndex = 0;
-                foreach (var representative in visibleFiles)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var duplicate = isDuplicateGroup ? null : DuplicateFor(representative.Path);
-                    var key = FileKey(card.Key, representative.Path);
-                    var fileIgnored = IsFileIgnored(representative.Path);
-                    var member = card.Package?.Members.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.Path, representative.Path));
-                    var sharedResources = annotationPairs?.Where(pair =>
-                            StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, representative.Path)
-                            || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, representative.Path))
-                        .SelectMany(pair => pair.Resources).GroupBy(match => match.Key).ToArray();
-                    var differentCount = sharedResources?.Count(matches => matches.Any(match => match.HasConfirmedDifference)) ?? 0;
-                    var annotation = member is null ? card.Duplicate is not null && visibleIndex > 0 ? "内容完全相同" : ""
-                        : member.IsBundle ? $"独有 {member.UniqueResourceCount} 样"
-                        : member.ContainedContentIdentical is { } identical ? identical ? "已被包含" : "存在不同"
-                        : $"撞 {differentCount} 样 · 独有 {member.UniqueResourceCount} 样";
-                    var annotationTooltip = member is not null && !member.IsBundle && member.ContainedContentIdentical is null
-                        ? $"相同TGI编号{sharedResources!.Length}个，其中{sharedResources.Count(matches => matches.All(match => match.HasConfirmedIdentical && !match.HasConfirmedDifference))}个内容相同，独有编号{member.UniqueResourceCount}个"
-                        : null;
-                    if (card.Modules is not null) (annotation, annotationTooltip) = ScriptFileAnnotation(card, representative);
-                    var tag = member?.IsBundle == true ? "合集"
-                        : card.Type == "suspected" && representative.Stamp?.LastWriteTimeUtc == card.Files.Max(item => item.Stamp?.LastWriteTimeUtc) ? "最新"
-                        : "";
-                    add(new(key, ConflictRowKind.File, 1, representative.Name, representative.Path + "\n" + representative.Metadata,
-                        Tooltip: representative.Path, OwnerKey: card.Key, File: representative, Annotation: annotation, Tag: tag,
-                        IsIgnored: ignored || fileIgnored, IsBundle: member?.IsBundle == true,
-                        DuplicateLink: duplicate is null ? null : Link(duplicate), CopyCount: duplicate is null ? 0 : duplicate.Files.Count - 1,
-                        AnnotationTooltip: annotationTooltip));
-                    visibleIndex++;
-                }
-                if (card.Duplicate is not null) return;
-                if (card.Files.Count < 2 || card.Package is { ResourceKeys.Count: 0 }) return;
-                var technicalKey = card.Key + "/technical";
-                if (!add(new(technicalKey, ConflictRowKind.Technical, 1, TechnicalDetailTitle, IsExpandable: true,
-                    OwnerKey: card.Key, IsIgnored: ignored))) return;
-                var references = Cards.Where(other => other.Key != card.Key && other.ResourceKeys.Intersect(card.ResourceKeys).Any()).OrderBy(other => other.GroupIndex).ToArray();
-                var cardKeys = card.ResourceKeys.ToHashSet();
-                var relatedByTgi = new Dictionary<string, List<ConflictGroupLink>>(StringComparer.Ordinal);
-                foreach (var reference in references)
-                {
-                    token.ThrowIfCancellationRequested();
-                    foreach (var key in reference.ResourceKeys.Where(cardKeys.Contains))
-                    {
-                        if (!relatedByTgi.TryGetValue(key.Tgi, out var links)) relatedByTgi.Add(key.Tgi, links = []);
-                        links.Add(Link(reference));
-                    }
-                }
-                var entries = TechnicalEntries(card).Select(entry => entry with
-                {
-                    RelatedGroups = relatedByTgi.TryGetValue(entry.Identifier, out var links) ? links.ToArray() : []
-                }).OrderByDescending(entry => entry.HasDifferentVersions).ToArray();
-                var copyText = card.Title + " · 第 " + card.GroupIndex + " 组\n" + string.Join("\n\n", entries.Select(entry => entry.CopyText))
-                    + string.Concat(references.Select(other => $"\n相关组：第 {other.GroupIndex} 组"));
-                var index = 0;
-                if (entries.Length <= 5 && card.Files.Count >= 15)
-                {
-                    foreach (var entry in entries)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        add(new(technicalKey + "/listheader" + index++, ConflictRowKind.TechnicalListHeader, 1, entry.Identifier,
-                            OwnerKey: card.Key, TechnicalEntry: entry, IsIgnored: ignored));
-                        foreach (var cell in entry.Cells)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            add(new(technicalKey + "/listfile" + index++, ConflictRowKind.TechnicalListFile, 1, cell.FileName,
-                                OwnerKey: card.Key, TechnicalEntry: entry with { Cells = [cell] }, IsIgnored: ignored));
-                        }
-                    }
-                }
-                else
-                {
-                    var table = new ConflictTechnicalTableState(card.Files.Count, entries.Any(entry => entry.RelatedGroups.Count > 0));
-                    ConflictTechnicalCell[] headers = [new("种类", "", "", table) { IsType = true, IsHeader = true },
-                        .. card.Files.Select(file => new ConflictTechnicalCell(file.Name, "", file.Path, table) { IsHeader = true }),
-                        .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("相关组", "", "", table) { IsRelated = true, IsHeader = true } } : []];
-                    var headerRow = new ConflictResultRow(technicalKey + "/header", ConflictRowKind.TechnicalHeader, 1, "TGI／模块", OwnerKey: card.Key,
-                        IsIgnored: ignored, TechnicalEntry: new("TGI／模块", "种类", headers), TechnicalTable: table);
-                    table.HeaderRow = headerRow;
-                    add(headerRow);
-                    foreach (var entry in entries)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        add(new(technicalKey + "/value" + index++, ConflictRowKind.Technical, 1, entry.Identifier,
-                            OwnerKey: card.Key, TechnicalEntry: entry with { Cells = [new("", entry.VisibleTypeLabel, entry.TypeTooltip ?? "", table) { IsType = true },
-                                .. entry.Cells.Select(cell => cell with { FileName = "", Table = table }),
-                                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("", "", "", table) { IsRelated = true, RelatedGroups = entry.RelatedGroups } } : []] },
-                            IsIgnored: ignored, TechnicalTable: table));
-                    }
-                    add(new(technicalKey + "/scroll", ConflictRowKind.TechnicalScroll, 1, "横向滚动技术详情",
-                        OwnerKey: card.Key, IsIgnored: ignored, TechnicalTable: table));
-                }
-                add(new(technicalKey + "/copy", ConflictRowKind.CopyDetails, 1, "复制详情", OwnerKey: card.Key,
-                    CopyText: copyText, IsIgnored: ignored));
-            }));
+            cards.Add((card.Priority, card.Key, included, rank,
+                () => AddGroupRows(card, ignored, showIgnored, add, token)));
         }
+    }
+
+    private void AddGroupRows(ConflictCard card, bool ignored, bool showIgnored, Func<ConflictResultRow, bool> add, CancellationToken token)
+    {
+        var ignoredCount = card.Files.Count(file => IsFileIgnored(file.Path));
+        var isDuplicateGroup = card.Duplicate is not null || card.Type == "script-duplicate";
+        var copyCount = isDuplicateGroup ? 0
+            : card.Files.Select(file => DuplicateFor(file.Path)).OfType<ConflictCard>()
+                .GroupBy(duplicate => duplicate.Key).Sum(group => group.Count() - 1);
+        var counts = new List<string>();
+        if (copyCount > 0) counts.Add($"{copyCount} 份重复");
+        if (ignoredCount > 0) counts.Add($"{ignoredCount} 已忽略");
+        var summary = $"这 {card.Files.Count} 份文件" + (counts.Count > 0 ? " (含 " + string.Join("、", counts) + ")" : "");
+        var kind = card.Package is not null ? ConflictRowKind.Resource : card.Modules is not null ? ConflictRowKind.Module : ConflictRowKind.Duplicate;
+        var visibleFiles = VisibleCardFiles(card, showIgnored, token).ToArray();
+        if (!add(new ConflictResultRow(card.Key, kind, 0, card.Title, Priority: card.Priority, IsExpandable: true,
+            FileCountText: $"{card.Files.Count} 文件" + (ignoredCount > 0 ? $" · {ignoredCount} 已忽略" : ""), IsIgnored: ignored, OwnerKey: card.Key)
+        {
+            // 收起仅隐藏文件行，组勾选仍按相同的筛选和副本折叠结果计算。
+            SelectionFiles = visibleFiles.Where(file => file.HasStamp).ToArray(),
+        })) return;
+        var duplicateLink = card.Duplicate is not null && !card.HasRemovedFiles ? Link(card) : null;
+        var explanation = card.Type == "collection" ? card.Explanation
+            : card.Duplicate is not null ? $"共有 {DuplicateGroupCount} 组重复" + (duplicateLink is null ? "" : "，")
+            : summary + (counts.Count > 0 ? " " : "") + card.Explanation;
+        add(new(card.Key + "/explanation", ConflictRowKind.Explanation, 1,
+            explanation.TrimEnd('。'), OwnerKey: card.Key, IsIgnored: ignored, DuplicateLink: duplicateLink));
+        AddGroupFileRows(card, visibleFiles, isDuplicateGroup, ignored, add, token);
+        AddGroupTechnicalRows(card, ignored, add, token);
+    }
+
+    private void AddGroupFileRows(ConflictCard card, IReadOnlyList<ConflictFile> visibleFiles, bool isDuplicateGroup,
+        bool ignored, Func<ConflictResultRow, bool> add, CancellationToken token)
+    {
+        var activeFiles = card.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var annotationPairs = card.Package is null ? null : card.HasRemovedFiles && card.Package.Kind != PackageConflictRelationKind.OverrideConflict
+            ? groupingInput!.Pairs.Where(pair => activeFiles.Contains(pair.FirstPath) && activeFiles.Contains(pair.SecondPath)).ToArray()
+            : card.Package.Relations.Select(relation => relation.Pair).ToArray();
+        var visibleIndex = 0;
+        foreach (var representative in visibleFiles)
+        {
+            token.ThrowIfCancellationRequested();
+            var duplicate = isDuplicateGroup ? null : DuplicateFor(representative.Path);
+            var key = FileKey(card.Key, representative.Path);
+            var fileIgnored = IsFileIgnored(representative.Path);
+            var member = card.Package?.Members.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.Path, representative.Path));
+            var sharedResources = annotationPairs?.Where(pair =>
+                    StringComparer.OrdinalIgnoreCase.Equals(pair.FirstPath, representative.Path)
+                    || StringComparer.OrdinalIgnoreCase.Equals(pair.SecondPath, representative.Path))
+                .SelectMany(pair => pair.Resources).GroupBy(match => match.Key).ToArray();
+            var differentCount = sharedResources?.Count(matches => matches.Any(match => match.HasConfirmedDifference)) ?? 0;
+            var annotation = member is null ? card.Duplicate is not null && visibleIndex > 0 ? "内容完全相同" : ""
+                : member.IsBundle ? $"独有 {member.UniqueResourceCount} 样"
+                : member.ContainedContentIdentical is { } identical ? identical ? "已被包含" : "存在不同"
+                : $"撞 {differentCount} 样 · 独有 {member.UniqueResourceCount} 样";
+            var annotationTooltip = member is not null && !member.IsBundle && member.ContainedContentIdentical is null
+                ? $"相同TGI编号{sharedResources!.Length}个，其中{sharedResources.Count(matches => matches.All(match => match.HasConfirmedIdentical && !match.HasConfirmedDifference))}个内容相同，独有编号{member.UniqueResourceCount}个"
+                : null;
+            if (card.Modules is not null) (annotation, annotationTooltip) = ScriptFileAnnotation(card, representative);
+            var tag = member?.IsBundle == true ? "合集"
+                : card.Type == "suspected" && representative.Stamp?.LastWriteTimeUtc == card.Files.Max(item => item.Stamp?.LastWriteTimeUtc) ? "最新"
+                : "";
+            add(new(key, ConflictRowKind.File, 1, representative.Name, representative.Path + "\n" + representative.Metadata,
+                Tooltip: representative.Path, OwnerKey: card.Key, File: representative, Annotation: annotation, Tag: tag,
+                IsIgnored: ignored || fileIgnored, IsBundle: member?.IsBundle == true,
+                DuplicateLink: duplicate is null ? null : Link(duplicate), CopyCount: duplicate is null ? 0 : duplicate.Files.Count - 1,
+                AnnotationTooltip: annotationTooltip));
+            visibleIndex++;
+        }
+    }
+
+    private void AddGroupTechnicalRows(ConflictCard card, bool ignored, Func<ConflictResultRow, bool> add, CancellationToken token)
+    {
+        if (card.Duplicate is not null) return;
+        if (card.Files.Count < 2 || card.Package is { ResourceKeys.Count: 0 }) return;
+        var technicalKey = card.Key + "/technical";
+        if (!add(new(technicalKey, ConflictRowKind.Technical, 1, TechnicalDetailTitle, IsExpandable: true,
+            OwnerKey: card.Key, IsIgnored: ignored))) return;
+        var (references, relatedByTgi) = FindRelatedGroups(card, token);
+        var entries = TechnicalEntries(card).Select(entry => entry with
+        {
+            RelatedGroups = relatedByTgi.TryGetValue(entry.Identifier, out var links) ? links.ToArray() : []
+        }).OrderByDescending(entry => entry.HasDifferentVersions).ToArray();
+        var copyText = card.Title + " · 第 " + card.GroupIndex + " 组\n" + string.Join("\n\n", entries.Select(entry => entry.CopyText))
+            + string.Concat(references.Select(other => $"\n相关组：第 {other.GroupIndex} 组"));
+        var index = 0;
+        if (entries.Length <= 5 && card.Files.Count >= 15)
+        {
+            foreach (var entry in entries)
+            {
+                token.ThrowIfCancellationRequested();
+                add(new(technicalKey + "/listheader" + index++, ConflictRowKind.TechnicalListHeader, 1, entry.Identifier,
+                    OwnerKey: card.Key, TechnicalEntry: entry, IsIgnored: ignored));
+                foreach (var cell in entry.Cells)
+                {
+                    token.ThrowIfCancellationRequested();
+                    add(new(technicalKey + "/listfile" + index++, ConflictRowKind.TechnicalListFile, 1, cell.FileName,
+                        OwnerKey: card.Key, TechnicalEntry: entry with { Cells = [cell] }, IsIgnored: ignored));
+                }
+            }
+        }
+        else
+        {
+            var table = new ConflictTechnicalTableState(card.Files.Count, entries.Any(entry => entry.RelatedGroups.Count > 0));
+            ConflictTechnicalCell[] headers = [new("种类", "", "", table) { IsType = true, IsHeader = true },
+                .. card.Files.Select(file => new ConflictTechnicalCell(file.Name, "", file.Path, table) { IsHeader = true }),
+                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("相关组", "", "", table) { IsRelated = true, IsHeader = true } } : []];
+            var headerRow = new ConflictResultRow(technicalKey + "/header", ConflictRowKind.TechnicalHeader, 1, "TGI／模块", OwnerKey: card.Key,
+                IsIgnored: ignored, TechnicalEntry: new("TGI／模块", "种类", headers), TechnicalTable: table);
+            table.HeaderRow = headerRow;
+            add(headerRow);
+            foreach (var entry in entries)
+            {
+                token.ThrowIfCancellationRequested();
+                add(new(technicalKey + "/value" + index++, ConflictRowKind.Technical, 1, entry.Identifier,
+                    OwnerKey: card.Key, TechnicalEntry: entry with { Cells = [new("", entry.VisibleTypeLabel, entry.TypeTooltip ?? "", table) { IsType = true },
+                        .. entry.Cells.Select(cell => cell with { FileName = "", Table = table }),
+                        .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("", "", "", table) { IsRelated = true, RelatedGroups = entry.RelatedGroups } } : []] },
+                    IsIgnored: ignored, TechnicalTable: table));
+            }
+            add(new(technicalKey + "/scroll", ConflictRowKind.TechnicalScroll, 1, "横向滚动技术详情",
+                OwnerKey: card.Key, IsIgnored: ignored, TechnicalTable: table));
+        }
+        add(new(technicalKey + "/copy", ConflictRowKind.CopyDetails, 1, "复制详情", OwnerKey: card.Key,
+            CopyText: copyText, IsIgnored: ignored));
+    }
+
+    private (ConflictCard[] References, Dictionary<string, List<ConflictGroupLink>> RelatedByTgi)
+        FindRelatedGroups(ConflictCard card, CancellationToken token)
+    {
+        var references = Cards.Where(other => other.Key != card.Key && other.ResourceKeys.Intersect(card.ResourceKeys).Any()).OrderBy(other => other.GroupIndex).ToArray();
+        var cardKeys = card.ResourceKeys.ToHashSet();
+        var relatedByTgi = new Dictionary<string, List<ConflictGroupLink>>(StringComparer.Ordinal);
+        foreach (var reference in references)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var key in reference.ResourceKeys.Where(cardKeys.Contains))
+            {
+                if (!relatedByTgi.TryGetValue(key.Tgi, out var links)) relatedByTgi.Add(key.Tgi, links = []);
+                links.Add(Link(reference));
+            }
+        }
+        return (references, relatedByTgi);
     }
 
 
