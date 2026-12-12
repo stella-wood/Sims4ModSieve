@@ -117,6 +117,7 @@ internal static class CliHealthCommands
             .ScanAsync(new(sources)
             {
                 CollectHealthData = true,
+                SkipConflictCandidates = true,
                 Options = new(concurrency, storageProfile ?? new WindowsStorageProfile()),
                 TrayMods = queries.Count == 0 ? null : (modsRoot, queries.Select(query => query.Instance).ToHashSet()),
             }, cancellationToken: cancellationToken);
