@@ -1877,9 +1877,26 @@ public sealed class HealthCheckTests
         await WpfTestHost.LayoutAsync(window);
         var chevron = Descendants<Button>(window).Single(button => button.Name == "ChevronButton"
             && button.DataContext is HealthGroupHeader { Kind: HealthIssueKind.DamagedFile });
-        chevron.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, chevron));
-        await WpfTestHost.LayoutAsync(window);
-        var surface = Descendants<Border>(window).First(border => border.Name == "FileSurface"
+        // 展开动画的预览也有 FileSurface，但不参与命中，动画结束后会被正式文件行替换。
+        var results = Descendants<ListBox>(window).Single(box => box.Name == "HealthRowsList");
+        var ready = new TaskCompletionSource<ListBoxItem>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLayoutUpdated(object? sender, EventArgs args)
+        {
+            var finding = results.Items.OfType<HealthFindingRow>().SingleOrDefault(row => row.Issue.Path == path);
+            if (finding is not null && results.ItemContainerGenerator.ContainerFromItem(finding) is ListBoxItem item)
+                ready.TrySetResult(item);
+        }
+
+        results.LayoutUpdated += OnLayoutUpdated;
+        ListBoxItem container;
+        try
+        {
+            chevron.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, chevron));
+            await WpfTestHost.LayoutAsync(window);
+            container = await ready.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        }
+        finally { results.LayoutUpdated -= OnLayoutUpdated; }
+        var surface = Descendants<Border>(container).Single(border => border.Name == "FileSurface"
             && border.DataContext is HealthFindingRow row && row.Issue.Path == path);
         Assert.IsTrue(Descendants<Grid>(surface).Any(grid => Equals(grid.ToolTip, path)));
         await WpfTestHost.MoveMouseAsync(surface);

@@ -54,7 +54,7 @@ public sealed class DuplicateScanner(
                     DuplicateScanPhase.Discovering,
                     message,
                     DiscoveredFileCount: discovered)),
-            cancellationToken, request.Coverage, request.ObserveFile);
+            cancellationToken, request.Coverage, request.ObserveFile, discovery: request.Discovery);
         var modsRoot = NormalizeOptionalPath(request.ModsRoot, issues);
 
         if (discoveryTiming is not null)

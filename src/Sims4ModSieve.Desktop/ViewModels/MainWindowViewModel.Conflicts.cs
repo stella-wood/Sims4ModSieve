@@ -496,10 +496,11 @@ public sealed partial class MainWindowViewModel
             using var cache = await OpenScanCacheAsync();
             var results = await Task.Run(async () =>
             {
-                var packages = await packageConflictScanner.ScanAsync(new(sources) { Options = scanOptions, CollectHealthData = true }, packageProgress, cancellation.Token);
+                using var discovery = new ScanDiscovery();
+                var packages = await packageConflictScanner.ScanAsync(new(sources) { Options = scanOptions, CollectHealthData = true, Discovery = discovery }, packageProgress, cancellation.Token);
                 Task<(ResourceContentComparisonReport, ScriptModuleScanReport, DuplicateReport)> ReadEvidenceAsync(
                     IStableFileHasher? fileHasher, IResourceContentHasher contentHasher) =>
-                    ScanConflictEvidenceAsync(packages, sources, scanOptions, duplicateInput, cache, fileHasher, contentHasher,
+                    ScanConflictEvidenceAsync(packages, sources, scanOptions, duplicateInput with { Discovery = discovery }, cache, fileHasher, contentHasher,
                         contentProgress, scriptProgress, duplicateProgress, stage => Volatile.Write(ref activeStage, stage), cancellation);
 
                 var contentHasher = Sims4ModSieve.Packages.DbpfResourceContentHasher.CreateDefault();
@@ -620,7 +621,7 @@ public sealed partial class MainWindowViewModel
         var contents = await comparer.CompareAsync(new(packages.Candidates) { Options = scanOptions }, contentProgress, cancellation.Token);
         cancellation.Token.ThrowIfCancellationRequested();
         setStage(2);
-        var scripts = await scriptModuleScanner.ScanAsync(new(sources), scriptProgress, cancellation.Token);
+        var scripts = await scriptModuleScanner.ScanAsync(new(sources) { Discovery = duplicateInput.Discovery }, scriptProgress, cancellation.Token);
         cancellation.Token.ThrowIfCancellationRequested();
         setStage(3);
         var duplicates = await duplicateRunService.RunAsync(
