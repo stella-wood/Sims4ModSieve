@@ -18,6 +18,7 @@ public sealed record PackageConflictScanRequest(
     IReadOnlyList<ScanSource> Sources,
     int? MaxDegreeOfParallelism = null)
 {
+    public ScanDiscovery? Discovery { get; init; }
     public ConflictScanOptions? Options { get; init; }
     public bool CollectHealthData { get; init; }
     public bool SkipConflictCandidates { get; init; }

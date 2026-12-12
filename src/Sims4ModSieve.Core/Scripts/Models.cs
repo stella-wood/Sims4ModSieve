@@ -28,6 +28,7 @@ public sealed record ScriptModuleScanRequest(
     IReadOnlyList<ScanSource> Sources,
     ScriptModuleLimits? Limits = null)
 {
+    public ScanDiscovery? Discovery { get; init; }
     public ScanCoverage? Coverage { get; init; }
     public Action<string>? ObserveFile { get; init; }
 }

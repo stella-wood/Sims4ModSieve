@@ -124,7 +124,8 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
         CancellationToken cancellationToken,
         ScanCoverage? coverage = null,
         Action<string>? observeFile = null,
-        HealthDiscoveryCollector? health = null)
+        HealthDiscoveryCollector? health = null,
+        ScanDiscovery? discovery = null)
     {
         var files = new Dictionary<string, DiscoveredFile>(PathRules.Comparer);
         var healthDetails = health is { CollectDetails: true } ? health : null;
@@ -158,7 +159,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
 
                 try
                 {
-                    entries = fileSystem.EnumerateFileSystemEntries(directory);
+                    entries = discovery?.Enumerate(fileSystem, directory) ?? fileSystem.EnumerateFileSystemEntries(directory);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
@@ -192,7 +193,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                     {
                         path = PathRules.Normalize(entry);
                         if (applicationGuard.Contains(path)) { health?.Skip(path); continue; }
-                        attributes = fileSystem.GetAttributes(path);
+                        attributes = discovery?.GetAttributes(fileSystem, directory, path) ?? fileSystem.GetAttributes(path);
                     }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
                     {

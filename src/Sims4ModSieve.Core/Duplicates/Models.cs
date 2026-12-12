@@ -12,6 +12,7 @@ public sealed record DuplicateScanRequest(
     string? ModsRoot = null,
     IReadOnlyCollection<string>? IncludedExtensions = null)
 {
+    public ScanDiscovery? Discovery { get; init; }
     public DuplicateHashConcurrency HashConcurrency { get; init; }
     public IStorageProfile? StorageProfile { get; init; }
     public Action<Diagnostics.ScanConcurrencyDecision>? ConcurrencyDecided { get; init; }
