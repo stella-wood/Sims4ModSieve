@@ -85,7 +85,7 @@ public sealed class PackageConflictScanner(
                     PackageConflictScanPhase.Discovering,
                     message,
                     DiscoveredPackageCount: count)),
-            cancellationToken, health: health);
+            cancellationToken, health: health, discovery: request.Discovery);
         var healthDiscovery = health?.Snapshot();
         Dictionary<string, DiscoveredFile> modsFiles = new(PathRules.Comparer);
         var modsComplete = false;

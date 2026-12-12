@@ -11,6 +11,7 @@ public sealed record DuplicateRunInput(
     public DuplicateHashConcurrency HashConcurrency { get; init; }
     internal WindowsStorageProfile? StorageProfile { get; init; }
     internal IStableFileHasher? FileHasher { get; init; }
+    internal ScanDiscovery? Discovery { get; init; }
     internal ScanCoverage? Coverage { get; init; }
     internal Action<string>? ObserveFile { get; init; }
 }
@@ -49,6 +50,7 @@ public sealed class DuplicateRunService(DuplicateScanner scanner) : IDuplicateRu
             {
                 HashConcurrency = input.HashConcurrency,
                 StorageProfile = input.StorageProfile ?? new WindowsStorageProfile(),
+                Discovery = input.Discovery,
                 Coverage = input.Coverage,
                 ObserveFile = input.ObserveFile,
             },

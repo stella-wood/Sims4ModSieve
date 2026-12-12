@@ -104,12 +104,13 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
         }
         else
         {
+            using var discovery = command == "scan-conflicts" ? new ScanDiscovery() : null;
             PackageConflictScanReport? packages = null;
             ResourceContentComparisonReport? contents = null;
             if (command == "scan-conflicts")
             {
                 packages = await new PackageConflictScanner(fileSystem, LlamaLogicPackageIndexReader.CreateDefault())
-                    .ScanAsync(new(scanSources) { Options = snapshot }, cancellationToken);
+                    .ScanAsync(new(scanSources) { Options = snapshot, Discovery = discovery }, cancellationToken);
                 contents = await new ResourceContentComparer(resourceHasher ?? DbpfResourceContentHasher.CreateDefault())
                     .CompareAsync(new(packages.Candidates) { Options = snapshot }, cancellationToken);
             }
@@ -117,6 +118,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             var scripts = await new ScriptModuleScanner(fileSystem)
                 .ScanAsync(new(scanSources)
                 {
+                    Discovery = discovery,
                     Coverage = command == "scan-scripts" ? coverage : null,
                     ObserveFile = command == "scan-scripts" ? observeFile : null,
                 }, cancellationToken: cancellationToken);
@@ -133,6 +135,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
                 var scannedHashes = new Dictionary<string, StableFileHash>(StringComparer.OrdinalIgnoreCase);
                 var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]) with
                 {
+                    Discovery = discovery,
                     ObserveHash = scannedHashes.Add,
                 }, cancellationToken);
                 hashedFileCount = report.HashedFileCount;
