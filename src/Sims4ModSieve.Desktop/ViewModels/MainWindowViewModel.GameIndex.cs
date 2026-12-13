@@ -13,6 +13,7 @@ public sealed partial class MainWindowViewModel
     private readonly GameResourceIndex? gameResourceIndex;
     private readonly IPackageIndexReader? gameIndexReader;
     private bool useGameBaseInfo = true;
+    private bool? pendingUseGameBaseInfo;
     private string? savedGameRoot;
     private GameIndexStatus? gameIndexStatus;
     private string? gameIndexProgress;
@@ -23,10 +24,11 @@ public sealed partial class MainWindowViewModel
 
     public bool UseGameBaseInfo
     {
-        get => useGameBaseInfo;
+        get => pendingUseGameBaseInfo ?? useGameBaseInfo;
         set
         {
-            if (value == useGameBaseInfo || IsBusy) return;
+            if (value == (pendingUseGameBaseInfo ?? useGameBaseInfo) || IsBusy) return;
+            pendingUseGameBaseInfo = value;
             PendingSettingChange = ObserveSettingChangeAsync(SaveGameBaseInfoAsync(value));
         }
     }
@@ -34,13 +36,21 @@ public sealed partial class MainWindowViewModel
     private async Task SaveGameBaseInfoAsync(bool value)
     {
         GameIndexFeedback = string.Empty;
-        if (await TryUpdateSettingsAsync(settings => settings with { UseGameBaseInfo = value, Sources = [] }))
-            RefreshGameIndexStatus();
-        else
+        try
         {
-            GameIndexFeedback = SettingsFeedback;
-            SettingsFeedback = string.Empty;
-            OnPropertyChanged(nameof(UseGameBaseInfo));
+            if (await TryUpdateSettingsAsync(settings => settings with { UseGameBaseInfo = value, Sources = [] }))
+                RefreshGameIndexStatus();
+            else
+            {
+                GameIndexFeedback = SettingsFeedback;
+                SettingsFeedback = string.Empty;
+                if (pendingUseGameBaseInfo == value) pendingUseGameBaseInfo = null;
+                OnPropertyChanged(nameof(UseGameBaseInfo));
+            }
+        }
+        finally
+        {
+            if (pendingUseGameBaseInfo == value) pendingUseGameBaseInfo = null;
         }
     }
 

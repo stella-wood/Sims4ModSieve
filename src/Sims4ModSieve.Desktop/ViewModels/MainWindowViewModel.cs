@@ -33,6 +33,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool isScannerVisible;
     private bool isConflictVisible;
     private bool isBusy;
+    private int activeSettingsSaves;
+    private Task settingsSaveQueue = Task.CompletedTask;
     private bool isProgressIndeterminate;
     private string? modsRoot;
     private bool isModsRootAvailable;
@@ -224,6 +226,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             RefreshCommands();
         }
     }
+
+    public bool IsSavingSettings => activeSettingsSaves > 0;
 
     public bool IsProgressIndeterminate
     {
@@ -942,10 +946,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task<bool> TryUpdateSettingsAsync(Func<DuplicateSettings, DuplicateSettings> update)
     {
-        var ownsBusy = !IsBusy;
-        if (ownsBusy) IsBusy = true;
+        var previous = settingsSaveQueue;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        settingsSaveQueue = gate.Task;
+        // 轻量配置保存走独立串行状态，避免触发全局 IsBusy 让整页导航和按钮短暂闪灰。
+        var wasSaving = activeSettingsSaves > 0;
+        activeSettingsSaves++;
+        if (!wasSaving) OnPropertyChanged(nameof(IsSavingSettings));
         try
         {
+            await previous;
             var current = new DuplicateSettings(ModsRoot, [], TrayRoot)
             {
                 HashConcurrency = DuplicateHashConcurrency, UseGameBaseInfo = UseGameBaseInfo, GameRoot = savedGameRoot,
@@ -970,7 +980,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            if (ownsBusy) IsBusy = false;
+            activeSettingsSaves--;
+            if (activeSettingsSaves == 0) OnPropertyChanged(nameof(IsSavingSettings));
+            gate.TrySetResult();
         }
     }
 

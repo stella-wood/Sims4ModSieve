@@ -18,6 +18,7 @@ public sealed partial class MainWindowViewModel
     private string settingsSection = "folders";
     private string? trayRoot;
     private DuplicateHashConcurrency duplicateHashConcurrency;
+    private DuplicateHashConcurrency? pendingHashConcurrency;
     private string settingsFeedback = string.Empty;
     private string modsFolderFeedback = string.Empty;
     private string trayFolderFeedback = string.Empty;
@@ -92,10 +93,11 @@ public sealed partial class MainWindowViewModel
     public string SettingsFeedback { get => settingsFeedback; private set => SetProperty(ref settingsFeedback, value); }
     public DuplicateHashConcurrency DuplicateHashConcurrency
     {
-        get => duplicateHashConcurrency;
+        get => pendingHashConcurrency ?? duplicateHashConcurrency;
         set
         {
-            if (value == duplicateHashConcurrency || IsBusy || !Enum.IsDefined(value)) return;
+            if (value == (pendingHashConcurrency ?? duplicateHashConcurrency) || IsBusy || !Enum.IsDefined(value)) return;
+            pendingHashConcurrency = value;
             PendingSettingChange = ObserveSettingChangeAsync(SaveConcurrencyAsync(value));
         }
     }
@@ -113,8 +115,18 @@ public sealed partial class MainWindowViewModel
 
     private async Task SaveConcurrencyAsync(DuplicateHashConcurrency value)
     {
-        if (!await TryUpdateSettingsAsync(settings => settings with { HashConcurrency = value, Sources = [] }))
-            OnPropertyChanged(nameof(DuplicateHashConcurrency));
+        try
+        {
+            if (!await TryUpdateSettingsAsync(settings => settings with { HashConcurrency = value, Sources = [] }))
+            {
+                if (pendingHashConcurrency == value) pendingHashConcurrency = null;
+                OnPropertyChanged(nameof(DuplicateHashConcurrency));
+            }
+        }
+        finally
+        {
+            if (pendingHashConcurrency == value) pendingHashConcurrency = null;
+        }
     }
 
     public string ModsFolderFeedback { get => modsFolderFeedback; private set => SetProperty(ref modsFolderFeedback, value); }

@@ -61,12 +61,12 @@ public partial class MainWindow : Window
         viewModel.UpdateRestartRequested += RestartForUpdate;
         Closing += (_, eventArgs) =>
         {
-            if (!viewModel.IsBusy) return;
+            if (!viewModel.IsBusy && !viewModel.IsSavingSettings) return;
             eventArgs.Cancel = true;
             if (closingAfterWork is not null) return;
             closingAfterWork = viewModel;
             viewModel.PropertyChanged += CloseAfterWork;
-            viewModel.CancelActiveScan();
+            if (viewModel.IsBusy) viewModel.CancelActiveScan();
         };
         viewModel.DuplicateGroupLocationRequested += LocateDuplicateGroup;
         viewModel.DuplicateViewportCaptureRequested += CaptureDuplicateViewport;
@@ -103,7 +103,8 @@ public partial class MainWindow : Window
 
     private void CloseAfterWork(object? sender, PropertyChangedEventArgs eventArgs)
     {
-        if (eventArgs.PropertyName != nameof(MainWindowViewModel.IsBusy) || closingAfterWork?.IsBusy != false) return;
+        if (eventArgs.PropertyName is not (nameof(MainWindowViewModel.IsBusy) or nameof(MainWindowViewModel.IsSavingSettings))
+            || closingAfterWork is not { IsBusy: false, IsSavingSettings: false }) return;
         closingAfterWork.PropertyChanged -= CloseAfterWork;
         closingAfterWork = null;
         Dispatcher.BeginInvoke(Close);

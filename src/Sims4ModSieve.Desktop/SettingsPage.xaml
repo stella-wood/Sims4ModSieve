@@ -15,7 +15,6 @@
         <Thickness x:Key="SettingsGroupRowInset">0,16,0,16</Thickness>
         <Thickness x:Key="SettingsGroupHeadingGap">0,15,0,0</Thickness>
         <Thickness x:Key="SettingsRowActionGap">8,0,0,0</Thickness>
-        <Thickness x:Key="SettingsFolderSearchTopGap">0,10,0,0</Thickness>
         <sys:Double x:Key="GameInstallPathMaxWidth">232</sys:Double>
         <Geometry x:Key="SettingsInfoGlyph">F0 M7,0 A7,7 0 1 1 7,14 A7,7 0 1 1 7,0 Z M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 Z M6.4,6 H7.6 V11 H6.4 Z M7,3 A0.7,0.7 0 1 1 7,4.4 A0.7,0.7 0 1 1 7,3 Z</Geometry>
         <sys:Double x:Key="GameInfoSwitchWidth">36</sys:Double>
@@ -87,9 +86,6 @@
                                 <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
                                 <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource InkBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
                         </ControlTemplate.Triggers>
@@ -363,28 +359,6 @@
             <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
         </Style>
-        <DataTemplate x:Key="FolderCandidateTemplate">
-            <StackPanel Margin="0,8,0,0">
-                <TextBlock Text="{Binding Path}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Kind}" Value="Game">
-                                    <Setter Property="MaxWidth" Value="{StaticResource GameInstallPathMaxWidth}" />
-                                    <Setter Property="HorizontalAlignment" Value="Right" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <WrapPanel HorizontalAlignment="Right">
-                    <Button Content="使用此目录" Style="{StaticResource SettingsTextButton}" Margin="0,0,14,0"
-                            Command="{Binding DataContext.ApplyDefaultFolderCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                    <Button Content="取消" Style="{StaticResource SettingsTextButton}"
-                            Command="{Binding DataContext.CancelDefaultFolderCandidateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                </WrapPanel>
-            </StackPanel>
-        </DataTemplate>
         <Style x:Key="ManagedFileAction" TargetType="Button" BasedOn="{StaticResource SettingsTextButton}">
             <Setter Property="Padding" Value="0,4" />
             <Setter Property="FontSize" Value="12" />
@@ -590,47 +564,39 @@
                     <TextBlock Text="游戏文件夹" Style="{StaticResource SettingsGroupTitle}" Margin="0,0,0,15" />
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel>
-                            <Grid Margin="0,20,0,17">
+                            <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,3,18,0">
-                                    <TextBlock Text="默认 Mods 文件夹" Style="{StaticResource SettingsLabel}" />
-                                    <TextBlock Text="各检测共用的默认位置" Style="{StaticResource SettingsDescription}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding ModsRootDisplay}" ToolTip="{Binding ModsRoot}" Style="{StaticResource SettingsPath}" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button x:Name="OpenModsButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenModsFolderCommand}" />
-                                            <Button x:Name="ChangeDefaultModsButton" Content="更改" Style="{StaticResource SettingsButton}" Command="{Binding ChangeDefaultModsRootCommand}" />
-                                        </StackPanel>
-                                    </Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <TextBlock Text="默认 Mods 文件夹" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding ModsRootDisplay}" ToolTip="{Binding ModsRoot}" Style="{StaticResource SettingsPath}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="OpenModsButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenModsFolderCommand}" />
+                                        <Button x:Name="ChangeDefaultModsButton" Content="更改" Style="{StaticResource SettingsButton}" Command="{Binding ChangeDefaultModsRootCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Grid.Row="1" Grid.Column="1">
                                     <TextBlock Text="文件夹不可访问" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasModsRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <Button x:Name="FindModsButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Margin="0,10,0,0" Command="{Binding FindDefaultFolderCommand}" CommandParameter="Mods" />
                                     <TextBlock Text="{Binding ModsFolderFeedback}" Style="{StaticResource SettingsFeedback}" />
-                                    <ContentControl Content="{Binding FolderCandidate}" ContentTemplate="{StaticResource FolderCandidateTemplate}" Visibility="{Binding HasModsFolderCandidate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </StackPanel>
                             </Grid>
                             <Border Style="{StaticResource SettingsGroupDivider}" />
-                            <Grid Margin="0,20,0,17">
+                            <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,3,18,0">
-                                    <TextBlock Text="Tray 文件夹" Style="{StaticResource SettingsLabel}" />
-                                    <TextBlock Text="用于检查Tray缺少的 CC 或资料片" Style="{StaticResource SettingsDescription}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding TrayRootDisplay}" ToolTip="{Binding TrayRoot}" Style="{StaticResource SettingsPath}" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button x:Name="OpenTrayButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenTrayFolderCommand}" Visibility="{Binding HasTrayRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                            <Button x:Name="ChangeTrayButton" Content="{Binding TrayRootActionText}" Style="{StaticResource SettingsButton}" Command="{Binding ChangeTrayRootCommand}" />
-                                        </StackPanel>
-                                    </Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <TextBlock Text="Tray 文件夹" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding TrayRootDisplay}" ToolTip="{Binding TrayRoot}" Style="{StaticResource SettingsPath}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="OpenTrayButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenTrayFolderCommand}" Visibility="{Binding HasTrayRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Button x:Name="ChangeTrayButton" Content="{Binding TrayRootActionText}" Style="{StaticResource SettingsButton}" Command="{Binding ChangeTrayRootCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Grid.Row="1" Grid.Column="1">
                                     <TextBlock Text="文件夹不可访问" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasTrayRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <Button x:Name="FindTrayButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Margin="0,10,0,0" Command="{Binding FindDefaultFolderCommand}" CommandParameter="Tray" />
                                     <TextBlock Text="{Binding TrayFolderFeedback}" Style="{StaticResource SettingsFeedback}" />
-                                    <ContentControl Content="{Binding FolderCandidate}" ContentTemplate="{StaticResource FolderCandidateTemplate}" Visibility="{Binding HasTrayFolderCandidate, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -659,29 +625,22 @@
                             <Border Style="{StaticResource SettingsGroupDivider}" />
                             <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="游戏安装位置" Style="{StaticResource SettingsLabel}" VerticalAlignment="Top" />
-                                <StackPanel Grid.Column="1">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="GameInstallPath" Text="{Binding GameInstallRootDisplay}" ToolTip="{Binding GameInstallRoot}"
-                                                   Style="{StaticResource SettingsPath}" MaxWidth="{StaticResource GameInstallPathMaxWidth}" />
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button x:Name="OpenGameLocationButton" Content="打开文件夹" Style="{StaticResource SettingsButton}"
-                                                    AutomationProperties.Name="打开游戏文件夹" Command="{Binding OpenGameFolderCommand}"
-                                                    Visibility="{Binding HasGameInstallRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                            <Button x:Name="ChooseGameLocationButton" Content="{Binding ChooseGameRootText}" Style="{StaticResource SettingsButton}"
-                                                    Margin="{StaticResource SettingsRowActionGap}" AutomationProperties.Name="选择游戏安装位置"
-                                                    Command="{Binding ChooseGameRootCommand}" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Button x:Name="FindGameLocationButton" Content="重新查找默认目录" Style="{StaticResource SettingsTextButton}"
-                                            HorizontalAlignment="Right" Margin="{StaticResource SettingsFolderSearchTopGap}"
-                                            AutomationProperties.Name="重新查找默认游戏安装位置"
-                                            Command="{Binding FindDefaultFolderCommand}" CommandParameter="Game" />
-                                    <TextBlock Text="{Binding GameIndexFeedback}" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" />
-                                    <ContentControl x:Name="GameFolderCandidate" Content="{Binding FolderCandidate}" ContentTemplate="{StaticResource FolderCandidateTemplate}"
-                                                    Visibility="{Binding HasGameFolderCandidate, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                </StackPanel>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <TextBlock Text="Sims 4 安装目录" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="GameInstallPath" Text="{Binding GameInstallRootDisplay}" ToolTip="{Binding GameInstallRoot}"
+                                               Style="{StaticResource SettingsPath}" MaxWidth="{StaticResource GameInstallPathMaxWidth}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="OpenGameLocationButton" Content="打开文件夹" Style="{StaticResource SettingsButton}"
+                                                AutomationProperties.Name="打开游戏文件夹" Command="{Binding OpenGameFolderCommand}"
+                                                Visibility="{Binding HasGameInstallRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Button x:Name="ChooseGameLocationButton" Content="{Binding ChooseGameRootText}" Style="{StaticResource SettingsButton}"
+                                                Margin="{StaticResource SettingsRowActionGap}" AutomationProperties.Name="选择 Sims 4 安装目录"
+                                                Command="{Binding ChooseGameRootCommand}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding GameIndexFeedback}" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" />
                             </Grid>
                         </StackPanel>
                     </Border>
