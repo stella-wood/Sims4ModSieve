@@ -478,7 +478,8 @@
         <Setter.Value>
             <ControlTemplate TargetType="local:CheckScopeCard">
                 <ListBox x:Name="ConflictSourcesList" ItemsSource="{Binding Sources, RelativeSource={RelativeSource TemplatedParent}}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto" Style="{StaticResource VirtualListBoxStyle}">
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel"
+                         Style="{StaticResource VirtualListBoxStyle}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border x:Name="ScopeItemSurface" Padding="{StaticResource HealthScopeCustomItemPadding}"

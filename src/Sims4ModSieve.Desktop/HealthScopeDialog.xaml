@@ -6,10 +6,11 @@
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource SurfaceBrush}">
     <Border Background="{StaticResource SurfaceBrush}" Padding="{StaticResource HealthScopePadding}">
         <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <local:CheckScopeCard VerticalAlignment="Stretch" Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <TextBlock x:Name="ScopeTitle" Text="检查范围" FontSize="{StaticResource FontSizeSectionTitle}" FontWeight="Normal" Foreground="{StaticResource InkBrush}" Margin="{StaticResource HealthScopeRowMargin}" />
+            <local:CheckScopeCard Grid.Row="1" VerticalAlignment="Stretch" Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
                 ChangeRootCommand="{Binding ChangeRootCommand}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" ChangePathCommand="{Binding ChangePathCommand}" CanChangePaths="True" />
-            <Grid Grid.Row="1" Margin="{StaticResource HealthScopeFooterMargin}">
+            <Grid Grid.Row="2" Margin="{StaticResource HealthScopeFooterMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <Button Content="＋ 添加" Command="{Binding AddCommand}" Style="{StaticResource HealthScopeAddButtonStyle}" HorizontalAlignment="Left" AutomationProperties.Name="添加检查文件夹" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
