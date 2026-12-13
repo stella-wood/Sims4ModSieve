@@ -571,6 +571,67 @@ public sealed class HealthCheckTests
     });
 
     [TestMethod]
+    public Task HealthScopeDialogShowsTitleScrollsByPixelAndUsesLeafFolderName() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        using var extraRoot = new TempDirectory();
+        var tray = Path.Combine(fixture.Root, "Tray");
+        Directory.CreateDirectory(tray);
+        var model = new MainWindowViewModel(fixture.Duplicates, new FolderPicker(),
+            new SettingsStore(new(fixture.Root, []) { TrayRoot = tray }),
+            packageConflictScanner: fixture.Packages, scriptModuleScanner: fixture.Scripts,
+            resourceContentComparer: fixture.Comparer, modDisableService: fixture.Disabled);
+        var dialog = new HealthScopeDialog(model);
+        dialog.Show();
+        try
+        {
+            await WpfTestHost.LayoutAsync(dialog);
+            var title = Descendants<TextBlock>(dialog).Single(block => block.Name == "ScopeTitle");
+            Assert.IsTrue(title.IsVisible);
+            Assert.AreEqual("检查范围", title.Text);
+
+            var list = Descendants<ListBox>(dialog).Single(control => control.Name == "ConflictSourcesList");
+            Assert.AreEqual(ScrollUnit.Pixel, VirtualizingPanel.GetScrollUnit(list));
+            Assert.IsTrue(title.TranslatePoint(new Point(0, title.ActualHeight), dialog).Y <= list.TranslatePoint(new Point(0, 0), dialog).Y + 1,
+                "「检查范围」标题应位于来源列表上方");
+
+            var draft = (HealthScopeDraft)dialog.DataContext;
+            var mods = draft.Sources.Single(source => source.Kind == "Mods");
+            var traySource = draft.Sources.Single(source => source.Kind == "Tray");
+            Assert.AreEqual("Mods", mods.Name);
+            Assert.AreEqual("Tray", traySource.Name);
+
+            var renamedTarget = extraRoot.CreateDirectory(Path.Combine("分层目录", "换名后的皮肤"));
+            var firstExtraPath = extraRoot.CreateDirectory(Path.Combine("分类A", "头发合集")) + Path.DirectorySeparatorChar;
+            var firstExtra = new HealthScopeSource("其他文件夹", firstExtraPath, true);
+            draft.Sources.Add(firstExtra);
+            for (var index = 1; index <= 14; index++)
+                draft.Sources.Add(new("其他文件夹", extraRoot.CreateDirectory(Path.Combine("测试分组", $"额外目录-{index:D2}")), true));
+            await WpfTestHost.LayoutAsync(dialog);
+
+            Assert.AreEqual("头发合集", firstExtra.Name);
+            Assert.IsTrue(Descendants<TextBlock>(list).Any(block => block.Text == "头发合集"), "添加的其他文件夹应显示最后一层文件夹名");
+            Assert.IsFalse(Descendants<TextBlock>(list).Any(block => block.Text == "其他文件夹"), "不应再显示固定文案“其他文件夹”");
+
+            firstExtra.Path = renamedTarget;
+            await WpfTestHost.LayoutAsync(dialog);
+            Assert.AreEqual("换名后的皮肤", firstExtra.Name);
+            Assert.IsTrue(Descendants<TextBlock>(list).Any(block => block.Text == "换名后的皮肤"), "更改其他文件夹路径后应刷新显示名称");
+
+            var viewer = Descendants<ScrollViewer>(list).Single();
+            Assert.IsTrue(viewer.ScrollableHeight > 0, "来源较多时应出现纵向滚动");
+            var firstItem = Descendants<ListBoxItem>(list).First();
+            var partialPixelOffset = Math.Min(12d, firstItem.ActualHeight / 3d);
+            viewer.ScrollToVerticalOffset(partialPixelOffset);
+            await WpfTestHost.LayoutAsync(dialog);
+            Assert.AreEqual(partialPixelOffset, viewer.VerticalOffset, 1.5, "按像素滚动应支持小于单行高度的偏移量");
+            Assert.IsTrue(title.IsVisible, "列表滚动时标题应固定可见");
+            Save(dialog, "after-04-scope-dialog-scrollable.png");
+        }
+        finally { if (dialog.IsVisible) dialog.Close(); }
+    });
+
+    [TestMethod]
     public Task HealthSelectionBarKeepsFixedHeightAcrossMultiSelectAndPlacesToggleAtBottomLeft() => WpfTestHost.RunAsync(async () =>
     {
         using var fixture = new Fixture();

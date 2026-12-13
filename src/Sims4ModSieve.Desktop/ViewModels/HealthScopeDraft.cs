@@ -18,17 +18,25 @@ internal sealed class HealthScopeSource(string kind, string? path, bool enabled)
         {
             if (!SetProperty(ref path, value)) return;
             if (Kind == "Mods") IsEnabled = true;
-            OnPropertiesChanged(nameof(DisplayPath), nameof(AvailabilityText), nameof(HasAvailabilityWarning), nameof(CanRemove));
+            OnPropertiesChanged(nameof(Name), nameof(DisplayPath), nameof(AvailabilityText), nameof(HasAvailabilityWarning), nameof(CanRemove));
         }
     }
     public string DisplayPath => Path ?? "未设置";
     public bool IsEnabled { get => enabled; set => SetProperty(ref enabled, value); }
-    public string Name => Kind;
+    public string Name => IsFixed ? Kind : GetFolderDisplayName(Path, Kind);
     public bool IsFixed => Kind is "Mods" or "Tray";
     public bool CanToggle => !IsFixed;
     public bool HasAvailabilityWarning => AvailabilityText.Length > 0;
     public bool CanRemove => !IsFixed && Path is not null;
     public string AvailabilityText => Path is not null && !Directory.Exists(Path) ? "不可访问" : "";
+
+    private static string GetFolderDisplayName(string? folderPath, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath)) return fallback;
+        var trimmed = folderPath.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+        var leaf = System.IO.Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(leaf) ? (trimmed.Length > 0 ? trimmed : folderPath) : leaf;
+    }
 }
 
 internal sealed class HealthScopeDraft : ObservableObject
