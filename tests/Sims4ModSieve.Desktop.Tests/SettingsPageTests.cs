@@ -96,9 +96,16 @@ public sealed class SettingsPageTests
             var choose = (Button)page.FindName("ChooseGameLocationButton");
             var status = (Button)page.FindName("GameSnapshotInfo");
             var path = (TextBlock)page.FindName("GameInstallPath");
-            var find = (Button)page.FindName("FindGameLocationButton");
             var open = (Button)page.FindName("OpenGameLocationButton");
-            var candidate = (ContentControl)page.FindName("GameFolderCandidate");
+            Assert.IsNull(page.FindName("FindModsButton"));
+            Assert.IsNull(page.FindName("FindTrayButton"));
+            Assert.IsNull(page.FindName("FindGameLocationButton"));
+            Assert.IsNull(page.FindName("GameFolderCandidate"));
+            var visibleTexts = Descendants<TextBlock>(page).Where(text => text.IsVisible).Select(text => text.Text).ToArray();
+            CollectionAssert.Contains(visibleTexts, "Sims 4 安装目录");
+            CollectionAssert.DoesNotContain(visibleTexts, "游戏安装位置");
+            CollectionAssert.DoesNotContain(visibleTexts, "各检测共用的默认位置");
+            CollectionAssert.DoesNotContain(visibleTexts, "用于检查Tray缺少的 CC 或资料片");
             Assert.AreEqual(true, toggle.IsChecked);
             Assert.AreEqual("使用游戏本体信息", new ToggleButtonAutomationPeer(toggle).GetName());
             Assert.AreEqual(TextTrimming.CharacterEllipsis, path.TextTrimming);
@@ -108,7 +115,6 @@ public sealed class SettingsPageTests
 
             AssertHitRectangle(toggle);
             AssertHitRectangle(choose);
-            AssertHitRectangle(find);
             AssertHitRectangle(status);
             AssertHitRectangle(open);
             Assert.IsNull(page.FindName("ReadGameIndexButton"));
@@ -128,23 +134,6 @@ public sealed class SettingsPageTests
 
             open.Command.Execute(null);
             CollectionAssert.AreEqual(new[] { root }, openedFolders.ToArray());
-            var alternate = files.Folder("Another installation with a long path", "Data");
-            defaultRoot = Path.GetDirectoryName(alternate);
-            find.Command.Execute(find.CommandParameter);
-            await WpfTestHost.LayoutAsync(window);
-            Assert.IsTrue(candidate.IsVisible);
-            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
-            var candidatePath = Descendants<TextBlock>(candidate).Single(text => Equals(text.ToolTip, defaultRoot));
-            Assert.AreEqual(TextTrimming.CharacterEllipsis, candidatePath.TextTrimming);
-            model.CancelDefaultFolderCandidateCommand.Execute(null);
-            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
-            find.Command.Execute(find.CommandParameter);
-            await model.ApplyDefaultFolderCandidateCommand.ExecuteAsync();
-            Assert.AreEqual(defaultRoot, files.Store.Load()!.GameRoot);
-            defaultRoot = root;
-            find.Command.Execute(find.CommandParameter);
-            await model.ApplyDefaultFolderCandidateCommand.ExecuteAsync();
-            Assert.AreEqual(root, files.Store.Load()!.GameRoot);
 
             model.OpenConflictCommand.Execute(null);
             model.OpenConflictSectionCommand.Execute("health");
@@ -391,8 +380,9 @@ public sealed class SettingsPageTests
         {
             await locked.Task.WaitAsync(TimeSpan.FromSeconds(10));
             model.DuplicateHashConcurrency = DuplicateHashConcurrency.Four;
-            Assert.IsTrue(model.IsBusy);
-            Assert.IsFalse(model.ChangeModsRootCommand.CanExecute(null));
+            Assert.IsTrue(model.IsSavingSettings);
+            Assert.IsFalse(model.IsBusy);
+            Assert.IsTrue(model.ChangeModsRootCommand.CanExecute(null));
             window.Close();
             Assert.IsFalse(closed.Task.IsCompleted);
         }
@@ -406,6 +396,65 @@ public sealed class SettingsPageTests
         var saved = files.Store.Load()!;
         Assert.AreEqual(tray, saved.TrayRoot);
         Assert.AreEqual(DuplicateHashConcurrency.Four, saved.HashConcurrency);
+    });
+
+    [TestMethod]
+    public Task TogglingGameBaseInfoKeepsPageInteractiveWithoutBusyFlashAndSerializesRapidToggles() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        files.Store.Save(new(files.Folder("Mods"), []));
+        var model = files.Model();
+        var window = new MainWindow(model) { Width = 1180, Height = 780 };
+        WpfTestHost.ShowOffScreen(window);
+        using var release = new ManualResetEventSlim();
+        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writer = Task.Run(() => files.Store.Update(settings =>
+        {
+            locked.SetResult();
+            Assert.IsTrue(release.Wait(TimeSpan.FromSeconds(10)));
+            return settings;
+        }));
+        var busyTriggered = false;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.IsBusy) && model.IsBusy) busyTriggered = true;
+        };
+        try
+        {
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<SettingsPage>(window).Single();
+            var toggle = (ToggleButton)page.FindName("UseGameInfoSwitch");
+            var changeMods = (Button)page.FindName("ChangeDefaultModsButton");
+            var provider = (IToggleProvider)new ToggleButtonAutomationPeer(toggle).GetPattern(PatternInterface.Toggle)!;
+
+            await locked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            toggle.Focus();
+            provider.Toggle();
+            await WpfTestHost.LayoutAsync(window);
+            SaveReview(window, "game-info-switch-off-focused.png");
+            Assert.IsTrue(model.IsSavingSettings);
+            Assert.IsFalse(model.IsBusy);
+            Assert.IsTrue(toggle.IsEnabled);
+            Assert.IsTrue(changeMods.IsEnabled);
+
+            provider.Toggle();
+            release.Set();
+            await writer;
+            await model.PendingSettingChange.WaitAsync(TimeSpan.FromSeconds(10));
+            await WpfTestHost.LayoutAsync(window);
+
+            Assert.IsFalse(busyTriggered);
+            Assert.IsFalse(model.IsSavingSettings);
+            Assert.IsTrue(model.UseGameBaseInfo);
+            Assert.IsTrue(files.Store.Load()!.UseGameBaseInfo);
+        }
+        finally
+        {
+            release.Set();
+            await writer;
+            window.Close();
+        }
     });
 
     [TestMethod]
@@ -811,14 +860,8 @@ public sealed class SettingsPageTests
         PressSpace((Button)page.FindName("OpenTrayButton"));
         CollectionAssert.AreEqual(new[] { tray }, targets);
         SaveReview(window, "folders-tray-configured-920x640.png");
-        PressSpace((Button)page.FindName("FindModsButton"));
-        await WpfTestHost.LayoutAsync(window);
-        Assert.IsTrue(model.HasModsFolderCandidate);
-        var useCandidate = Descendants<Button>(page).Single(button => button.IsVisible && Equals(button.Content, "使用此目录"));
-        AssertHitRectangle(useCandidate);
-        SaveReview(window, "folders-candidate-920x640.png");
-        PressSpace(Descendants<Button>(page).Single(button => button.IsVisible && Equals(button.Content, "取消")));
-        Assert.IsNull(model.FolderCandidate);
+        Assert.IsNull(page.FindName("FindModsButton"));
+        Assert.IsNull(page.FindName("FindTrayButton"));
         Directory.Delete(mods);
         model.GoHomeCommand.Execute(null);
         model.OpenSettingsCommand.Execute(null);
