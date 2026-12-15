@@ -474,6 +474,51 @@ public sealed class GuardDetectionTests
         repository.Write("tests/Probe.cs", source);
     }
 
+    [TestMethod]
+    [DataRow("见[说明](docs/architecture/a.md#x)。", 1)]
+    [DataRow("见[说明](./docs/a.md)。", 1)]
+    [DataRow("见[说明](CHANGELOG.md)。", 1)]
+    [DataRow("[说明]: docs/a.md", 1)]
+    [DataRow("字段见 docs/architecture/a.md。", 1)]
+    [DataRow("规则写在 `docs/release/b.md` 里。", 1)]
+    [DataRow("参见 CONTEXT.md。", 1)]
+    [DataRow("见[说明](https://github.com/stella-wood/Sims4ModSieve/blob/main/docs/a.md#x)。", 1)]
+    [DataRow("见 https://github.com/stella-wood/Sims4ModSieve/tree/main/docs 。", 1)]
+    [DataRow("见[说明](https://GitHub.com/Stella-Wood/Sims4ModSieve/wiki)。", 1)]
+    public void AiGuideGuardRejectsRelativeDocumentPaths(string line, int count)
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("AI-GUIDE.md", "# 指南\n\n" + line + "\n");
+        var findings = AiGuideGuard.Scan(repository.Root);
+        Assert.HasCount(count, findings, string.Join(Environment.NewLine, findings));
+        Assert.AreEqual(3, findings[0].Line);
+        Assert.AreEqual("B9", findings[0].Rule);
+    }
+
+    [TestMethod]
+    public void AiGuideGuardAllowsThirdPartyPagesAndTheGuideItself()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("AI-GUIDE.md", """
+            # 指南
+
+            [MCCC 排查说明](https://deaderpool-mccc.com/troubleshooting)
+            别家仓库的文档 https://github.com/someone/tool/blob/main/docs/b.md 不算本仓库。
+            [联系](mailto:someone@example.com)
+            安装目录里有 AI-GUIDE.md，`guide` 命令输出同一份内容。
+            程序在 `%LOCALAPPDATA%\Programs\Sims4ModSieve\Sims4ModSieve.Cli.exe`。
+            """);
+        Assert.IsEmpty(AiGuideGuard.Scan(repository.Root));
+    }
+
+    [TestMethod]
+    public void AiGuideGuardIgnoresOtherMarkdownFiles()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("README.md", "见[说明](docs/a.md)。");
+        Assert.IsEmpty(AiGuideGuard.Scan(repository.Root));
+    }
+
     private sealed class TemporaryRepository : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "Sims4ModSieve-RepositoryGuards-" + Guid.NewGuid().ToString("N"));

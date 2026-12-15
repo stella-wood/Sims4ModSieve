@@ -30,6 +30,9 @@ public sealed class RepositoryGuardTests
     [TestMethod]
     public void B8_GoldenPathTestsExistAndCannotBeSkipped() => Check("B8");
 
+    [TestMethod]
+    public void B9_AiGuideHasNoRepositoryDocuments() => Check("B9");
+
     internal static List<GuardFinding> Scan(string root, string rule) => rule switch
     {
         "B1" => DependencyBoundaryGuard.Scan(root),
@@ -38,6 +41,7 @@ public sealed class RepositoryGuardTests
         "B5" => MarkdownLinkGuard.Scan(root),
         "B6" => ThemeResourceGuard.Scan(root),
         "B8" => GoldenPathGuard.Scan(root),
+        "B9" => AiGuideGuard.Scan(root),
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 

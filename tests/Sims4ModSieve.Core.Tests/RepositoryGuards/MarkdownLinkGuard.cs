@@ -6,7 +6,7 @@ namespace Sims4ModSieve.Core.Tests.RepositoryGuards;
 
 internal static class MarkdownLinkGuard
 {
-    private sealed record Link(int Offset, string Target);
+    internal sealed record Link(int Offset, string Target);
 
     public static List<GuardFinding> Scan(string root)
     {
@@ -64,7 +64,7 @@ internal static class MarkdownLinkGuard
         return findings;
     }
 
-    private static IEnumerable<Link> Links(string text)
+    internal static IEnumerable<Link> Links(string text)
     {
         var masked = MaskCode(text, inline: true);
         var definitions = new Dictionary<string, Link>(StringComparer.OrdinalIgnoreCase);
