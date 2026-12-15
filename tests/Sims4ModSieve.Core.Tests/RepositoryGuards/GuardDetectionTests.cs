@@ -482,6 +482,9 @@ public sealed class GuardDetectionTests
     [DataRow("字段见 docs/architecture/a.md。", 1)]
     [DataRow("规则写在 `docs/release/b.md` 里。", 1)]
     [DataRow("参见 CONTEXT.md。", 1)]
+    [DataRow("见[说明](https://github.com/stella-wood/Sims4ModSieve/blob/main/docs/a.md#x)。", 1)]
+    [DataRow("见 https://github.com/stella-wood/Sims4ModSieve/tree/main/docs 。", 1)]
+    [DataRow("见[说明](https://GitHub.com/Stella-Wood/Sims4ModSieve/wiki)。", 1)]
     public void AiGuideGuardRejectsRelativeDocumentPaths(string line, int count)
     {
         using var repository = new TemporaryRepository();
@@ -493,14 +496,14 @@ public sealed class GuardDetectionTests
     }
 
     [TestMethod]
-    public void AiGuideGuardAllowsFullUrlsAndTheGuideItself()
+    public void AiGuideGuardAllowsThirdPartyPagesAndTheGuideItself()
     {
         using var repository = new TemporaryRepository();
         repository.Write("AI-GUIDE.md", """
             # 指南
 
-            见[说明](https://github.com/stella-wood/Sims4ModSieve/blob/main/docs/architecture/a.md#x)。
-            裸网址 https://github.com/stella-wood/Sims4ModSieve/blob/main/docs/b.md 也可以。
+            [MCCC 排查说明](https://deaderpool-mccc.com/troubleshooting)
+            别家仓库的文档 https://github.com/someone/tool/blob/main/docs/b.md 不算本仓库。
             [联系](mailto:someone@example.com)
             安装目录里有 AI-GUIDE.md，`guide` 命令输出同一份内容。
             程序在 `%LOCALAPPDATA%\Programs\Sims4ModSieve\Sims4ModSieve.Cli.exe`。

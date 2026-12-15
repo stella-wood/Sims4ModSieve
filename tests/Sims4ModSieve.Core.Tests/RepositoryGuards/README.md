@@ -16,7 +16,7 @@ dotnet test tests/Sims4ModSieve.Core.Tests -c Release --no-restore --nologo -m:1
 | B6_ThemeStaticResourcesAreSelfContained | ThemeResourceGuard.cs | 扫描 Themes/*.xaml 的 StaticResource（含嵌套标记扩展与对象形式），键必须定义在本文件或其递归 MergedDictionaries 引用的文件中；不借用 App 或兄弟字典的资源。检查合并路径大小写、缺失文件和循环引用。 |
 | B7_XamlAvoidsSemiBold | XamlGuard.cs | 检查 XAML 属性、Setter 和属性元素里的 FontWeight，不允许 SemiBold/DemiBold。界面中文字体（等线、微软雅黑）没有半粗字面，WPF 会把 SemiBold 就近渲染成 Bold，导致满屏粗体；用 Normal，层级靠字号和颜色，确需强调用 Bold。FontFamily 里的「Bahnschrift SemiBold」是字体名，不算。 |
 | B8_GoldenPathTestsExistAndCannotBeSkipped | GoldenPathGuard.cs | 读取 eng/golden-paths.json 的 guardedBy，Roslyn 核对 tests/ 中真实的 TestClass/TestMethod，禁止方法及所属类的 Ignore、方法体（含表达式体）的 Assert.Inconclusive，识别别名与静态导入并检查条件编译各分支。ps1:用例名 对应 eng/*.ps1 中 Write-Host 输出的精确 PASS 用例名。 |
-| B9_AiGuideHasNoRelativeDocumentPaths | AiGuideGuard.cs | 只查仓库根目录的 AI-GUIDE.md。它随 CLI 嵌入、随安装包分发，读它的是玩家电脑上的 AI，没有仓库，所以链接目标必须是完整的 http(s) 或 mailto；正文（含行内代码）里也不许出现 docs/、src/、tests/、eng/ 开头的仓库路径或其他 .md 文件名，AI-GUIDE.md 自身除外。完整网址里的路径不算。需要引用的内容改成 https://github.com/stella-wood/Sims4ModSieve/blob/main/… 链接，或直接写进指南。 |
+| B9_AiGuideHasNoRepositoryDocuments | AiGuideGuard.cs | 只查仓库根目录的 AI-GUIDE.md。它随 CLI 嵌入、随安装包分发，读它的是玩家电脑上帮玩家查 mod 的 AI，开发文档跟它无关，它要知道的都得直接写在指南里。不许出现指向仓库内文档的相对链接，正文（含行内代码）里不许出现 docs/、src/、tests/、eng/ 开头的仓库路径或其他 .md 文件名（AI-GUIDE.md 自身除外），也不许出现本仓库（github.com/stella-wood/Sims4ModSieve）的任何网址。给玩家排查用的第三方网页可以保留。 |
 
 扫描排除隐藏目录、bin、obj、artifacts、TestResults、spikes 和目录符号链接，不读取凭据或构建产物。B5 仍会核对链接指向的文件是否存在；链接指向被排除的目录不代表自动豁免。外部 http(s) 链接不联网检查，代码块、行内代码和注释中的示例不算链接。其他非文件协议（例如 mailto）不检查目标；file 协议、本机绝对路径、仓库外路径均拒绝。
 

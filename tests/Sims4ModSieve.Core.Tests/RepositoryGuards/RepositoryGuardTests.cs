@@ -31,7 +31,7 @@ public sealed class RepositoryGuardTests
     public void B8_GoldenPathTestsExistAndCannotBeSkipped() => Check("B8");
 
     [TestMethod]
-    public void B9_AiGuideHasNoRelativeDocumentPaths() => Check("B9");
+    public void B9_AiGuideHasNoRepositoryDocuments() => Check("B9");
 
     internal static List<GuardFinding> Scan(string root, string rule) => rule switch
     {
