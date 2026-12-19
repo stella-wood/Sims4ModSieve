@@ -284,6 +284,9 @@
 <Thickness x:Key="HealthPathInset">0,0,12,0</Thickness>
 <Thickness x:Key="HealthRescanInset">12,0,0,0</Thickness>
 <Thickness x:Key="HealthRescanPadding">16,10</Thickness>
+<Thickness x:Key="HealthProgressStatusInset">0,0,0,16</Thickness>
+<sys:Double x:Key="HealthProgressHeight">7</sys:Double>
+<sys:Double x:Key="HealthProgressWidth">320</sys:Double>
 <Thickness x:Key="HealthStartInset">0,16,0,0</Thickness>
 <Thickness x:Key="HealthResultsListPadding">20,6,0,8</Thickness>
 <Thickness x:Key="HealthSelectionBarPadding">20,5,17,5</Thickness>

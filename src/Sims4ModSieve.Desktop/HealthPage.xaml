@@ -257,13 +257,26 @@
                             </ListBox.Resources>
                         </ListBox>
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowHealthPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="{Binding HealthPlaceholderText}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                            <TextBlock Text="{Binding HealthPlaceholderText}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" />
                             <Button x:Name="HealthStartButton" Content="开始检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
                                 Visibility="{Binding ShowHealthStart, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
-                                Foreground="{StaticResource AccentBrush}"
-                                Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
+                        <Grid HorizontalAlignment="Center" Width="{StaticResource HealthProgressWidth}"
+                              Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                       Margin="{StaticResource HealthProgressStatusInset}" Style="{StaticResource SectionTitleTextStyle}"
+                                       TextAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding ConflictWorkStatus, Mode=OneWay}" /><Run Text="{Binding ConflictWorkProgressText, Mode=OneWay}" /></TextBlock>
+                            <ProgressBar Grid.Row="1" Height="{StaticResource HealthProgressHeight}" AutomationProperties.Name="健康检查进度"
+                                         Maximum="{Binding ConflictWorkMaximum, Mode=OneWay}" Value="{Binding ConflictWorkCompleted, Mode=OneWay}"
+                                         IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" />
+                            <Button Grid.Row="2" Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}"
+                                    VerticalAlignment="Top" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                        </Grid>
                     </Grid>
                     <local:CheckSelectionBar x:Name="HealthSelectionBar" Style="{StaticResource HealthSelectionBarStyle}" Visibility="{Binding HasCompletedHealthScan, Converter={StaticResource BooleanToVisibilityConverter}}" Grid.Row="1" IsMultiSelect="{Binding IsHealthMultiSelect}"
                         DeleteCommand="{Binding DeleteSelectedHealthFilesCommand}" DisableCommand="{Binding DisableSelectedHealthFilesCommand}">
