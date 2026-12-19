@@ -12,6 +12,37 @@ namespace Sims4ModSieve.Core.Tests.Health;
 public sealed class HealthDiscoveryTests
 {
     [TestMethod]
+    public async Task OnlineOnlyUsesDiscoveryAttributesBeforeSkippingLinks()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.CreateDirectory("external");
+        var package = temp.WriteFile("external/a.package", "test");
+        var script = temp.WriteFile("external/b.TS4SCRIPT", "test");
+        var offline = temp.WriteFile("external/c.ts4script", "test");
+        var other = temp.WriteFile("external/d.zip", "test");
+        var folder = temp.CreateDirectory("external", "folder.package");
+        var fileSystem = new ObservedFileSystem();
+        fileSystem.Attributes[package] = (FileAttributes)0x400000;
+        fileSystem.Attributes[script] = (FileAttributes)0x40000 | FileAttributes.ReparsePoint;
+        fileSystem.Attributes[offline] = FileAttributes.Offline;
+        fileSystem.Attributes[other] = (FileAttributes)0x40000;
+        fileSystem.Attributes[folder] = FileAttributes.Directory | (FileAttributes)0x40000;
+        var reader = new FakePackageIndexReader().WithIndex("a.package", new ResourceKey(1, 2, 3));
+        var report = await new PackageConflictScanner(fileSystem, reader).ScanAsync(
+            new([new("external", source)]) { CollectHealthData = true });
+        fileSystem.Attributes.Clear();
+        var health = Analyze(report, temp.CreateDirectory("Mods"));
+        var online = health.Issues.Where(issue => issue.Kind == HealthIssueKind.OnlineOnlyFile).ToArray();
+        CollectionAssert.AreEquivalent(new[] { package, script }, online.Select(issue => issue.Path).ToArray());
+        Assert.IsTrue(online.All(issue => issue.Severity == HealthIssueSeverity.Risk
+            && issue.Group == HealthIssueGroup.Environment && issue.TargetKind == HealthTargetKind.Environment));
+        Assert.IsTrue(report.HealthDiscovery!.SkippedPaths.Contains(script));
+        Assert.AreEqual(1, fileSystem.AttributeReads[package]);
+        Assert.AreEqual(1, fileSystem.AttributeReads[script]);
+        Assert.AreEqual(0, fileSystem.ContentReads);
+    }
+
+    [TestMethod]
     public async Task HealthDataCollectionKeepsCandidatesInventoriesFailuresAndTray()
     {
         var report = await ScanHealthDataAsync(skipCandidates: false);
@@ -322,6 +353,8 @@ public sealed class HealthDiscoveryTests
     {
         private readonly PhysicalFileSystemAccess physical = new();
         public Dictionary<string, int> Visits { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, FileAttributes> Attributes { get; } = [];
+        public Dictionary<string, int> AttributeReads { get; } = [];
         public int ContentReads { get; private set; }
         public string? DeniedDirectory { get; init; }
         public string? DeniedMetadata { get; init; }
@@ -337,6 +370,8 @@ public sealed class HealthDiscoveryTests
         }
         public FileAttributes GetAttributes(string path)
         {
+            AttributeReads[path] = AttributeReads.GetValueOrDefault(path) + 1;
+            if (Attributes.TryGetValue(path, out var attributes)) return attributes;
             if (path == DeniedMetadata) throw new UnauthorizedAccessException("test denied metadata");
             return path == Link ? FileAttributes.Directory | FileAttributes.ReparsePoint : physical.GetAttributes(path);
         }

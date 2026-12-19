@@ -34,6 +34,7 @@ public sealed class HealthCheckTests
         using var temp = new TempDirectory();
         var mods = temp.CreateDirectory("Mods");
         temp.WriteFile("Options.ini", "[options]\nmodsdisabled=1");
+        fixture.Packages.OnlineOnlyPaths = [@"Mods\Sample.package", @"Mods\Sample.ts4script"];
         fixture.Environment = MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods);
         string? opened = null;
         var model = fixture.CreateModel(support: new(openTarget: path => opened = path));
@@ -46,6 +47,13 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             var page = Descendants<HealthPage>(window).Single();
             Assert.AreEqual("环境", model.HealthRows.OfType<HealthSectionHeader>().Single().Title);
+            var header = model.HealthRows.OfType<HealthGroupHeader>().Single();
+            Assert.AreEqual("仅联机可用的文件", header.Title);
+            model.ToggleHealthGroup(header);
+            await WpfTestHost.LayoutAsync(window);
+            var files = model.HealthRows.OfType<HealthFindingRow>().ToArray();
+            Assert.HasCount(2, files);
+            Assert.IsTrue(files.All(file => !file.IsSelectableFile && !file.CanOfferDelete));
             var button = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ModEnablement });
             Assert.IsTrue(button.IsEnabled);
             Assert.IsNotNull(button.InputHitTest(new Point(1, 1)));
@@ -2597,6 +2605,7 @@ public sealed class HealthCheckTests
         public int Calls { get; private set; }
         public IProgress<PackageConflictScanProgress>? Progress { get; private set; }
         public PackageConflictScanRequest? Request { get; private set; }
+        public IReadOnlyList<string> OnlineOnlyPaths { get; set; } = [];
         public IReadOnlyList<HealthFile> Files { get; set; } = [];
         public IReadOnlyList<PackageConflictScanIssue> Issues { get; set; } = [];
         public string? EmptyDirectory { get; set; }
@@ -2618,7 +2627,7 @@ public sealed class HealthCheckTests
                 0, 0, [], [], Issues)
             {
                 HealthDiscovery = request.CollectHealthData
-                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [], EmptyDirectoryIdentity)] : [], []) : null,
+                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [], EmptyDirectoryIdentity)] : [], []) { OnlineOnlyPaths = OnlineOnlyPaths } : null,
             };
         }
     }

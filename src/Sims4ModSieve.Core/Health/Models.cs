@@ -12,7 +12,10 @@ public sealed record HealthDiscoverySnapshot(
     IReadOnlyList<HealthFile> Files,
     IReadOnlyList<HealthDirectory> Directories,
     IReadOnlyList<string> SkippedPaths,
-    string? ApplicationDirectory = null);
+    string? ApplicationDirectory = null)
+{
+    public IReadOnlyList<string> OnlineOnlyPaths { get; init; } = [];
+}
 
 public enum HealthIssueGroup { ReadStatus, Structure, Unfinished, Environment }
 
@@ -32,7 +35,7 @@ public sealed record HealthEnvironmentSnapshot(IReadOnlyList<string> OneDriveRoo
 public enum HealthIssueKind
 {
     DamagedFile, ExcessiveDepth, DownloadResidue, UnextractedArchive, EmptyDirectory, ReadIncomplete, ScanScope,
-    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript, ScriptNotLoadable, ModEnablement, ResourceConfig,
+    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript, ScriptNotLoadable, ModEnablement, ResourceConfig, OnlineOnlyFile,
 }
 
 public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Path, string Summary,

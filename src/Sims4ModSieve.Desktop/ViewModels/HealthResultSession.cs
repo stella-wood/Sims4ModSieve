@@ -105,6 +105,7 @@ internal sealed class HealthResultSession
                 (_, HealthIssueKind.UnextractedArchive) => "未解压压缩包",
                 (_, HealthIssueKind.EmptyDirectory) => "空文件夹",
                 (_, HealthIssueKind.ScanScope) => "文件读取未完成",
+                (_, HealthIssueKind.OnlineOnlyFile) => "仅联机可用的文件",
                 (_, HealthIssueKind.OneDriveSource) => "OneDrive 同步范围",
                 (_, HealthIssueKind.ThumbnailCache) => "缩略图缓存",
                 (_, HealthIssueKind.EmptyPackage) => "没有资源的 package",
@@ -328,7 +329,7 @@ internal sealed class HealthResultSession
         HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
-        HealthIssueKind.OneDriveSource or HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig => 4,
+        HealthIssueKind.OneDriveSource or HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig or HealthIssueKind.OnlineOnlyFile => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

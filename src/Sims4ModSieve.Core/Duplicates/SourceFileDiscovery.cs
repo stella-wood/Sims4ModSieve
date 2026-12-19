@@ -129,6 +129,19 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
     {
         var files = new Dictionary<string, DiscoveredFile>(PathRules.Comparer);
         var healthDetails = health is { CollectDetails: true } ? health : null;
+        IReadOnlyList<string> Enumerate(string directory)
+        {
+            if (healthDetails is null || fileSystem is not PhysicalFileSystemAccess || !OperatingSystem.IsWindows())
+                return fileSystem.EnumerateFileSystemEntries(directory);
+
+            // RECALL_ON_OPEN 只在目录枚举里提供，后续 GetAttributes 可能已经看不到。
+            return new DirectoryInfo(directory).EnumerateFileSystemInfos().Select(entry =>
+            {
+                healthDetails.ObserveAttributes(entry.FullName, entry.Attributes);
+                return entry.FullName;
+            }).ToArray();
+        }
+
         var explicitRoots = sources.Select(source => source.Path).ToHashSet(PathRules.Comparer);
         var roots = sources
             .GroupBy(source => source.Path, PathRules.Comparer)
@@ -159,7 +172,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
 
                 try
                 {
-                    entries = discovery?.Enumerate(fileSystem, directory) ?? fileSystem.EnumerateFileSystemEntries(directory);
+                    entries = discovery?.Enumerate(fileSystem, directory, Enumerate) ?? Enumerate(directory);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
@@ -206,6 +219,7 @@ internal sealed class SourceFileDiscovery(IFileSystemAccess fileSystem, string? 
                         continue;
                     }
 
+                    if (fileSystem is not PhysicalFileSystemAccess) healthDetails?.ObserveAttributes(path, attributes);
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
                     {
                         health?.Skip(path);

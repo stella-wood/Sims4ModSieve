@@ -126,6 +126,10 @@ public sealed class HealthCheckService
         }
         else
         {
+            foreach (var path in discovery.OnlineOnlyPaths)
+                Add(new(HealthIssueGroup.Environment, "health-online-only-file", path,
+                    "文件内容不在本机，游戏可能无法读取") { TargetKind = HealthTargetKind.Environment });
+
             foreach (var file in discovery.Files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -196,6 +200,7 @@ public sealed class HealthCheckService
         "health-options-unchecked" => (HealthIssueKind.ModEnablement, HealthIssueSeverity.Incomplete),
         "health-resource-config-missing" or "health-resource-config-no-package" => (HealthIssueKind.ResourceConfig, HealthIssueSeverity.Risk),
         "health-resource-config-unchecked" => (HealthIssueKind.ResourceConfig, HealthIssueSeverity.Incomplete),
+        "health-online-only-file" => (HealthIssueKind.OnlineOnlyFile, HealthIssueSeverity.Risk),
         "health-onedrive-source" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Risk),
         "health-onedrive-unchecked" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Incomplete),
         "health-thumbnail-cache" => (HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect),
