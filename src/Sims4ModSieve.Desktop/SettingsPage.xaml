@@ -111,6 +111,9 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Host" Property="Background" Value="{StaticResource SettingsButtonHoverBrush}" /></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Host" Property="Opacity" Value="0.45" /></Trigger>
+                            <DataTrigger Binding="{Binding DataContext.CanEditFileManagement, RelativeSource={RelativeSource AncestorType=local:SettingsPage}}" Value="False">
+                                <Setter TargetName="Host" Property="Opacity" Value="1" />
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -364,76 +367,116 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
         <DataTemplate x:Key="ManagedFileTemplate">
-            <Grid MinHeight="50" Margin="18,0" VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48*" /><ColumnDefinition Width="18" />
-                    <ColumnDefinition Width="16*" /><ColumnDefinition Width="18" />
-                    <ColumnDefinition Width="17*" /><ColumnDefinition Width="18" />
-                    <ColumnDefinition Width="19*" MinWidth="100" />
-                </Grid.ColumnDefinitions>
-                <Grid Margin="0,4">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}"
-                        Visibility="{Binding DataContext.IsMultiSelect, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <Grid>
-                            <Grid.Style>
-                                <Style TargetType="Grid">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsExternalDisabled}" Value="True">
-                                            <Setter Property="HorizontalAlignment" Value="Left" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
-                            <Border Grid.Column="1" Background="{StaticResource AccentSoftBrush}"
-                                CornerRadius="{StaticResource RadiusS}" Padding="{StaticResource ExternalDisabledLabelPadding}"
-                                ToolTip="{StaticResource ExternalDisabledHelp}" VerticalAlignment="Center"
-                                Margin="{StaticResource ExternalDisabledLabelGap}"
-                                Visibility="{Binding IsExternalDisabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Text="外部禁用" AutomationProperties.Name="外部禁用"
-                                    AutomationProperties.HelpText="{StaticResource ExternalDisabledHelp}"
-                                    Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource ExternalDisabledLabelSize}" />
-                            </Border>
-                        </Grid>
-                        <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+            <Grid>
+                <Grid x:Name="FileContent" MinHeight="50" Margin="18,0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="48*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="16*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="17*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="19*" MinWidth="100" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <CheckBox Margin="0,0,14,0" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}"
+                            Visibility="{Binding DataContext.IsMultiSelect, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExternalDisabled}" Value="True">
+                                                <Setter Property="HorizontalAlignment" Value="Left" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
+                                <Border Grid.Column="1" Background="{StaticResource AccentSoftBrush}"
+                                    CornerRadius="{StaticResource RadiusS}" Padding="{StaticResource ExternalDisabledLabelPadding}"
+                                    ToolTip="{StaticResource ExternalDisabledHelp}" VerticalAlignment="Center"
+                                    Margin="{StaticResource ExternalDisabledLabelGap}"
+                                    Visibility="{Binding IsExternalDisabled, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="外部禁用" AutomationProperties.Name="外部禁用"
+                                        AutomationProperties.HelpText="{StaticResource ExternalDisabledHelp}"
+                                        Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource ExternalDisabledLabelSize}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Grid.Column="4" Text="{Binding TimeText}" ToolTip="{Binding TimeTooltip}" VerticalAlignment="Center" HorizontalAlignment="Stretch" TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Foreground="{StaticResource MutedBrush}" />
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Opacity="1" Content="{Binding RestoreText}" Style="{StaticResource ManagedFileAction}" Command="{Binding RestoreCommand}"
+                            Visibility="{Binding CanRestore, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Button Opacity="1" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource ManagedFileAction}"><Style.Triggers>
+                                <DataTrigger Binding="{Binding CanRestore}" Value="True"><Setter Property="Margin" Value="8,0,0,0" /></DataTrigger>
+                            </Style.Triggers></Style></Button.Style>
+                        </Button>
+                        <Button Opacity="1" Content="删除" Style="{StaticResource ManagedFileAction}" Command="{Binding DeleteCommand}" ToolTip="{Binding Path}" Margin="8,0,0,0"
+                            Visibility="{Binding CanDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                 </Grid>
-                <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                <TextBlock Grid.Column="4" Text="{Binding TimeText}" ToolTip="{Binding TimeTooltip}" VerticalAlignment="Center" HorizontalAlignment="Stretch" TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Foreground="{StaticResource MutedBrush}" />
-                <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Content="{Binding RestoreText}" Style="{StaticResource ManagedFileAction}" Command="{Binding RestoreCommand}"
-                        Visibility="{Binding CanRestore, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    <Button Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource ManagedFileAction}"><Style.Triggers>
-                            <DataTrigger Binding="{Binding CanRestore}" Value="True"><Setter Property="Margin" Value="8,0,0,0" /></DataTrigger>
-                        </Style.Triggers></Style></Button.Style>
-                    </Button>
-                    <Button Content="删除" Style="{StaticResource ManagedFileAction}" Command="{Binding DeleteCommand}" ToolTip="{Binding Path}" Margin="8,0,0,0"
-                        Visibility="{Binding CanDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                </StackPanel>
+                <Grid x:Name="Skeleton" Visibility="Collapsed" Margin="18,0" IsHitTestVisible="False"
+                      IsVisibleChanged="Skeleton_IsVisibleChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="48*" /><ColumnDefinition Width="16*" />
+                        <ColumnDefinition Width="17*" /><ColumnDefinition Width="19*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Height="{StaticResource FontSizeBody}" Margin="0,0,38,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
+                    <Border Grid.Column="1" Height="{StaticResource FontSizeBody}" Margin="0,0,18,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
+                    <Border Grid.Column="2" Height="{StaticResource FontSizeBody}" Margin="0,0,18,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
+                    <Border Grid.Column="3" Height="{StaticResource FontSizeBody}" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
+                </Grid>
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                    <Setter TargetName="FileContent" Property="Visibility" Value="Hidden" />
+                    <Setter TargetName="Skeleton" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="FileManagementSectionTemplate">
             <StackPanel TextElement.FontFamily="Microsoft YaHei UI" TextElement.FontSize="12">
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenFolderCommand}" ToolTip="打开文件夹"
+                    <Button Opacity="1" Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenFolderCommand}" ToolTip="打开文件夹"
                         AutomationProperties.Name="{Binding Title, StringFormat=打开{0}}" Visibility="{Binding HasFolder, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" StrokeLineJoin="Round" IsHitTestVisible="False"
                             Data="M 2,18 L 2,5 L 7,5 L 9,7 L 18,7 L 18,10 M 2,18 L 5.5,10 L 21,10 L 17.5,18 Z" />
                     </Button>
+                    <TextBlock Grid.Column="2" Text="{Binding Feedback}" ToolTip="{Binding Feedback}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource CacheClearCheckBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ConflictNeedReviewBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Fading}" Value="True">
+                                        <DataTrigger.EnterActions>
+                                            <BeginStoryboard Name="FadeFeedback"><Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25" />
+                                            </Storyboard></BeginStoryboard>
+                                        </DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions><RemoveStoryboard BeginStoryboardName="FadeFeedback" /></DataTrigger.ExitActions>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <StackPanel Grid.Column="3" Orientation="Horizontal">
                         <StackPanel Orientation="Horizontal" Visibility="{Binding IsMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Button Content="全选" Command="{Binding SelectAllCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
-                            <Button Content="清空勾选" Command="{Binding ClearSelectionCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
+                            <Button Opacity="1" Content="全选" Command="{Binding SelectAllCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
+                            <Button Opacity="1" Content="清空勾选" Command="{Binding ClearSelectionCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
                         </StackPanel>
-                        <Button Content="{Binding MultiSelectText}" Command="{Binding ToggleMultiSelectCommand}" Style="{StaticResource SettingsButton}"
+                        <Button Opacity="1" Content="{Binding MultiSelectText}" Command="{Binding ToggleMultiSelectCommand}" Style="{StaticResource SettingsButton}"
                             Visibility="{Binding HasMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <Button Content="＋添加" Command="{Binding AddCommand}" Margin="20,0,0,0">
+                        <Button Opacity="1" Content="＋添加" Command="{Binding AddCommand}" Margin="20,0,0,0">
                             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SettingsButton}">
                                 <Setter Property="Visibility" Value="{Binding HasAdd, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Style.Triggers><DataTrigger Binding="{Binding IsMultiSelect}" Value="True">
@@ -465,10 +508,10 @@
                         </Border>
                         <ListBox x:Name="ManagementFileList" ItemsSource="{Binding Files}" ItemTemplate="{StaticResource ManagedFileTemplate}"
                             MaxHeight="150" BorderThickness="0" Padding="0" Background="Transparent" FontSize="12" FocusVisualStyle="{x:Null}"
-                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                             PreviewMouseWheel="ManagementList_PreviewMouseWheel" Visibility="{Binding HasFiles, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource PageVerticalScrollBarStyle}" /></ListBox.Resources>
+                            <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}" /></ListBox.Resources>
                             <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" />
                                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -545,19 +588,15 @@
             </ScrollViewer.Resources>
             <Grid Margin="88,52,88,50">
                 <StackPanel x:Name="FileManagementPanel" Visibility="{Binding IsFileManagementSettings, Converter={StaticResource BooleanToVisibilityConverter}}" IsEnabled="{Binding CanEditFileManagement}">
-                    <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
-                        <DataTrigger Binding="{Binding IsFileManagementRefreshing}" Value="True"><Setter Property="Opacity" Value="0.5" /></DataTrigger>
-                    </Style.Triggers></Style></StackPanel.Style>
                     <Grid Margin="0,0,0,38">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock x:Name="FileManagementTitle" Text="删除与忽略" Style="{StaticResource SettingsTitle}" Margin="0" />
-                        <Button x:Name="FileManagementRefreshButton" Grid.Column="1" Content="刷新" Command="{Binding RefreshFileManagementCommand}"
+                        <Button Opacity="1" x:Name="FileManagementRefreshButton" Grid.Column="1" Content="刷新" Command="{Binding RefreshFileManagementCommand}"
                             Style="{StaticResource DiagnosticRefreshButton}" VerticalAlignment="Center" AutomationProperties.Name="刷新删除与忽略" />
                     </Grid>
                     <ContentControl Content="{Binding DisabledFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" />
                     <ContentControl Content="{Binding RecentDeletedFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" Margin="{StaticResource SettingsSectionGap}" />
                     <ContentControl Content="{Binding IgnoredFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" Margin="0,80,0,0" />
-                    <TextBlock Text="{Binding FileManagementFeedback}" Style="{StaticResource SettingsFeedback}" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsFoldersSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock Text="常规" Style="{StaticResource SettingsTitle}" />

@@ -7,6 +7,8 @@ namespace Sims4ModSieve.Desktop.ViewModels;
 
 public sealed class ManagedFileRow : ObservableObject
 {
+    private bool isLoading;
+    public bool IsLoading { get => isLoading; internal set => SetProperty(ref isLoading, value); }
     private bool isSelected;
     public required string Id { get; init; }
     public required string Path { get; init; }
@@ -21,13 +23,83 @@ public sealed class ManagedFileRow : ObservableObject
     public string RestoreText { get; init; } = "恢复";
     public string RemoveText { get; init; } = "取消忽略";
     public AsyncRelayCommand? RestoreCommand { get; init; }
-    public RelayCommand? RemoveCommand { get; init; }
+    public AsyncRelayCommand? RemoveCommand { get; init; }
     public AsyncRelayCommand? DeleteCommand { get; init; }
     public bool IsSelected { get => isSelected; set => SetProperty(ref isSelected, value); }
 }
 
 public sealed class FileManagementSectionViewModel : ObservableObject
 {
+    private int feedbackVersion;
+    private string feedback = "";
+    private bool isError;
+    private bool fading;
+    private CancellationTokenSource? loading;
+    public string Feedback { get => feedback; private set => SetProperty(ref feedback, value); }
+    public bool IsError { get => isError; private set => SetProperty(ref isError, value); }
+    public bool Fading { get => fading; private set => SetProperty(ref fading, value); }
+
+    internal void ClearFeedback()
+    {
+        feedbackVersion++;
+        Feedback = "";
+        Fading = IsError = false;
+    }
+
+    internal void Error(string message)
+    {
+        ClearFeedback();
+        IsError = true;
+        Feedback = message.ReplaceLineEndings(" ");
+    }
+
+    internal void Report(string action, int completed, int failed, string detail = "")
+    {
+        var result = $"已{action} {completed} 个文件";
+        if (failed > 0 || detail.Length > 0 || IsError)
+        {
+            if (completed == 0) result = $"{action}失败 {failed} 个文件";
+            else if (failed > 0) result += $"，失败 {failed} 个";
+            Error(string.Join(" ", new[] { result, detail, Feedback }.Where(text => text.Length > 0).Distinct()));
+            return;
+        }
+        ClearFeedback();
+        Feedback = result;
+        _ = FadeAsync(feedbackVersion);
+    }
+
+    private async Task FadeAsync(int version)
+    {
+        await Task.Delay(2000);
+        if (version != feedbackVersion) return;
+        Fading = true;
+        await Task.Delay(250);
+        if (version == feedbackVersion) ClearFeedback();
+    }
+
+    internal void BeginLoading(IReadOnlyList<string>? ids = null)
+    {
+        ClearFeedback();
+        loading = new();
+        _ = ShowRowsAsync(ids?.ToHashSet(StringComparer.OrdinalIgnoreCase), loading.Token);
+    }
+
+    private async Task ShowRowsAsync(HashSet<string>? ids, CancellationToken token)
+    {
+        try { await Task.Delay(150, token); }
+        catch (OperationCanceledException) { return; }
+        if (token.IsCancellationRequested) return;
+        foreach (var row in Files) row.IsLoading = ids is null || ids.Contains(row.Id);
+    }
+
+    internal void EndLoading()
+    {
+        loading?.Cancel();
+        loading?.Dispose();
+        loading = null;
+        foreach (var row in Files) row.IsLoading = false;
+    }
+
     private bool isMultiSelect;
     public required string Title { get; init; }
     public required string TimeHeader { get; init; }
@@ -63,7 +135,7 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     public ICommand? AddCommand { get; init; }
     public AsyncRelayCommand? BulkRestoreCommand { get; set; }
     public AsyncRelayCommand? BulkDeleteCommand { get; set; }
-    public RelayCommand? BulkRemoveCommand { get; set; }
+    public AsyncRelayCommand? BulkRemoveCommand { get; set; }
 
     public FileManagementSectionViewModel()
     {
@@ -75,6 +147,11 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     public void Replace(IEnumerable<ManagedFileRow> rows)
     {
         var selected = Files.Where(row => row.IsSelected).Select(row => row.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Files)
+        {
+            row.PropertyChanged -= OnRowPropertyChanged;
+            row.IsLoading = false;
+        }
         Files.Clear();
         foreach (var row in rows)
         {
