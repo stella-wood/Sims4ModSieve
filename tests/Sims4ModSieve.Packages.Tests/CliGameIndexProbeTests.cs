@@ -33,9 +33,9 @@ public sealed class CliGameIndexProbeTests
         var build = await Run(temp, "game-index", "build", "--help");
 
         Assert.AreEqual(0, probe.Exit, probe.Error);
-        StringAssert.Contains(probe.Output, "省略 --game-root 时检查 Steam 和 EA App 的常见安装位置。");
+        StringAssert.Contains(probe.Output, "省略 --game-root 时检查 注册表、Steam 库文件夹、Steam 和 EA App 的常见安装位置。");
         Assert.AreEqual(0, build.Exit, build.Error);
-        StringAssert.Contains(build.Output, "先用已保存的安装位置，其次用上次读取的位置，最后查找 Steam 和 EA App");
+        StringAssert.Contains(build.Output, "先用已保存的安装位置，其次用上次读取的位置，最后查找 注册表、Steam 库文件夹、Steam 和 EA App");
         StringAssert.Contains(build.Output, "所选位置离线时，有该位置的快照即可复用。");
     }
 

@@ -13,7 +13,7 @@ internal static class CliGameIndexCommands
         if (command == "probe")
         {
             var (root, source) = gameRoot is null ? GamePackageInventory.FindDefaultInstallation() : (gameRoot, "手动指定（--game-root）");
-            if (root is null) throw new ArgumentException("在 Steam 和 EA App 的常见安装位置未找到游戏。请用 --game-root <安装目录> 指定。");
+            if (root is null) throw new ArgumentException("在 注册表、Steam 库文件夹、Steam 和 EA App 的常见安装位置未找到游戏。请用 --game-root <安装目录> 指定。");
             if (!GamePackageInventory.IsInstallationAvailable(root))
                 throw new ArgumentException($"游戏安装目录不存在、不可访问或缺少 Data 文件夹：{root}");
             return await CliGameIndexProbe.RunAsync(root, source!, output);

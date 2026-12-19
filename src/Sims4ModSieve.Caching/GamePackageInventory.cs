@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Security.Cryptography;
 
@@ -9,8 +10,57 @@ public sealed record GamePackageInventory(IReadOnlyList<GamePackageFile> Package
 {
     public static bool IsInstallationAvailable(string? root) => root is not null && Directory.Exists(Path.Combine(root, "Data"));
 
-    public static (string? Root, string? Source) FindDefaultInstallation()
+    public static (string? Root, string? Source) FindDefaultInstallation() =>
+        FindDefaultInstallation(ReadRegistry, File.ReadAllText, Environment.GetFolderPath);
+
+    private static string? ReadRegistry(bool steam, bool view32)
     {
+        if (!OperatingSystem.IsWindows()) return null;
+        using var hive = RegistryKey.OpenBaseKey(steam ? RegistryHive.CurrentUser : RegistryHive.LocalMachine,
+            view32 ? RegistryView.Registry32 : RegistryView.Registry64);
+        using var key = hive.OpenSubKey(steam ? @"Software\Valve\Steam" : @"SOFTWARE\Maxis\The Sims 4");
+        return key?.GetValue(steam ? "SteamPath" : "Install Dir") as string;
+    }
+
+    internal static (string? Root, string? Source) FindDefaultInstallation(
+        Func<bool, bool, string?> readRegistry, Func<string, string> readFile,
+        Func<Environment.SpecialFolder, string> getFolder)
+    {
+        static bool ReadFailed(Exception ex) => ex is IOException or UnauthorizedAccessException
+            or System.Security.SecurityException or ArgumentException or NotSupportedException;
+
+        string? RegistryPath(bool steam, bool view32)
+        {
+            try
+            {
+                var path = readRegistry(steam, view32);
+                return path != null && Path.IsPathFullyQualified(path) ? Path.GetFullPath(path) : null;
+            }
+            catch (Exception ex) when (ReadFailed(ex)) { return null; }
+        }
+
+        foreach (var view32 in new[] { false, true })
+        {
+            var root = RegistryPath(steam: false, view32);
+            if (IsInstallationAvailable(root)) return (root, "注册表");
+        }
+
+        if (RegistryPath(steam: true, view32: false) is { } steam)
+        {
+            try
+            {
+                var vdf = readFile(Path.Combine(steam, "steamapps", "libraryfolders.vdf"));
+                foreach (var library in SteamLibraries(vdf))
+                {
+                    if (!Path.IsPathFullyQualified(library) || library.IndexOfAny(Path.GetInvalidPathChars()) >= 0) continue;
+                    var root = Path.Combine(library, "steamapps", "common", "The Sims 4");
+                    if (IsInstallationAvailable(root)) return (root, "Steam 库文件夹");
+                }
+            }
+            catch (Exception ex) when (ReadFailed(ex) || ex is FormatException) { }
+        }
+
+
         var candidates = new (Environment.SpecialFolder Folder, string RelativePath, string Source)[]
         {
             (Environment.SpecialFolder.ProgramFilesX86, @"Steam\steamapps\common\The Sims 4", "Steam 常见安装位置"),
@@ -18,13 +68,71 @@ public sealed record GamePackageInventory(IReadOnlyList<GamePackageFile> Package
         };
         foreach (var (folder, path, source) in candidates)
         {
-            var programFiles = Environment.GetFolderPath(folder);
+            var programFiles = getFolder(folder);
             if (programFiles.Length == 0) continue;
             var root = Path.Combine(programFiles, path);
             if (IsInstallationAvailable(root)) return (root, source);
         }
         return (null, null);
     }
+
+    // 先校验完整的 KeyValues 结构，避免使用截断文件中残留的路径。
+    private static List<string> SteamLibraries(string text)
+    {
+        var paths = new List<string>();
+        var index = 0;
+        char Peek()
+        {
+            while (index < text.Length)
+            {
+                if (char.IsWhiteSpace(text[index])) { index++; continue; }
+                if (!text.AsSpan(index).StartsWith("//")) return text[index];
+                while (index < text.Length && text[index] != '\n') index++;
+            }
+            return '\0';
+        }
+
+        string Quoted()
+        {
+            if (Peek() != '"') throw new FormatException();
+            index++;
+            var value = new System.Text.StringBuilder();
+            while (index < text.Length)
+            {
+                var c = text[index++];
+                if (c == '"') return value.ToString();
+                if (c == '\\' && index < text.Length && text[index] is '\\' or '"') c = text[index++];
+                value.Append(c);
+            }
+            throw new FormatException();
+        }
+
+        void Block(int depth, bool library)
+        {
+            if (depth > 16 || Peek() != '{') throw new FormatException();
+            index++;
+            while (Peek() != '}')
+            {
+                var key = Quoted();
+                var numbered = depth == 0 && uint.TryParse(key, out _);
+                if (Peek() == '{') Block(depth + 1, numbered);
+                else
+                {
+                    var value = Quoted();
+                    if (numbered || (library && key.Equals("path", StringComparison.OrdinalIgnoreCase)))
+                        paths.Add(value);
+                }
+            }
+            index++;
+        }
+
+        if (!Quoted().Equals("libraryfolders", StringComparison.OrdinalIgnoreCase)) throw new FormatException();
+        Block(0, false);
+        Peek();
+        if (index != text.Length) throw new FormatException();
+        return paths;
+    }
+
 
     public static GamePackageInventory Read(string root, CancellationToken cancellationToken = default)
     {
