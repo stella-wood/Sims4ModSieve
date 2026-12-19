@@ -145,6 +145,8 @@
 
 ## 组件
 
+「删除与忽略」标题提示用 `ManagementFeedbackInset`（左 24、右 12 DIP）。骨架条按文件行实际列宽排列，文件名、路径分别占首列约六成、九成。条高 `ManagementSkeletonHeight` 为 8 DIP，两行间隔 `ManagementSkeletonGap` 为 9 DIP。使用 `ComboBoxActiveFillBrush` 和 `RadiusM`，扫光经过时保留底色。
+
 现有的样式就是我们的组件库，都在 `App.xaml`。新页面先找这里有没有，没有再加，加了要写进这张表。
 
 | 组件 | 样式 | 用在 |

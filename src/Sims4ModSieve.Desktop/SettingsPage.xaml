@@ -366,6 +366,15 @@
             <Setter Property="Padding" Value="0,4" />
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <Thickness x:Key="ManagementFeedbackInset">24,0,12,0</Thickness>
+        <Thickness x:Key="ManagementSkeletonGap">0,9,0,0</Thickness>
+        <sys:Double x:Key="ManagementSkeletonHeight">8</sys:Double>
+        <Style x:Key="ManagementSkeletonBar" TargetType="Border">
+            <Setter Property="Height" Value="{StaticResource ManagementSkeletonHeight}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
+            <Setter Property="Background" Value="{StaticResource ComboBoxActiveFillBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <DataTemplate x:Key="ManagedFileTemplate">
             <Grid>
                 <Grid x:Name="FileContent" MinHeight="50" Margin="18,0" VerticalAlignment="Center">
@@ -422,13 +431,30 @@
                 <Grid x:Name="Skeleton" Visibility="Collapsed" Margin="18,0" IsHitTestVisible="False"
                       IsVisibleChanged="Skeleton_IsVisibleChanged">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="48*" /><ColumnDefinition Width="16*" />
-                        <ColumnDefinition Width="17*" /><ColumnDefinition Width="19*" />
+                        <ColumnDefinition Width="48*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="16*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="17*" /><ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="19*" MinWidth="100" />
                     </Grid.ColumnDefinitions>
-                    <Border Height="{StaticResource FontSizeBody}" Margin="0,0,38,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
-                    <Border Grid.Column="1" Height="{StaticResource FontSizeBody}" Margin="0,0,18,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
-                    <Border Grid.Column="2" Height="{StaticResource FontSizeBody}" Margin="0,0,18,0" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
-                    <Border Grid.Column="3" Height="{StaticResource FontSizeBody}" CornerRadius="{StaticResource RadiusM}" Background="{StaticResource ComboBoxActiveFillBrush}" />
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="6*" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Border Style="{StaticResource ManagementSkeletonBar}" />
+                        <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource ManagementSkeletonBar}"
+                                Margin="{StaticResource ManagementSkeletonGap}" Background="{StaticResource ComboBoxFillBrush}" />
+                    </Grid>
+                    <Border Grid.Column="2" Style="{StaticResource ManagementSkeletonBar}" Width="{StaticResource CheckSize32}" />
+                    <Border Grid.Column="4" Style="{StaticResource ManagementSkeletonBar}" Width="{StaticResource CheckSize54}" />
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Border Style="{StaticResource ManagementSkeletonBar}" Width="{StaticResource CheckSize24}"
+                                Visibility="{Binding CanRestore, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Border Style="{StaticResource ManagementSkeletonBar}" Width="{StaticResource CheckSize48}"
+                                Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Border Style="{StaticResource ManagementSkeletonBar}" Width="{StaticResource CheckSize24}" Margin="8,0,0,0"
+                                Visibility="{Binding CanDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
                 </Grid>
             </Grid>
             <DataTemplate.Triggers>
@@ -448,8 +474,8 @@
                         <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" StrokeLineJoin="Round" IsHitTestVisible="False"
                             Data="M 2,18 L 2,5 L 7,5 L 9,7 L 18,7 L 18,10 M 2,18 L 5.5,10 L 21,10 L 17.5,18 Z" />
                     </Button>
-                    <TextBlock Grid.Column="2" Text="{Binding Feedback}" ToolTip="{Binding Feedback}"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0">
+                    <TextBlock Grid.Column="2" Text="{Binding Feedback}" ToolTip="{Binding FeedbackTooltip}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="{StaticResource ManagementFeedbackInset}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{StaticResource CacheClearCheckBrush}" />

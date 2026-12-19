@@ -35,6 +35,8 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     private bool isError;
     private bool fading;
     private CancellationTokenSource? loading;
+    private string feedbackTooltip = "";
+    public string FeedbackTooltip { get => feedbackTooltip; private set => SetProperty(ref feedbackTooltip, value); }
     public string Feedback { get => feedback; private set => SetProperty(ref feedback, value); }
     public bool IsError { get => isError; private set => SetProperty(ref isError, value); }
     public bool Fading { get => fading; private set => SetProperty(ref fading, value); }
@@ -42,7 +44,7 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     internal void ClearFeedback()
     {
         feedbackVersion++;
-        Feedback = "";
+        FeedbackTooltip = Feedback = "";
         Fading = IsError = false;
     }
 
@@ -50,21 +52,29 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     {
         ClearFeedback();
         IsError = true;
+        FeedbackTooltip = message;
         Feedback = message.ReplaceLineEndings(" ");
     }
 
-    internal void Report(string action, int completed, int failed, string detail = "")
+    internal void Report(string action, int completed, int failed, string detail = "", bool nameTaken = false)
     {
         var result = $"已{action} {completed} 个文件";
         if (failed > 0 || detail.Length > 0 || IsError)
         {
-            if (completed == 0) result = $"{action}失败 {failed} 个文件";
-            else if (failed > 0) result += $"，失败 {failed} 个";
-            Error(string.Join(" ", new[] { result, detail, Feedback }.Where(text => text.Length > 0).Distinct()));
+            var previous = Feedback;
+            if (completed == 0)
+                result = nameTaken ? "原位置已有同名文件，无法启用" :
+                    failed > 1 ? $"有 {failed} 个文件无法{action}" : $"无法{action}文件";
+            else if (failed > 0)
+                result += $"，失败 {failed} 个";
+            else
+                result += "，文件记录未更新";
+            Error(result);
+            FeedbackTooltip = string.Join("\n", new[] { result, detail, previous }.Where(text => text.Length > 0).Distinct());
             return;
         }
         ClearFeedback();
-        Feedback = result;
+        FeedbackTooltip = Feedback = result;
         _ = FadeAsync(feedbackVersion);
     }
 

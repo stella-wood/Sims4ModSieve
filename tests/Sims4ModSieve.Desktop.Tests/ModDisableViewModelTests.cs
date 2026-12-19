@@ -355,6 +355,8 @@ public sealed class ModDisableViewModelTests
         File.WriteAllText(a, "replacement");
         await RestoreAllSelectedAsync(model);
         Assert.AreEqual("replacement", File.ReadAllText(a));
+        Assert.AreEqual("原位置已有同名文件，无法启用", model.DisabledFiles.Feedback);
+        StringAssert.Contains(model.DisabledFiles.FeedbackTooltip, dialogs.Problems.Last().Message);
         Assert.IsTrue(File.Exists(a + ".off"));
         Assert.AreEqual(1, model.DisabledFiles.Files.Count);
         Assert.IsFalse(model.IsBusy);

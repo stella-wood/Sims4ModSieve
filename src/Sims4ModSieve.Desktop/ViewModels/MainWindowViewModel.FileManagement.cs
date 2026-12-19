@@ -401,7 +401,14 @@ public sealed partial class MainWindowViewModel
         IsBusy = true;
         try
         {
-            var result = await Task.Run(() => modDisableService.Restore(ids));
+            var (result, nameTaken) = await Task.Run(() =>
+            {
+                var batch = modDisableService.Restore(ids);
+                var occupied = ids.Count == 1 && records.Length == 1 && batch.CompletedPaths.Count == 0
+                    && batch.Failures.Any(failure => PathRulesEqual(failure.Path, records[0].OriginalPath))
+                    && File.Exists(records[0].OriginalPath);
+                return (batch, occupied);
+            });
             var restored = records.Where(record => !record.IsExternal
                 && result.CompletedPaths.Contains(record.OriginalPath, StringComparer.OrdinalIgnoreCase)).ToArray();
             if (generation == resultGeneration)
@@ -410,7 +417,7 @@ public sealed partial class MainWindowViewModel
             if (ReferenceEquals(session, conflictSession) && IsConflictComplete && restored.Length > 0)
                 await UpdateConflictFilePathsAsync(session, restored.Where(record => session.MatchesOriginalFile(
                     record.OriginalPath, record.Size, record.LastWriteTimeUtc)).Select(record => record.OriginalPath).ToArray(), restore: true);
-            await FinishModChangeAsync(result, "启用", restore: true, showProblems);
+            await FinishModChangeAsync(result, "启用", restore: true, showProblems, nameTaken);
             if (IsConflictComplete) await RefreshConflictRowsAsync();
         }
         catch (Exception exception) when (IsManagementException(exception))
@@ -421,7 +428,7 @@ public sealed partial class MainWindowViewModel
         finally { DisabledFiles.EndLoading(); IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
-    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore, bool showProblems = true)
+    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore, bool showProblems = true, bool nameTaken = false)
     {
         var failures = result.Failures.ToList();
         if (restore)
@@ -439,7 +446,9 @@ public sealed partial class MainWindowViewModel
             ? $"已{action} {result.CompletedPaths.Count} 个文件，可删除 localthumbcache.package" : "";
         FileManagementFeedback = string.Join("\n", new[] { completed }.Concat(failures.Select(failure => failure.Message))
             .Where(message => message.Length > 0).Distinct());
-        DisabledFiles.Report(action, result.CompletedPaths.Count, result.Failures.Count(failure => failure.Path.Length > 0), DistinctFailureMessages(failures));
+        var failed = result.Failures.Count(failure => failure.Path.Length > 0
+            && !result.CompletedPaths.Contains(failure.Path, StringComparer.OrdinalIgnoreCase));
+        DisabledFiles.Report(action, result.CompletedPaths.Count, failed, DistinctFailureMessages(failures), nameTaken);
         if (failures.Count > 0 && showProblems) fileActionDialogs.ShowProblems($"{action}中有项目需要处理", failures);
         if (failures.Count > 0 && !showProblems) ShowHealthActionError(DistinctFailureMessages(failures));
     }

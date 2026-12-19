@@ -23,10 +23,10 @@ public partial class SettingsPage : UserControl
         var mask = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 0) };
         foreach (var offset in new[] { -0.2, 0, 0.2 })
         {
-            var stop = new GradientStop(offset == 0 ? Colors.Transparent : Colors.Black, offset);
+            var stop = new GradientStop(offset == 0 ? Color.FromScRgb(0.42f, 0, 0, 0) : Colors.Black, offset);
             mask.GradientStops.Add(stop);
             stop.BeginAnimation(GradientStop.OffsetProperty,
-                new DoubleAnimation(offset - 0.2, offset + 1.2, TimeSpan.FromSeconds(1.2))
+                new DoubleAnimation(offset - 0.2, offset + 1.2, TimeSpan.FromSeconds(1.5))
                 { RepeatBehavior = RepeatBehavior.Forever });
         }
         row.OpacityMask = mask;
