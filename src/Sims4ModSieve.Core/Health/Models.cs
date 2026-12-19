@@ -25,13 +25,14 @@ public enum HealthTargetKind { File, Directory, Environment }
 public sealed record HealthEnvironmentSnapshot(IReadOnlyList<string> OneDriveRoots,
     bool OneDriveRootsAvailable = true, long? ThumbnailCacheSize = null, bool ThumbnailCacheUnavailable = false)
 {
+    internal ResourceConfig Config { get; init; }
     internal ModEnablement Enablement { get; init; }
 }
 
 public enum HealthIssueKind
 {
     DamagedFile, ExcessiveDepth, DownloadResidue, UnextractedArchive, EmptyDirectory, ReadIncomplete, ScanScope,
-    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript, ScriptNotLoadable, ModEnablement,
+    OneDriveSource, ThumbnailCache, EmptyPackage, EmptyScript, ScriptNotLoadable, ModEnablement, ResourceConfig,
 }
 
 public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Path, string Summary,

@@ -183,6 +183,8 @@ Sims4ModSieve.Cli.exe check-health --mods-root "D:\Mods" --tray --tray-root "D:\
 
 环境板块的 mod_enablement 表示游戏未启用 Mod、未启用已扫描到的脚本 Mod，或无法读取游戏设置。
 
+环境板块的 resource_config 表示 Resource.cfg 缺失、没有 package 加载规则或读取失败。
+
 `check-health` 默认只打印中文摘要。JSON 的 `sections` 按板块分组：文件结构 `structure`、无法读取 `read_status`、下载与压缩包 `unfinished`、游戏缓存 `thumbnail_cache`、环境 `environment`；每条问题看 `severity`、`path` 和 `message`，`kind`、`code` 说明是哪一类。`issueCount`、`severityCounts` 是完整计数，`--limit`、`--summary-only` 只少列明细。加 `--tray` 时多一个 `tray`：每个条目（家庭、地块、房间）列出它引用的内容，`supply` 为 `possibly_missing` 的是可能缺的 CC 或资料片；`unknown`、`unconfirmed` 是无法确认，不要当成缺失告诉玩家。它不读写哈希缓存或禁用账本，不支持 `--no-cache`。
 
 报错日志可用 `Sims4ModSieve.Cli.exe analyze-logs --logs-root "<游戏文档目录>" --json -` 读取。摘要走标准错误。同类报错会合并成一条线索，带出现次数、时间范围和来源；调用栈经过的脚本会对到具体的 `.ts4script` 文件，几个文件都对得上时全部列出。日志的游戏版本比已读取的游戏本体旧时，那条报错标「更新前的旧报错」，多半是更新前留下的，先问玩家更新后还会不会再出现。退出码 `0` 读完，`1` 有日志没读完，`2` 参数或目录错误。

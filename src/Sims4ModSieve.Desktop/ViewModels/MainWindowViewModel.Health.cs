@@ -206,7 +206,7 @@ public sealed partial class MainWindowViewModel
             try
             {
                 var path = healthSession.CurrentPath(issue);
-                if (value is HealthStatusRow && issue.Kind == HealthIssueKind.ModEnablement)
+                if (value is HealthStatusRow && issue.Kind is HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig)
                 {
                     settingsSupport.OpenFolder(Path.GetDirectoryName(path)!);
                     return;

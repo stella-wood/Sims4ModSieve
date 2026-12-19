@@ -51,6 +51,11 @@ public sealed class HealthCheckTests
             Assert.IsNotNull(button.InputHitTest(new Point(1, 1)));
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.AreEqual(Path.GetDirectoryName(fixture.Root), opened);
+            var missing = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ResourceConfig });
+            Assert.IsTrue(missing.IsEnabled);
+            Assert.IsNotNull(missing.InputHitTest(new Point(1, 1)));
+            missing.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.AreEqual(fixture.Root, opened);
         }
         finally { window.Close(); }
     });

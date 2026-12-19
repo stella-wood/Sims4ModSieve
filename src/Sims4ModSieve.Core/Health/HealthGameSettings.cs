@@ -2,6 +2,7 @@ using System.Text;
 
 namespace Sims4ModSieve.Core.Health;
 
+internal enum ResourceConfig { NoFinding, Missing, NoPackageRule, Unavailable }
 internal enum ModEnablement { NoFinding, ModsDisabled, ScriptsDisabled, Unavailable }
 
 public static class HealthGameSettings
@@ -24,6 +25,7 @@ public static class HealthGameSettings
         }
         return new(roots, available, cacheSize, cacheUnavailable)
         {
+            Config = ReadConfig(Path.Combine(modsRoot, "Resource.cfg")),
             Enablement = Path.GetDirectoryName(modsRoot) is { } folder
                 ? ReadOptions(Path.Combine(folder, "Options.ini")) : ModEnablement.NoFinding,
         };
@@ -51,6 +53,29 @@ public static class HealthGameSettings
         }
         if (disabled == "1") return ModEnablement.ModsDisabled;
         return disabled == "0" && scripts == "0" ? ModEnablement.ScriptsDisabled : ModEnablement.NoFinding;
+    }
+
+    private static ResourceConfig ReadConfig(string path)
+    {
+        var text = ReadText(path, out var missing);
+        if (text is null) return missing ? ResourceConfig.Missing : ResourceConfig.Unavailable;
+        foreach (var raw in text.AsSpan().EnumerateLines())
+        {
+            var line = raw.Trim();
+            var split = line.IndexOfAny(' ', '\t');
+            if (split <= 0 || !line[..split].Equals("PackedFile", StringComparison.OrdinalIgnoreCase)) continue;
+            var pattern = line[split..].Trim();
+            var comment = pattern.IndexOfAny('#', ';');
+            if (comment >= 0) pattern = pattern[..comment].TrimEnd();
+            var slashComment = pattern.IndexOf("//", StringComparison.Ordinal);
+            if (slashComment >= 0) pattern = pattern[..slashComment].TrimEnd();
+            if (pattern.Length >= 2 && pattern[0] == '"' && pattern[^1] == '"') pattern = pattern[1..^1];
+            var name = pattern[(pattern.LastIndexOfAny('/', '\\') + 1)..];
+            if (name.Length > ".package".Length && name.EndsWith(".package", StringComparison.OrdinalIgnoreCase)
+                && !pattern.ContainsAny("<>\"|".AsSpan()))
+                return ResourceConfig.NoFinding;
+        }
+        return ResourceConfig.NoPackageRule;
     }
 
     private static string? ReadText(string path, out bool missing)
