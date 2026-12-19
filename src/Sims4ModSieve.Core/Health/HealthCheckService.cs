@@ -86,6 +86,17 @@ public sealed class HealthCheckService
             if (root is not null && packages.Sources.Any(source => PathRules.Comparer.Equals(source.Path, root))
                 && Path.GetDirectoryName(root) is { } parent)
             {
+                var optionsPath = Path.Combine(parent, "Options.ini");
+                if (environment.Enablement == ModEnablement.ModsDisabled)
+                    Add(new(HealthIssueGroup.Environment, "health-mods-disabled", optionsPath,
+                        "游戏设置中未启用 Mod，所有 Mod 均不会加载") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Enablement == ModEnablement.ScriptsDisabled && scripts.DiscoveredArchiveCount > 0)
+                    Add(new(HealthIssueGroup.Environment, "health-scripts-disabled", optionsPath,
+                        "游戏设置中未启用脚本 Mod，脚本 Mod 不会加载") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Enablement == ModEnablement.Unavailable)
+                    Add(new(HealthIssueGroup.Environment, "health-options-unchecked", optionsPath,
+                        "无法读取游戏设置，未检查 Mod 是否启用", true) { TargetKind = HealthTargetKind.Environment });
+
                 var cachePath = Path.Combine(parent, "localthumbcache.package");
                 if (environment.ThumbnailCacheUnavailable)
                     Add(new(HealthIssueGroup.Environment, "health-thumbnail-cache-unchecked", cachePath,
@@ -170,6 +181,8 @@ public sealed class HealthCheckService
         ScriptArchiveIssueCode.PycPythonMismatch => (HealthIssueKind.ScriptNotLoadable, HealthIssueSeverity.Abnormal),
         "health-empty-package" => (HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
         "health-empty-script" => (HealthIssueKind.EmptyScript, HealthIssueSeverity.Risk),
+        "health-mods-disabled" or "health-scripts-disabled" => (HealthIssueKind.ModEnablement, HealthIssueSeverity.Abnormal),
+        "health-options-unchecked" => (HealthIssueKind.ModEnablement, HealthIssueSeverity.Incomplete),
         "health-onedrive-source" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Risk),
         "health-onedrive-unchecked" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Incomplete),
         "health-thumbnail-cache" => (HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect),

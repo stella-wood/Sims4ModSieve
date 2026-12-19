@@ -328,12 +328,14 @@ internal sealed class HealthResultSession
         HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
-        HealthIssueKind.OneDriveSource => 4,
+        HealthIssueKind.OneDriveSource or HealthIssueKind.ModEnablement => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     private static HealthStatusRow? TryCreateStatusRow(HealthIssue issue) => issue.Code switch
     {
+        _ when issue.Kind == HealthIssueKind.ModEnablement => new(issue, issue.Kind, issue.Severity,
+            $"Mod 启用状态 · {issue.Summary}", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-thumbnail-cache" => new(issue, issue.Kind, issue.Severity,
             $"缩略图缓存 {DuplicateGroupViewModel.FormatBytes(issue.Size ?? 0)}，偏大，可以清理", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-onedrive-source" => new(issue, issue.Kind, issue.Severity,

@@ -22,6 +22,33 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class CliReadOnlyTests
 {
     [TestMethod]
+    public async Task HealthSettingsMatchDesktopAndCli()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Options.ini", "[options]\nmodsdisabled=1");
+        var scan = await Run(new DuplicateSettingsStore(Path.Combine(temp.Path, "data")),
+            "check-health", "--mods-root", mods, "--json", "-");
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var issues = json.RootElement.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "environment")
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var desktop = MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods);
+        var report = new Core.Health.HealthCheckService().Analyze(
+            new(DateTime.UnixEpoch, DateTime.UnixEpoch, [new("mods", mods, 0, "Mods", false, false)], 0, 0, [], [], [])
+                { HealthDiscovery = new([], [], []) },
+            new(DateTime.UnixEpoch, DateTime.UnixEpoch, [], new(), 0, 0, [], 0, [], [], 0), mods, environment: desktop);
+        foreach (var issue in report.Issues)
+        {
+            var match = issues.Single(item => Read(item, "code") == issue.Code);
+            Assert.AreEqual(issue.Summary, Read(match, "message"));
+            Assert.AreEqual(issue.Severity.ToString().ToLowerInvariant(), Read(match, "severity"));
+            StringAssert.Contains(scan.Error, issue.Summary);
+        }
+        Assert.AreEqual("mod_enablement", Read(issues.Single(), "kind"));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task HealthTrayMatchesModsAndLeavesMissesUnknownWithoutGameIndex(bool savedTray)
