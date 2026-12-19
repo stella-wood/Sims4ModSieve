@@ -22,6 +22,99 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class ModDisableViewModelTests
 {
     [TestMethod]
+    public Task RemovingIgnoreLocksPageUntilWriteCompletes() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var model = Model(files);
+        model.AddIgnoredFiles([NewFile(files.Root, "first.package"), NewFile(files.Root, "second.package")]);
+        var section = model.IgnoredFiles;
+        var target = section.Files[0];
+        var other = section.Files[1];
+        section.ToggleMultiSelectCommand.Execute(null);
+        other.IsSelected = true;
+
+        Task operation;
+        using (File.Open(Path.Combine(files.Store.DataDirectory, ".file-management.lock"), FileMode.Open, FileAccess.Write, FileShare.None))
+        {
+            operation = target.RemoveCommand!.ExecuteAsync();
+            await WaitForAsync(() => target.IsLoading);
+            Assert.IsFalse(model.CanEditFileManagement);
+            Assert.IsFalse(section.ToggleMultiSelectCommand.CanExecute(null));
+            Assert.IsFalse(section.ClearSelectionCommand.CanExecute(null));
+            Assert.IsFalse(section.SelectAllCommand.CanExecute(null));
+            Assert.IsFalse(section.BulkRemoveCommand!.CanExecute(null));
+            Assert.IsFalse(other.DeleteCommand!.CanExecute(null));
+            Assert.IsFalse(model.DisabledFiles.AddCommand!.CanExecute(null));
+            Assert.IsFalse(model.RefreshFileManagementCommand.CanExecute(null));
+            await other.RemoveCommand!.ExecuteAsync();
+            await section.BulkRemoveCommand.ExecuteAsync();
+            await model.RefreshFileManagementCommand.ExecuteAsync();
+            Assert.IsTrue(target.IsLoading);
+            Assert.IsFalse(other.IsLoading);
+        }
+        await operation;
+        Assert.IsTrue(model.CanEditFileManagement);
+        Assert.IsTrue(section.ClearSelectionCommand.CanExecute(null));
+        Assert.IsTrue(model.RefreshFileManagementCommand.CanExecute(null));
+        Assert.AreEqual(other.Path, section.Files.Single().Path);
+        Assert.AreEqual("已取消忽略 1 个文件", section.Feedback);
+    });
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public Task IgnoredDeletionLoadsOnlyConfirmedTargetsAndRestoresFailure(int count) => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adapter = new TemporaryRecycleBin(files.Folder("Recycle")) { DeleteRelease = gate.Task };
+        var actions = new FileActionService(adapter, new PhysicalFileMetadataAccess(), new FileManagementStore(files.Store.DataDirectory));
+        var model = Model(files, actions: actions);
+        model.AddIgnoredFiles(Enumerable.Range(0, 3).Select(i => NewFile(files.Root, $"{i}.package")).ToArray());
+        var section = model.IgnoredFiles;
+        var selected = section.Files.Take(count).ToArray();
+        adapter.FailDeletePath = selected[0].Path;
+        foreach (var row in selected) row.IsSelected = true;
+        var operation = (count == 1 ? selected[0].DeleteCommand : section.BulkDeleteCommand)!.ExecuteAsync();
+        try
+        {
+            await WaitForAsync(() => selected[0].IsLoading);
+            CollectionAssert.AreEqual(selected, section.Files.Where(row => row.IsLoading).ToArray());
+        }
+        finally { gate.TrySetResult(); await operation; }
+        Assert.IsTrue(section.IsError);
+        Assert.IsFalse(section.Files.Any(row => row.IsLoading));
+        Assert.IsTrue(section.Files.Any(row => row.Path == adapter.FailDeletePath));
+        Assert.AreEqual("", model.DisabledFiles.Feedback);
+    });
+
+    [TestMethod]
+    public Task SectionFeedbackAndLoadingFollowTargets() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var model = Model(files);
+        model.AddIgnoredFiles(Enumerable.Range(0, 3).Select(i => NewFile(files.Root, $"{i}.package")).ToArray());
+        var section = model.IgnoredFiles;
+        Assert.AreEqual("已忽略 3 个文件", section.Feedback);
+        Assert.AreEqual("", model.DisabledFiles.Feedback);
+        model.DisabledFiles.Error("失败");
+        await Task.Delay(2400);
+        Assert.AreEqual("", section.Feedback);
+        Assert.AreEqual("失败", model.DisabledFiles.Feedback);
+        foreach (var count in new[] { 1, 2 })
+        {
+            section.Error("失败");
+            section.BeginLoading(section.Files.Take(count).Select(row => row.Id).ToArray());
+            Assert.AreEqual("", section.Feedback);
+            Assert.IsFalse(section.Files.Any(row => row.IsLoading));
+            await Task.Delay(220);
+            CollectionAssert.AreEqual(section.Files.Take(count).ToArray(), section.Files.Where(row => row.IsLoading).ToArray());
+            section.EndLoading();
+            Assert.IsFalse(section.Files.Any(row => row.IsLoading));
+        }
+    });
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task DesktopScanRegistersExternalRowsWithAccessibleLabelAndExistingActions(bool conflict) => WpfTestHost.RunAsync(async () =>
@@ -142,6 +235,7 @@ public sealed class ModDisableViewModelTests
         await RestoreAllSelectedAsync(model);
         Assert.IsTrue(File.Exists(path + ".off"));
         Assert.AreEqual(saved, File.ReadAllText(ledger));
+        Assert.IsFalse(model.DisabledFiles.Files.Single().IsLoading);
         CollectionAssert.AreEqual(new[] { "禁用", "禁用", "启用" }, prompts);
         Assert.IsFalse(model.IsBusy);
     });
@@ -154,7 +248,7 @@ public sealed class ModDisableViewModelTests
             index % 2 == 0 ? $"test-{index}.package" : $"test-{index}.ts4script")).ToArray();
         var model = Model(files);
         await model.DisableFilesAsync(paths);
-        StringAssert.Contains(model.FileManagementFeedback, "localthumbcache.package");
+        Assert.AreEqual("已禁用 4 个文件", model.DisabledFiles.Feedback);
         Assert.IsTrue(paths.All(path => File.Exists(path + ".off") && !File.Exists(path)));
         var restarted = Model(files);
         Assert.AreEqual(4, restarted.DisabledFiles.Files.Count);
@@ -176,7 +270,7 @@ public sealed class ModDisableViewModelTests
         Assert.IsFalse(restarted.DisabledFiles.IsMultiSelect, "最后一项启用后退出多选");
         Assert.IsFalse(restarted.DisabledFiles.HasMultiSelect);
         Assert.AreEqual(0, Model(files).DisabledFiles.Files.Count);
-        StringAssert.Contains(restarted.FileManagementFeedback, "localthumbcache.package");
+        Assert.AreEqual("已启用 2 个文件", restarted.DisabledFiles.Feedback);
     });
 
     [TestMethod]
@@ -261,6 +355,8 @@ public sealed class ModDisableViewModelTests
         File.WriteAllText(a, "replacement");
         await RestoreAllSelectedAsync(model);
         Assert.AreEqual("replacement", File.ReadAllText(a));
+        Assert.AreEqual("原位置已有同名文件，无法启用", model.DisabledFiles.Feedback);
+        StringAssert.Contains(model.DisabledFiles.FeedbackTooltip, dialogs.Problems.Last().Message);
         Assert.IsTrue(File.Exists(a + ".off"));
         Assert.AreEqual(1, model.DisabledFiles.Files.Count);
         Assert.IsFalse(model.IsBusy);
@@ -283,7 +379,8 @@ public sealed class ModDisableViewModelTests
             Assert.IsFalse(File.Exists(path + ".off"));
             Assert.AreEqual(0, model.DisabledFiles.Files.Count);
             StringAssert.Contains(model.FileManagementFeedback, "已启用 1 个文件");
-            StringAssert.Contains(model.FileManagementFeedback, "localthumbcache.package");
+            Assert.IsTrue(model.DisabledFiles.IsError);
+            Assert.IsFalse(model.DisabledFiles.Feedback.Contains("localthumbcache.package"));
             Assert.IsTrue(dialogs.Problems.Count > 0, "清单清理失败需单独报告");
         }
         await model.RefreshFileManagementAsync();
@@ -535,9 +632,11 @@ public sealed class ModDisableViewModelTests
         Assert.AreEqual("same-name placeholder", File.ReadAllText(paths[1]));
         Assert.IsTrue(dialogs.Problems.Any(problem => problem.Path == paths[1]));
         StringAssert.Contains(model.FileManagementFeedback, "已启用 1 个文件");
+        Assert.IsTrue(model.DisabledFiles.IsError);
+        StringAssert.Contains(model.DisabledFiles.Feedback, "已启用 1 个文件，失败 1 个");
         window.Height = 900;
         await WpfTestHost.LayoutAsync(window);
-        var feedback = Descendants<TextBlock>(panel).Single(text => text.IsVisible && text.Text == model.FileManagementFeedback);
+        var feedback = Descendants<TextBlock>(panel).Single(text => text.IsVisible && text.Text == model.DisabledFiles.Feedback);
         feedback.BringIntoView();
         await WpfTestHost.LayoutAsync(window);
         Assert.IsTrue(new Rect(page.RenderSize).Contains(feedback.TransformToAncestor(page).TransformBounds(new Rect(feedback.RenderSize))),
@@ -807,7 +906,7 @@ public sealed class ModDisableViewModelTests
         Assert.IsFalse(model.RecentDeletedFiles.IsMultiSelect);
         model.IgnoredFiles.ToggleMultiSelectCommand.Execute(null);
         model.IgnoredFiles.SelectAllCommand.Execute(null);
-        model.IgnoredFiles.BulkRemoveCommand!.Execute(null);
+        await model.IgnoredFiles.BulkRemoveCommand!.ExecuteAsync();
         Assert.IsFalse(model.IgnoredFiles.HasMultiSelect);
         Assert.IsFalse(model.IgnoredFiles.IsMultiSelect);
         Assert.IsTrue(paths.Skip(2).All(File.Exists), "取消忽略不删除真实文件");
@@ -1151,6 +1250,7 @@ public sealed class ModDisableViewModelTests
         public string? FailDeletePath { get; set; }
         public List<string> Deleted { get; } = [];
         public Task? QueryRelease { get; set; }
+        public Task? DeleteRelease { get; set; }
         public int QueryCalls { get; private set; }
         public TaskCompletionSource QueryStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool CanRecycle(string path) => CanRecycleFiles;
@@ -1162,8 +1262,9 @@ public sealed class ModDisableViewModelTests
             return new(items.Where(item => File.Exists(item.RecycledPath)).ToArray(),
                 items.Where(item => !File.Exists(item.RecycledPath)).ToArray(), []);
         }
-        public Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+        public async Task<RecycleBinDeleteResult> MoveToRecycleBinAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
         {
+            if (DeleteRelease is not null) await DeleteRelease;
             var items = paths.Where(path => path != FailDeletePath).Select(path =>
             {
                 var identity = Guid.NewGuid();
@@ -1171,8 +1272,8 @@ public sealed class ModDisableViewModelTests
             }).ToArray();
             foreach (var item in items) File.Move(item.OriginalPath, item.RecycledPath!);
             Deleted.AddRange(items.Select(item => item.OriginalPath));
-            return Task.FromResult(new RecycleBinDeleteResult(items,
-                paths.Where(path => path == FailDeletePath).Select(path => new FileActionFailure(path, "模拟回收失败")).ToArray()));
+            return new RecycleBinDeleteResult(items,
+                paths.Where(path => path == FailDeletePath).Select(path => new FileActionFailure(path, "模拟回收失败")).ToArray());
         }
         public Task<FileActionBatchResult> RestoreAsync(IReadOnlyList<RecycleBinItem> items, CancellationToken cancellationToken = default)
         {

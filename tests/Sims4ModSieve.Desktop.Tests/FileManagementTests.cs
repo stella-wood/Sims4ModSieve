@@ -377,7 +377,7 @@ public sealed class FileManagementTests
         Assert.IsTrue(Descendants<CheckBox>(list).Any(check => check.IsVisible));
         model.IgnoredFiles.Files[0].IsSelected = true;
         Assert.IsTrue(model.IgnoredFiles.BulkRemoveCommand!.CanExecute(null));
-        model.IgnoredFiles.BulkRemoveCommand.Execute(null);
+        await model.IgnoredFiles.BulkRemoveCommand!.ExecuteAsync();
         Assert.IsFalse(model.IgnoredFiles.BulkRemoveCommand.CanExecute(null));
         model.IgnoredFiles.ToggleMultiSelectCommand.Execute(null);
         await WpfTestHost.LayoutAsync(window);
@@ -485,6 +485,8 @@ public sealed class FileManagementTests
         StringAssert.Contains(model.FileManagementFeedback, "无法读取");
         await model.RefreshFileManagementAsync();
         StringAssert.Contains(model.FileManagementFeedback, "无法刷新");
+        Assert.IsTrue(model.IgnoredFiles.IsError && model.RecentDeletedFiles.IsError);
+        Assert.IsFalse(model.DisabledFiles.IsError);
         var path = NewFile(files.Root, "a.package");
         model.AddIgnoredFiles([path]);
         Assert.AreEqual(0, model.IgnoredFiles.Files.Count);

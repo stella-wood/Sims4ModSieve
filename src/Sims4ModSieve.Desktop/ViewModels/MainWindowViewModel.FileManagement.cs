@@ -48,45 +48,45 @@ public sealed partial class MainWindowViewModel
     {
         RefreshFileManagementCommand = new(() => { StartFileManagementRefresh(); return FileManagementRefreshTask; },
             exception => FileManagementFeedback = exception.Message, () => CanEditFileManagement);
-        DisabledFiles = new()
+        DisabledFiles = new(() => CanEditFileManagement)
         {
             Title = "已禁用", TimeHeader = "禁用时间", EmptyText = "暂无已禁用文件", HasAdd = true, IsDisabled = true,
             AddCommand = ModChangeCommand(() => DisableFilesAsync(pickDisabledFiles())),
         };
-        RecentDeletedFiles = new()
+        RecentDeletedFiles = new(() => CanEditFileManagement)
         {
             Title = "最近删除", TimeHeader = "删除时间", EmptyText = "暂无最近删除的文件", HasFolder = true,
             OpenFolderCommand = SettingsCommand(() => RunSettingsOperation(settingsSupport.OpenRecycleBin,
-                message => FileManagementFeedback = message, "", "无法打开回收站")),
+                message => { if (message.Length > 0) RecentDeletedFiles.Error(message); else RecentDeletedFiles.ClearFeedback(); }, "", "无法打开回收站")),
         };
-        IgnoredFiles = new()
+        IgnoredFiles = new(() => CanEditFileManagement)
         {
             Title = "已忽略", TimeHeader = "忽略时间", EmptyText = "暂无已忽略文件", HasAdd = true, IsIgnored = true,
             AddCommand = SettingsCommand(() => AddIgnoredFiles(pickIgnoredFiles())),
         };
         RecentDeletedFiles.BulkRestoreCommand = ManagementCommand(() => RestoreManagedFilesAsync(
             RecentDeletedFiles.Files.Where(row => row.IsSelected).Select(row => row.Id).ToArray()), () => RecentDeletedFiles.HasSelection);
-        IgnoredFiles.BulkRemoveCommand = new(_ => RemoveIgnoredFiles(IgnoredFiles.Files.Where(row => row.IsSelected).Select(row => row.Path).ToArray()),
-            _ => !IsBusy && IgnoredFiles.HasSelection);
+        IgnoredFiles.BulkRemoveCommand = ManagementCommand(() => RemoveIgnoredAsync(IgnoredFiles.Files.Where(row => row.IsSelected).Select(row => row.Path).ToArray()),
+            () => IgnoredFiles.HasSelection, IgnoredFiles);
         IgnoredFiles.BulkDeleteCommand = ModChangeCommand(() => DeleteIgnoredFilesAsync(
-            IgnoredFiles.Files.Where(row => row.IsSelected).Select(row => row.Path).ToArray()), () => IgnoredFiles.HasSelection);
+            IgnoredFiles.Files.Where(row => row.IsSelected).Select(row => row.Path).ToArray()), () => IgnoredFiles.HasSelection, IgnoredFiles);
         DisabledFiles.BulkRestoreCommand = ModChangeCommand(() => RestoreDisabledFilesAsync(
             DisabledFiles.Files.Where(row => row.IsSelected).Select(row => row.Id).ToArray()), () => DisabledFiles.HasSelection);
         DisabledFiles.BulkDeleteCommand = ModChangeCommand(() => DeleteDisabledFilesAsync(
             DisabledFiles.Files.Where(row => row.IsSelected).Select(row => row.Id).ToArray()), () => DisabledFiles.HasSelection);
         try { PublishManagementData(fileManagementStore.Load()); }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法读取删除与忽略配置：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception)) { IgnoredFiles.Error(FileManagementFeedback = "无法读取删除与忽略配置：" + exception.Message); RecentDeletedFiles.Error(FileManagementFeedback); }
         try { PublishDisabledMods(modDisableService.Load()); }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法读取禁用记录：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception)) { DisabledFiles.Error(FileManagementFeedback = "无法读取禁用记录：" + exception.Message); }
     }
 
-    private AsyncRelayCommand ManagementCommand(Func<Task> action, Func<bool>? canExecute = null) =>
+    private AsyncRelayCommand ManagementCommand(Func<Task> action, Func<bool>? canExecute = null, FileManagementSectionViewModel? section = null) =>
         new(async () =>
         {
             IsBusy = true;
             try { await action(); }
             finally { IsBusy = false; RefreshManagementCommands(); }
-        }, exception => FileManagementFeedback = exception.Message, () => !IsBusy && (canExecute?.Invoke() ?? true));
+        }, exception => (section ?? RecentDeletedFiles).Error(FileManagementFeedback = exception.Message), () => CanEditFileManagement && (canExecute?.Invoke() ?? true));
 
     private static bool IsManagementException(Exception exception) => exception is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException;
 
@@ -97,8 +97,8 @@ public sealed partial class MainWindowViewModel
         {
             Id = record.Path, Path = record.Path, SizeText = DuplicateGroupViewModel.FormatBytes(record.Size),
             TimeText = ManagementTime(record.IgnoredAtUtc), TimeTooltip = record.IgnoredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
-            CanRemove = true, RemoveCommand = new(_ => RemoveIgnoredFiles([record.Path]), _ => !IsBusy),
-            CanDelete = true, DeleteCommand = ModChangeCommand(() => DeleteIgnoredFileAsync(record.Path)),
+            CanRemove = true, RemoveCommand = ManagementCommand(() => RemoveIgnoredAsync([record.Path]), section: IgnoredFiles),
+            CanDelete = true, DeleteCommand = ModChangeCommand(() => DeleteIgnoredFileAsync(record.Path), section: IgnoredFiles),
         }));
         conflictSession.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
         healthSession.SetIgnoredFiles(ignoredRecords.Select(record => record.Path));
@@ -127,10 +127,13 @@ public sealed partial class MainWindowViewModel
             if (candidates.Length == 0) return;
             if (candidates.Length > 1 && !fileActionDialogs.ConfirmFiles("忽略文件",
                 MultiFileConfirmationWindow.ConfirmationMessage("忽略", candidates.Length, closeGame: false))) return;
-            ChangeManagementData(data => data with { Ignored = data.Ignored.Concat(candidates)
-                .DistinctBy(record => record.Path, StringComparer.OrdinalIgnoreCase).ToArray() }, animateRemoval: true);
+            IgnoredFiles.ClearFeedback();
+            if (ChangeManagementData(data => data with { Ignored = data.Ignored.Concat(candidates)
+                .DistinctBy(record => record.Path, StringComparer.OrdinalIgnoreCase).ToArray() }, animateRemoval: true))
+                IgnoredFiles.Report("忽略", candidates.Length, 0);
+            else IgnoredFiles.Error(FileManagementFeedback);
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法添加文件：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception)) { IgnoredFiles.Error(FileManagementFeedback = "无法添加文件：" + exception.Message); }
     }
 
     private void TogglePersistentIgnoredFile(ConflictResultRow row)
@@ -153,11 +156,30 @@ public sealed partial class MainWindowViewModel
         ChangeManagementData(data => data with { Ignored = data.Ignored.Where(record => !remove.Contains(record.Path)).ToArray() });
     }
 
+    private async Task RemoveIgnoredAsync(string[] paths)
+    {
+        IgnoredFiles.ClearFeedback();
+        if (paths.Length > 1 && !fileActionDialogs.ConfirmFiles("忽略文件",
+            MultiFileConfirmationWindow.ConfirmationMessage("取消忽略", paths.Length, closeGame: false))) return;
+        IgnoredFiles.BeginLoading(paths);
+        try
+        {
+            var remove = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var updated = await Task.Run(() => fileManagementStore.Update(data => data with
+            {
+                Ignored = data.Ignored.Where(record => !remove.Contains(record.Path)).ToArray()
+            }));
+            PublishManagementData(updated);
+            IgnoredFiles.Report("取消忽略", paths.Length, 0);
+        }
+        finally { IgnoredFiles.EndLoading(); }
+    }
+
     public Task DeleteIgnoredFileAsync(string path) => DeleteIgnoredFilesAsync([path]);
 
     public async Task DeleteIgnoredFilesAsync(IReadOnlyList<string> paths)
     {
-        if (IsBusy || paths.Count == 0) return;
+        if (!CanEditFileManagement || paths.Count == 0) return;
         var selected = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var records = ignoredRecords.Where(record => selected.Contains(record.Path)).ToArray();
         if (records.Length == 0) return;
@@ -165,6 +187,7 @@ public sealed partial class MainWindowViewModel
         var snapshot = Groups.Select(group => group.Model).ToArray();
         var session = conflictSession;
         var disabled = disabledRecords;
+        IgnoredFiles.ClearFeedback();
         IsBusy = true;
         try
         {
@@ -188,8 +211,14 @@ public sealed partial class MainWindowViewModel
                 var checkedFiles = fileActionService.Preflight(candidates, []);
                 return checkedFiles with { Problems = checkedFiles.Problems.Concat(failures).ToArray() };
             });
-            if (!preflight.CanExecute) { fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems); return; }
+            if (!preflight.CanExecute)
+            {
+                IgnoredFiles.Error(DistinctFailureMessages(preflight.Problems));
+                fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
+                return;
+            }
             if (!fileActionDialogs.ConfirmDeletion(preflight)) return;
+            IgnoredFiles.BeginLoading(paths);
             var result = await fileActionService.DeleteAsync(preflight);
             if (result.CompletedPaths.Count > 0)
             {
@@ -207,10 +236,11 @@ public sealed partial class MainWindowViewModel
                 FileManagementFeedback = string.Join("\n", new[] { $"已移入回收站 {result.CompletedPaths.Count} 个文件", FileManagementFeedback }
                     .Where(text => text.Length > 0));
             }
+            IgnoredFiles.Report("移入回收站", result.CompletedPaths.Count, records.Length - result.CompletedPaths.Count, DistinctFailureMessages(result.Failures));
             ShowFileActionFailures(result, "删除");
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "删除未完成：" + exception.Message; }
-        finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
+        catch (Exception exception) when (IsManagementException(exception)) { IgnoredFiles.Error(FileManagementFeedback = "删除未完成：" + exception.Message); }
+        finally { IgnoredFiles.EndLoading(); IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
     private static string ManagementTime(DateTime utc)
@@ -238,9 +268,10 @@ public sealed partial class MainWindowViewModel
         ?? fileActionDialogs.ConfirmFiles(action + "文件",
             MultiFileConfirmationWindow.ConfirmationMessage(action, count, closeGame: true));
 
-    private AsyncRelayCommand ModChangeCommand(Func<Task> action, Func<bool>? canExecute = null) =>
-        new(action, exception => FileManagementFeedback = exception.Message,
-            () => !IsBusy && (canExecute?.Invoke() ?? true));
+    private AsyncRelayCommand ModChangeCommand(Func<Task> action, Func<bool>? canExecute = null,
+        FileManagementSectionViewModel? section = null) =>
+        new(action, exception => (section ?? DisabledFiles).Error(FileManagementFeedback = exception.Message),
+            () => CanEditFileManagement && (canExecute?.Invoke() ?? true));
 
     private static void ObserveExternalDisabled(string path, HashSet<string> paths)
     {
@@ -275,7 +306,7 @@ public sealed partial class MainWindowViewModel
                 CanRestore = true, RestoreText = "启用", RestoreCommand = ModChangeCommand(() => RestoreDisabledFilesAsync([record.Id])),
                 CanDelete = true, DeleteCommand = ModChangeCommand(() => DeleteDisabledFileAsync(record.Id)),
             }));
-        if (result.Failures.Count > 0) FileManagementFeedback = DistinctFailureMessages(result.Failures);
+        if (result.Failures.Count > 0) DisabledFiles.Error(FileManagementFeedback = DistinctFailureMessages(result.Failures));
         if (IsConflictComplete) QueueConflictRowsRefresh();
         RefreshHealthDisabledFiles();
     }
@@ -283,7 +314,9 @@ public sealed partial class MainWindowViewModel
     public async Task DisableFilesAsync(IReadOnlyList<string> paths,
         IReadOnlyDictionary<string, FileStamp>? expectedStamps = null, bool confirmed = false, bool showProblems = true)
     {
-        if (IsBusy || paths.Count == 0 || (!confirmed && !ConfirmModChange("禁用", paths.Count))) return;
+        if (IsBusy || paths.Count == 0) return;
+        DisabledFiles.ClearFeedback();
+        if (!confirmed && !ConfirmModChange("禁用", paths.Count)) return;
         var generation = resultGeneration;
         var snapshot = Groups.Select(group => group.Model).ToArray();
         IsBusy = true;
@@ -303,7 +336,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception) when (IsManagementException(exception))
         {
-            FileManagementFeedback = "禁用未完成：" + exception.Message;
+            DisabledFiles.Error(FileManagementFeedback = "禁用未完成：" + exception.Message);
             if (!showProblems) ShowHealthActionError("禁用未完成，请确认文件没有变化、未被占用且工具数据目录可以写入");
         }
         finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
@@ -313,18 +346,25 @@ public sealed partial class MainWindowViewModel
 
     public async Task DeleteDisabledFilesAsync(IReadOnlyList<string> ids)
     {
-        if (IsBusy || ids.Count == 0) return;
+        if (!CanEditFileManagement || ids.Count == 0) return;
         var records = disabledRecords.Where(record => ids.Contains(record.Id)).ToArray();
         if (records.Length == 0) return;
         var session = conflictSession;
+        DisabledFiles.ClearFeedback();
         IsBusy = true;
         try
         {
             var preflight = await Task.Run(() => fileActionService.Preflight(
                 records.Select(record => new FileDeletionCandidate(record.DisabledPath, record.Size,
                     record.LastWriteTimeUtc, "", record, record.Identity)).ToArray(), []));
-            if (!preflight.CanExecute) { fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems); return; }
+            if (!preflight.CanExecute)
+            {
+                DisabledFiles.Error(DistinctFailureMessages(preflight.Problems));
+                fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
+                return;
+            }
             if (!fileActionDialogs.ConfirmDeletion(preflight)) return;
+            DisabledFiles.BeginLoading(ids);
             var result = await fileActionService.DeleteAsync(preflight);
             if (result.CompletedPaths.Count > 0)
             {
@@ -342,22 +382,33 @@ public sealed partial class MainWindowViewModel
                 await RefreshFileManagementAsync();
                 FileManagementFeedback = string.Join("\n", new[] { "已移入回收站", FileManagementFeedback }.Where(text => text.Length > 0));
             }
+            DisabledFiles.Report("移入回收站", result.CompletedPaths.Count, records.Length - result.CompletedPaths.Count, DistinctFailureMessages(result.Failures));
             ShowFileActionFailures(result, "删除");
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "删除未完成：" + exception.Message; }
-        finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
+        catch (Exception exception) when (IsManagementException(exception)) { DisabledFiles.Error(FileManagementFeedback = "删除未完成：" + exception.Message); }
+        finally { DisabledFiles.EndLoading(); IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
     public async Task RestoreDisabledFilesAsync(IReadOnlyList<string> ids, bool showProblems = true)
     {
-        if (IsBusy || ids.Count == 0 || !ConfirmModChange("启用", ids.Count)) return;
+        if (IsBusy || ids.Count == 0) return;
+        DisabledFiles.ClearFeedback();
+        if (!ConfirmModChange("启用", ids.Count)) return;
+        DisabledFiles.BeginLoading(ids);
         var records = disabledRecords.Where(record => ids.Contains(record.Id)).ToArray();
         var generation = resultGeneration;
         var session = conflictSession;
         IsBusy = true;
         try
         {
-            var result = await Task.Run(() => modDisableService.Restore(ids));
+            var (result, nameTaken) = await Task.Run(() =>
+            {
+                var batch = modDisableService.Restore(ids);
+                var occupied = ids.Count == 1 && records.Length == 1 && batch.CompletedPaths.Count == 0
+                    && batch.Failures.Any(failure => PathRulesEqual(failure.Path, records[0].OriginalPath))
+                    && File.Exists(records[0].OriginalPath);
+                return (batch, occupied);
+            });
             var restored = records.Where(record => !record.IsExternal
                 && result.CompletedPaths.Contains(record.OriginalPath, StringComparer.OrdinalIgnoreCase)).ToArray();
             if (generation == resultGeneration)
@@ -366,18 +417,18 @@ public sealed partial class MainWindowViewModel
             if (ReferenceEquals(session, conflictSession) && IsConflictComplete && restored.Length > 0)
                 await UpdateConflictFilePathsAsync(session, restored.Where(record => session.MatchesOriginalFile(
                     record.OriginalPath, record.Size, record.LastWriteTimeUtc)).Select(record => record.OriginalPath).ToArray(), restore: true);
-            await FinishModChangeAsync(result, "启用", restore: true, showProblems);
+            await FinishModChangeAsync(result, "启用", restore: true, showProblems, nameTaken);
             if (IsConflictComplete) await RefreshConflictRowsAsync();
         }
         catch (Exception exception) when (IsManagementException(exception))
         {
-            FileManagementFeedback = "启用未完成：" + exception.Message;
+            DisabledFiles.Error(FileManagementFeedback = "启用未完成：" + exception.Message);
             if (!showProblems) ShowHealthActionError("启用未完成，请确认原位置没有同名文件，且禁用文件没有变化");
         }
-        finally { IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
+        finally { DisabledFiles.EndLoading(); IsBusy = false; RefreshResultProperties(); RefreshManagementCommands(); }
     }
 
-    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore, bool showProblems = true)
+    private async Task FinishModChangeAsync(ModDisableBatchResult result, string action, bool restore, bool showProblems = true, bool nameTaken = false)
     {
         var failures = result.Failures.ToList();
         if (restore)
@@ -395,6 +446,9 @@ public sealed partial class MainWindowViewModel
             ? $"已{action} {result.CompletedPaths.Count} 个文件，可删除 localthumbcache.package" : "";
         FileManagementFeedback = string.Join("\n", new[] { completed }.Concat(failures.Select(failure => failure.Message))
             .Where(message => message.Length > 0).Distinct());
+        var failed = result.Failures.Count(failure => failure.Path.Length > 0
+            && !result.CompletedPaths.Contains(failure.Path, StringComparer.OrdinalIgnoreCase));
+        DisabledFiles.Report(action, result.CompletedPaths.Count, failed, DistinctFailureMessages(failures), nameTaken);
         if (failures.Count > 0 && showProblems) fileActionDialogs.ShowProblems($"{action}中有项目需要处理", failures);
         if (failures.Count > 0 && !showProblems) ShowHealthActionError(DistinctFailureMessages(failures));
     }
@@ -402,17 +456,19 @@ public sealed partial class MainWindowViewModel
     public async Task RefreshFileManagementAsync()
     {
         FileManagementFeedback = "";
-        try
+        DisabledModsResult? disabled = null;
+        FileManagementData? data = null;
+        try { disabled = await Task.Run(modDisableService.Load); }
+        catch (Exception exception) when (IsManagementException(exception))
+        { DisabledFiles.Error(FileManagementFeedback = "无法刷新禁用记录：" + exception.Message); }
+        try { data = await Task.Run(fileManagementStore.Load); }
+        catch (Exception exception) when (IsManagementException(exception))
         {
-            PublishDisabledMods(await Task.Run(modDisableService.Load));
-            if (IsConflictComplete)
-                await UpdateConflictFilePathsAsync(conflictSession, SieveDisabledRecords.Where(record => conflictSession.MatchesOriginalFile(
-                    record.OriginalPath, record.Size, record.LastWriteTimeUtc)).Select(record => record.OriginalPath).ToArray(), restore: true);
+            IgnoredFiles.Error(FileManagementFeedback = "无法刷新：" + exception.Message);
+            RecentDeletedFiles.Error(FileManagementFeedback);
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法刷新禁用记录：" + exception.Message; }
         try
         {
-            PublishManagementData(fileManagementStore.Load());
             var recent = await fileActionService.GetRecentlyDeletedAsync();
             RecentDeletedFiles.Replace(recent.Files.Select(record => new ManagedFileRow
             {
@@ -421,42 +477,67 @@ public sealed partial class MainWindowViewModel
                 TimeText = ManagementTime(record.DeletedAtUtc), TimeTooltip = record.DeletedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"),
                 CanRestore = true, RestoreCommand = ManagementCommand(() => RestoreManagedFilesAsync([record.Id])),
             }));
-            if (recent.Failures.Count > 0) FileManagementFeedback = DistinctFailureMessages(recent.Failures);
-            RefreshResultProperties();
+            if (recent.Failures.Count > 0)
+                RecentDeletedFiles.Error(FileManagementFeedback = DistinctFailureMessages(recent.Failures));
         }
-        catch (Exception exception) when (IsManagementException(exception)) { FileManagementFeedback = "无法刷新：" + exception.Message; }
+        catch (Exception exception) when (IsManagementException(exception)) { RecentDeletedFiles.Error(FileManagementFeedback = "无法刷新：" + exception.Message); }
+        if (data is not null) PublishManagementData(data);
+        if (disabled is not null)
+        {
+            PublishDisabledMods(disabled);
+            if (IsConflictComplete)
+                await UpdateConflictFilePathsAsync(conflictSession, SieveDisabledRecords.Where(record => conflictSession.MatchesOriginalFile(
+                    record.OriginalPath, record.Size, record.LastWriteTimeUtc)).Select(record => record.OriginalPath).ToArray(), restore: true);
+        }
+        RefreshResultProperties();
     }
 
     private void StartFileManagementRefresh()
     {
-        if (IsFileManagementRefreshing) return;
+        if (!CanEditFileManagement) return;
         FileManagementRefreshTask = RunFileManagementRefreshAsync();
     }
 
     private async Task RunFileManagementRefreshAsync()
     {
         IsFileManagementRefreshing = true;
+        DisabledFiles.BeginLoading();
+        RecentDeletedFiles.BeginLoading();
+        IgnoredFiles.BeginLoading();
         try { await RefreshFileManagementAsync(); }
-        finally { IsFileManagementRefreshing = false; }
+        finally
+        {
+            DisabledFiles.EndLoading();
+            RecentDeletedFiles.EndLoading();
+            IgnoredFiles.EndLoading();
+            IsFileManagementRefreshing = false;
+        }
     }
 
     public async Task RestoreManagedFilesAsync(IReadOnlyList<string> ids)
     {
-        var result = await fileActionService.RestoreDeletedAsync(ids);
-        if (result.CompletedPaths.Count > 0)
+        RecentDeletedFiles.BeginLoading(ids);
+        try
         {
-            var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null
-                && record.Item.TargetKind == FileActionTargetKind.File).ToArray();
-            SynchronizeHealthRestoredRecords(result.RestoredRecords ?? []);
-            var duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
-                .Select(record => record.Item.OriginalPath).ToArray();
-            RestoreDuplicateHistory(duplicatePaths);
-            var conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
-                record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
-            if (IsConflictComplete && conflictPaths.Length > 0) await UpdateConflictFilePathsAsync(conflictSession, conflictPaths, restore: true);
+            var result = await fileActionService.RestoreDeletedAsync(ids);
+            if (result.CompletedPaths.Count > 0)
+            {
+                var records = (result.RestoredRecords ?? []).Where(record => record.DisabledMod is null
+                    && record.Item.TargetKind == FileActionTargetKind.File).ToArray();
+                SynchronizeHealthRestoredRecords(result.RestoredRecords ?? []);
+                var duplicatePaths = records.Where(record => MatchesDuplicateHistoryFile(record.Item.OriginalPath, record.Size, record.LastWriteTimeUtc))
+                    .Select(record => record.Item.OriginalPath).ToArray();
+                RestoreDuplicateHistory(duplicatePaths);
+                var conflictPaths = records.Where(record => conflictSession.MatchesOriginalFile(record.Item.OriginalPath, record.Size,
+                    record.LastWriteTimeUtc)).Select(record => record.Item.OriginalPath).ToArray();
+                if (IsConflictComplete && conflictPaths.Length > 0) await UpdateConflictFilePathsAsync(conflictSession, conflictPaths, restore: true);
+            }
+            ShowFileActionFailures(result, "恢复");
+            await RefreshFileManagementAsync();
+            RecentDeletedFiles.Report("恢复", result.CompletedPaths.Count, ids.Count - result.CompletedPaths.Count,
+                DistinctFailureMessages(result.Failures));
         }
-        ShowFileActionFailures(result, "恢复");
-        await RefreshFileManagementAsync();
+        finally { RecentDeletedFiles.EndLoading(); }
     }
 
     private void TrackDuplicateHistory(IReadOnlyList<DuplicateGroup> snapshot, int generation, IReadOnlyList<string> paths)
@@ -483,6 +564,9 @@ public sealed partial class MainWindowViewModel
         RefreshFileManagementCommand.RaiseCanExecuteChanged();
         foreach (var section in new[] { DisabledFiles, RecentDeletedFiles, IgnoredFiles })
         {
+            section.ToggleMultiSelectCommand.RaiseCanExecuteChanged();
+            section.SelectAllCommand.RaiseCanExecuteChanged();
+            section.ClearSelectionCommand.RaiseCanExecuteChanged();
             section.BulkRestoreCommand?.RaiseCanExecuteChanged();
             section.BulkDeleteCommand?.RaiseCanExecuteChanged();
             section.BulkRemoveCommand?.RaiseCanExecuteChanged();
