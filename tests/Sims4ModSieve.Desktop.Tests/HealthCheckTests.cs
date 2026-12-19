@@ -973,6 +973,7 @@ public sealed class HealthCheckTests
         foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
         Assert.IsTrue(model.DisableSelectedHealthFilesCommand.CanExecute(null));
         await model.DisableSelectedHealthFilesCommand.ExecuteAsync();
+        Assert.AreEqual("已禁用 1 个文件，可删除 localthumbcache.package", model.HealthFileActionStatusText);
         Assert.IsTrue(File.Exists(package + ".off"));
         Assert.IsTrue(File.Exists(archive));
         Assert.AreEqual(2, model.HealthSelectedCount);

@@ -12,6 +12,26 @@ namespace Sims4ModSieve.Desktop;
 
 public partial class SettingsPage : UserControl
 {
+    private void Skeleton_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var row = (Grid)sender;
+        if (row.OpacityMask is LinearGradientBrush old)
+            foreach (var stop in old.GradientStops) stop.BeginAnimation(GradientStop.OffsetProperty, null);
+        row.OpacityMask = null;
+        if (!row.IsVisible || !SystemParameters.ClientAreaAnimation) return;
+
+        var mask = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 0) };
+        foreach (var offset in new[] { -0.2, 0, 0.2 })
+        {
+            var stop = new GradientStop(offset == 0 ? Colors.Transparent : Colors.Black, offset);
+            mask.GradientStops.Add(stop);
+            stop.BeginAnimation(GradientStop.OffsetProperty,
+                new DoubleAnimation(offset - 0.2, offset + 1.2, TimeSpan.FromSeconds(1.2))
+                { RepeatBehavior = RepeatBehavior.Forever });
+        }
+        row.OpacityMask = mask;
+    }
+
     private static readonly TimeSpan UpdateFailureToastFadeDuration = TimeSpan.FromMilliseconds(150);
     private readonly DispatcherTimer updateFailureToastTimer = new(DispatcherPriority.Normal)
     {
