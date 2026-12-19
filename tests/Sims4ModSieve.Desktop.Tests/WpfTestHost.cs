@@ -22,6 +22,23 @@ internal static class WpfTestHost
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(System.Drawing.Point point);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int capacity);
+
+    private static string DescribeTargetWindow(FrameworkElement element, Point target)
+    {
+        var hit = WindowFromPoint(new System.Drawing.Point((int)target.X, (int)target.Y));
+        var thread = GetWindowThreadProcessId(hit, out var process);
+        var name = new System.Text.StringBuilder(256);
+        GetClassName(hit, name, name.Capacity);
+        var expected = (PresentationSource.FromVisual(element) as System.Windows.Interop.HwndSource)?.Handle ?? IntPtr.Zero;
+        return $"hitHwnd={hit}; class={name}; pid={process}; tid={thread}; expectedHwnd={expected}; testPid={Environment.ProcessId}";
+    }
+
     private static Task<Dispatcher> Start()
     {
         var ready = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -138,7 +155,7 @@ internal static class WpfTestHost
             if (GetCursorPos(out var actual) && Math.Abs(actual.X - target.X) <= 1 && Math.Abs(actual.Y - target.Y) <= 1
                 && IsWithin(Mouse.DirectlyOver as DependencyObject, element)) return;
         }
-        Assert.Fail("鼠标定位后未实际命中目标；" + DescribeInput(element, target, before));
+        Assert.Fail("鼠标定位后未实际命中目标；" + DescribeInput(element, target, before) + "; " + DescribeTargetWindow(element, target));
     }
 
     private static void NudgeCursor(Point target)
