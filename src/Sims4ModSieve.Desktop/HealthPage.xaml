@@ -268,7 +268,6 @@
                                          IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" />
                             <TextBlock Margin="{StaticResource HealthStartInset}" Style="{StaticResource SectionTitleTextStyle}"
                                        TextAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding ConflictWorkStatus, Mode=OneWay}" /><Run Text="{Binding ConflictWorkProgressText, Mode=OneWay}" /></TextBlock>
-                            <TextBlock Text="{Binding ConflictWorkPhase}" TextAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource FontSizeSmall}" />
                             <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}"
                                     Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
                         </StackPanel>
