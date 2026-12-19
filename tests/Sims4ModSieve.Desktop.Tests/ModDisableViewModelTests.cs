@@ -22,6 +22,45 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class ModDisableViewModelTests
 {
     [TestMethod]
+    public Task RemovingIgnoreLocksPageUntilWriteCompletes() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var model = Model(files);
+        model.AddIgnoredFiles([NewFile(files.Root, "first.package"), NewFile(files.Root, "second.package")]);
+        var section = model.IgnoredFiles;
+        var target = section.Files[0];
+        var other = section.Files[1];
+        section.ToggleMultiSelectCommand.Execute(null);
+        other.IsSelected = true;
+
+        Task operation;
+        using (File.Open(Path.Combine(files.Store.DataDirectory, ".file-management.lock"), FileMode.Open, FileAccess.Write, FileShare.None))
+        {
+            operation = target.RemoveCommand!.ExecuteAsync();
+            await WaitForAsync(() => target.IsLoading);
+            Assert.IsFalse(model.CanEditFileManagement);
+            Assert.IsFalse(section.ToggleMultiSelectCommand.CanExecute(null));
+            Assert.IsFalse(section.ClearSelectionCommand.CanExecute(null));
+            Assert.IsFalse(section.SelectAllCommand.CanExecute(null));
+            Assert.IsFalse(section.BulkRemoveCommand!.CanExecute(null));
+            Assert.IsFalse(other.DeleteCommand!.CanExecute(null));
+            Assert.IsFalse(model.DisabledFiles.AddCommand!.CanExecute(null));
+            Assert.IsFalse(model.RefreshFileManagementCommand.CanExecute(null));
+            await other.RemoveCommand!.ExecuteAsync();
+            await section.BulkRemoveCommand.ExecuteAsync();
+            await model.RefreshFileManagementCommand.ExecuteAsync();
+            Assert.IsTrue(target.IsLoading);
+            Assert.IsFalse(other.IsLoading);
+        }
+        await operation;
+        Assert.IsTrue(model.CanEditFileManagement);
+        Assert.IsTrue(section.ClearSelectionCommand.CanExecute(null));
+        Assert.IsTrue(model.RefreshFileManagementCommand.CanExecute(null));
+        Assert.AreEqual(other.Path, section.Files.Single().Path);
+        Assert.AreEqual("已取消忽略 1 个文件", section.Feedback);
+    });
+
+    [TestMethod]
     [DataRow(1)]
     [DataRow(2)]
     public Task IgnoredDeletionLoadsOnlyConfirmedTargetsAndRestoresFailure(int count) => WpfTestHost.RunAsync(async () =>

@@ -48,18 +48,18 @@ public sealed partial class MainWindowViewModel
     {
         RefreshFileManagementCommand = new(() => { StartFileManagementRefresh(); return FileManagementRefreshTask; },
             exception => FileManagementFeedback = exception.Message, () => CanEditFileManagement);
-        DisabledFiles = new()
+        DisabledFiles = new(() => CanEditFileManagement)
         {
             Title = "已禁用", TimeHeader = "禁用时间", EmptyText = "暂无已禁用文件", HasAdd = true, IsDisabled = true,
             AddCommand = ModChangeCommand(() => DisableFilesAsync(pickDisabledFiles())),
         };
-        RecentDeletedFiles = new()
+        RecentDeletedFiles = new(() => CanEditFileManagement)
         {
             Title = "最近删除", TimeHeader = "删除时间", EmptyText = "暂无最近删除的文件", HasFolder = true,
             OpenFolderCommand = SettingsCommand(() => RunSettingsOperation(settingsSupport.OpenRecycleBin,
                 message => { if (message.Length > 0) RecentDeletedFiles.Error(message); else RecentDeletedFiles.ClearFeedback(); }, "", "无法打开回收站")),
         };
-        IgnoredFiles = new()
+        IgnoredFiles = new(() => CanEditFileManagement)
         {
             Title = "已忽略", TimeHeader = "忽略时间", EmptyText = "暂无已忽略文件", HasAdd = true, IsIgnored = true,
             AddCommand = SettingsCommand(() => AddIgnoredFiles(pickIgnoredFiles())),
@@ -485,7 +485,7 @@ public sealed partial class MainWindowViewModel
 
     private void StartFileManagementRefresh()
     {
-        if (IsFileManagementRefreshing) return;
+        if (!CanEditFileManagement) return;
         FileManagementRefreshTask = RunFileManagementRefreshAsync();
     }
 
@@ -555,6 +555,9 @@ public sealed partial class MainWindowViewModel
         RefreshFileManagementCommand.RaiseCanExecuteChanged();
         foreach (var section in new[] { DisabledFiles, RecentDeletedFiles, IgnoredFiles })
         {
+            section.ToggleMultiSelectCommand.RaiseCanExecuteChanged();
+            section.SelectAllCommand.RaiseCanExecuteChanged();
+            section.ClearSelectionCommand.RaiseCanExecuteChanged();
             section.BulkRestoreCommand?.RaiseCanExecuteChanged();
             section.BulkDeleteCommand?.RaiseCanExecuteChanged();
             section.BulkRemoveCommand?.RaiseCanExecuteChanged();

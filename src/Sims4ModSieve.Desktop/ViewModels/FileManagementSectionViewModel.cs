@@ -137,11 +137,17 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     public AsyncRelayCommand? BulkDeleteCommand { get; set; }
     public AsyncRelayCommand? BulkRemoveCommand { get; set; }
 
-    public FileManagementSectionViewModel()
+    public FileManagementSectionViewModel(Func<bool> canEdit)
     {
-        ToggleMultiSelectCommand = new(_ => IsMultiSelect = !IsMultiSelect, _ => HasMultiSelect);
-        SelectAllCommand = new(_ => { foreach (var row in Files) row.IsSelected = true; });
-        ClearSelectionCommand = new(_ => { foreach (var row in Files) row.IsSelected = false; });
+        ToggleMultiSelectCommand = new(_ => { if (canEdit()) IsMultiSelect = !IsMultiSelect; }, _ => canEdit() && HasMultiSelect);
+        SelectAllCommand = new(_ => SetSelection(true), _ => canEdit());
+        ClearSelectionCommand = new(_ => SetSelection(false), _ => canEdit());
+
+        void SetSelection(bool selected)
+        {
+            if (!canEdit()) return;
+            foreach (var row in Files) row.IsSelected = selected;
+        }
     }
 
     public void Replace(IEnumerable<ManagedFileRow> rows)
