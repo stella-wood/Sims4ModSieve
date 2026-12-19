@@ -261,17 +261,16 @@
                             <Button x:Name="HealthStartButton" Content="开始检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
                                 Visibility="{Binding ShowHealthStart, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
-                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="{StaticResource HealthProgressInset}"
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Width="{StaticResource HealthProgressWidth}" Visibility="{Binding IsHealthScanning, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <ProgressBar Height="{StaticResource HealthProgressHeight}" AutomationProperties.Name="健康检查进度"
                                          Maximum="{Binding ConflictWorkMaximum, Mode=OneWay}" Value="{Binding ConflictWorkCompleted, Mode=OneWay}"
                                          IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" />
-                            <DockPanel Margin="{StaticResource HealthStartInset}">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding ConflictWorkProgressText}" Style="{StaticResource SectionTitleTextStyle}" />
-                                <TextBlock Text="{Binding ConflictWorkStatus}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
-                            </DockPanel>
-                            <TextBlock Text="{Binding ConflictWorkPhase}" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                            <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="{StaticResource HealthStartInset}" />
+                            <TextBlock Margin="{StaticResource HealthStartInset}" Style="{StaticResource SectionTitleTextStyle}"
+                                       TextAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding ConflictWorkStatus, Mode=OneWay}" /><Run Text="{Binding ConflictWorkProgressText, Mode=OneWay}" /></TextBlock>
+                            <TextBlock Text="{Binding ConflictWorkPhase}" TextAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <Button Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}"
+                                    Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
                         </StackPanel>
                     </Grid>
                     <local:CheckSelectionBar x:Name="HealthSelectionBar" Style="{StaticResource HealthSelectionBarStyle}" Visibility="{Binding HasCompletedHealthScan, Converter={StaticResource BooleanToVisibilityConverter}}" Grid.Row="1" IsMultiSelect="{Binding IsHealthMultiSelect}"
