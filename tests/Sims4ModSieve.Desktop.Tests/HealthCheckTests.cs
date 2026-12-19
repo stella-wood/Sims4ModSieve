@@ -276,6 +276,9 @@ public sealed class HealthCheckTests
             {
                 await WpfTestHost.LayoutAsync(window);
                 Assert.IsTrue(model.IsHealthScanning);
+                var bar = Descendants<ProgressBar>(page).Single();
+                Assert.IsTrue(bar.IsVisible);
+                Assert.IsTrue(bar.IsIndeterminate);
                 Assert.IsFalse(start.IsVisible);
                 Assert.IsFalse(rescan.IsVisible);
             }
@@ -285,6 +288,9 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(rescan.IsVisible);
             Assert.IsFalse(start.IsVisible);
+            Assert.AreEqual("", model.ConflictWorkPhase);
+            Assert.AreEqual("", model.ConflictWorkProgressText);
+            Assert.IsFalse(Descendants<ProgressBar>(page).Single().IsVisible);
             model.ConflictSources.Clear();
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(start.IsVisible);
@@ -2485,6 +2491,54 @@ public sealed class HealthCheckTests
         }
     }
 
+    [TestMethod]
+    public Task HealthProgressRejectsLateAndReversedCounts() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var gate = fixture.Packages.Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scan = model.StartHealthScanCommand.ExecuteAsync();
+        await fixture.Packages.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var old = fixture.Packages.Progress!;
+        try
+        {
+            old.Report(new(PackageConflictScanPhase.Discovering, ""));
+            await Task.Yield();
+            Assert.IsTrue(model.ConflictWorkIndeterminate);
+            old.Report(new(PackageConflictScanPhase.ReadingIndexes, "", 4, 10));
+            old.Report(new(PackageConflictScanPhase.ReadingIndexes, "", 2, 10));
+            await Task.Yield();
+            Assert.AreEqual("（4/10）…", model.ConflictWorkProgressText);
+            Assert.AreEqual(4, model.ConflictWorkCompleted);
+            Assert.AreEqual(10, model.ConflictWorkMaximum);
+            Assert.IsFalse(model.ConflictWorkIndeterminate);
+            Assert.AreEqual("正在读取资源索引…", model.ConflictWorkPhase);
+            model.CancelHealthScanCommand.Execute(null);
+        }
+        finally { gate.TrySetResult(); await scan; }
+        Assert.AreEqual("", model.ConflictWorkPhase);
+        Assert.AreEqual("", model.ConflictWorkProgressText);
+
+        var counts = new List<string>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.ConflictWorkProgressText)) counts.Add(model.ConflictWorkProgressText);
+        };
+        fixture.Scripts.OnScan = progress =>
+        {
+            old.Report(new(PackageConflictScanPhase.ReadingIndexes, "", 9, 10));
+            progress!.Report(new(ScriptModuleScanPhase.ReadingArchives, "", 1, 3));
+        };
+        await model.StartHealthScanCommand.ExecuteAsync();
+        CollectionAssert.DoesNotContain(counts, "（9/10）…");
+        CollectionAssert.Contains(counts, "（1/3）…");
+        Assert.AreEqual("", model.ConflictWorkProgressText);
+        Assert.AreEqual(0, model.ConflictWorkCompleted);
+        Assert.AreEqual("", model.ConflictWorkPhase);
+    });
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "Sims4ModSieve-Health-" + Guid.NewGuid().ToString("N"));
@@ -2506,6 +2560,7 @@ public sealed class HealthCheckTests
     private sealed class PackageScanner : IPackageConflictScanner
     {
         public int Calls { get; private set; }
+        public IProgress<PackageConflictScanProgress>? Progress { get; private set; }
         public PackageConflictScanRequest? Request { get; private set; }
         public IReadOnlyList<HealthFile> Files { get; set; } = [];
         public IReadOnlyList<PackageConflictScanIssue> Issues { get; set; } = [];
@@ -2519,6 +2574,7 @@ public sealed class HealthCheckTests
         {
             Calls++;
             Request = request;
+            Progress = progress;
             Started.TrySetResult();
             if (Gate is not null) await Gate.Task;
             if (Fail) throw new IOException("test read failure");
@@ -2534,6 +2590,7 @@ public sealed class HealthCheckTests
 
     private sealed class ScriptScanner : IScriptModuleScanner
     {
+        public Action<IProgress<ScriptModuleScanProgress>?>? OnScan { get; set; }
         public int Calls { get; private set; }
         public ScriptModuleScanRequest? Request { get; private set; }
         public Task<ScriptModuleScanReport> ScanAsync(ScriptModuleScanRequest request,
@@ -2541,6 +2598,7 @@ public sealed class HealthCheckTests
         {
             Calls++;
             Request = request;
+            OnScan?.Invoke(progress);
             return Task.FromResult(new ScriptModuleScanReport(DateTime.UnixEpoch, DateTime.UnixEpoch, [], new(), 0, 0, [], 0, [], [], 0));
         }
     }

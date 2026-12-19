@@ -10,6 +10,7 @@ using Sims4ModSieve.Desktop.Services;
 using Microsoft.Win32;
 using System.Security.Principal;
 using Sims4ModSieve.Core.Settings;
+using Sims4ModSieve.Core.Scripts;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
@@ -94,10 +95,26 @@ public sealed partial class MainWindowViewModel
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
     public bool IsConflictWorkScanning => IsConflictHealth ? IsHealthScanning : IsConflictScanning;
     public bool IsConflictWorkNotScanning => !IsConflictWorkScanning;
-    public string ConflictWorkStatus => IsConflictHealth ? HealthStatus : ConflictStatus;
-    public string ConflictWorkProgressText => IsConflictHealth ? "" : ConflictProgressText;
-    public string ConflictWorkPhase => IsConflictHealth ? "" : ConflictPhase;
-    public bool ConflictWorkIndeterminate => IsConflictHealth || ConflictIndeterminate;
+    private int healthCompleted;
+    private int healthTotal;
+    private string healthPhase = "";
+
+    public string ConflictWorkStatus => IsConflictHealth ? (healthTotal > 0 ? HealthStatus.TrimEnd('…') : HealthStatus) : ConflictStatus;
+    public string ConflictWorkProgressText => !IsConflictHealth ? ConflictProgressText :
+        healthTotal > 0 ? $"（{healthCompleted}/{healthTotal}）…" : "";
+    public string ConflictWorkPhase => IsConflictHealth ? healthPhase : ConflictPhase;
+    public bool ConflictWorkIndeterminate => IsConflictHealth ? healthTotal == 0 : ConflictIndeterminate;
+    public int ConflictWorkCompleted => IsConflictHealth ? healthCompleted : ConflictCompleted;
+    public int ConflictWorkMaximum => IsConflictHealth ? Math.Max(1, healthTotal) : ConflictProgressMaximum;
+
+    private void SetHealthProgress(string phase = "", int completed = 0, int? total = null)
+    {
+        healthPhase = phase;
+        healthTotal = Math.Max(0, total ?? 0);
+        healthCompleted = Math.Clamp(completed, 0, healthTotal);
+        OnPropertiesChanged(nameof(ConflictWorkStatus), nameof(ConflictWorkPhase), nameof(ConflictWorkProgressText),
+            nameof(ConflictWorkMaximum), nameof(ConflictWorkCompleted), nameof(ConflictWorkIndeterminate));
+    }
 
     internal HealthScopeDraft CreateHealthScopeDraft() => new(
         new[]
@@ -225,6 +242,7 @@ public sealed partial class MainWindowViewModel
     private void ResetHealthSession(bool preserveCompleted = false)
     {
         healthCancellation?.Cancel();
+        SetHealthProgress();
         if (lastDeleteOwner == "health") ClearFileActionHistory();
         lastDeleteHealthSession = null;
         healthActionErrorText = "";
@@ -330,6 +348,28 @@ public sealed partial class MainWindowViewModel
             token.ThrowIfCancellationRequested();
             session.Status = "正在检查文件结构与读取状态…";
             OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
+            var stage = -1;
+            void Report(int next, string phase, int completed, int? total)
+            {
+                if (token.IsCancellationRequested || !ReferenceEquals(healthCancellation, cancellation)
+                    || !ReferenceEquals(healthSession, session) || !IsHealthScanning || next < stage) return;
+                if (next == stage && healthTotal > 0 && (total != healthTotal || completed < healthCompleted)) return;
+                stage = next;
+                SetHealthProgress(phase, completed, total);
+            }
+
+            SetHealthProgress(trayRoot is null ? "正在查找资源文件…" : "正在读取 Tray 文件…");
+            var packagesProgress = new Progress<PackageConflictScanProgress>(p =>
+            {
+                if (p.Phase < PackageConflictScanPhase.ReadingIndexes) Report(0, "正在查找资源文件…", 0, null);
+                else Report(1, "正在读取资源索引…", p.CompletedItems, p.TotalItems);
+            });
+            var scriptsProgress = new Progress<ScriptModuleScanProgress>(p =>
+            {
+                if (p.Phase < ScriptModuleScanPhase.ReadingArchives) Report(2, "正在查找脚本文件…", 0, null);
+                else Report(3, "正在读取脚本文件…", p.CompletedItems, p.TotalItems);
+            });
+            IProgress<string> finalProgress = new Progress<string>(phase => Report(4, phase, 0, null));
             var report = await Task.Run(async () =>
             {
                 var elapsed = Stopwatch.StartNew();
@@ -347,10 +387,11 @@ public sealed partial class MainWindowViewModel
                     Options = options, CollectHealthData = true,
                     SkipConflictCandidates = true,
                     TrayMods = queries.Count == 0 ? null : (modsRoot, queries.Select(query => query.Instance).ToHashSet()),
-                }, cancellationToken: token);
+                }, packagesProgress, token);
                 token.ThrowIfCancellationRequested();
-                var scripts = await scriptModuleScanner.ScanAsync(new(sources), cancellationToken: token);
+                var scripts = await scriptModuleScanner.ScanAsync(new(sources), scriptsProgress, token);
                 token.ThrowIfCancellationRequested();
+                finalProgress.Report(trayRoot is null ? "正在整理检查结果…" : "正在检查 Tray 引用…");
                 var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
                 if (trayRoot is null) return health;
 
@@ -385,6 +426,7 @@ public sealed partial class MainWindowViewModel
             if (ReferenceEquals(healthCancellation, cancellation))
             {
                 healthCancellation = null;
+                SetHealthProgress();
                 IsBusy = false;
                 RefreshHealthResults();
             }
@@ -406,7 +448,8 @@ public sealed partial class MainWindowViewModel
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
             nameof(ShowIgnoredHealth), nameof(HealthFileActionStatusText), nameof(CanUndoHealthDelete),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),
-            nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate));
+            nameof(ConflictWorkStatus), nameof(ConflictWorkProgressText), nameof(ConflictWorkPhase), nameof(ConflictWorkIndeterminate),
+            nameof(ConflictWorkMaximum), nameof(ConflictWorkCompleted));
         RaiseCanExecuteChanged(CancelHealthScanCommand);
         RaiseCanExecuteChanged(StartHealthScanCommand);
     }
