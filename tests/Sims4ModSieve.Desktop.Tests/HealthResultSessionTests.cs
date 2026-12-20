@@ -11,6 +11,27 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthResultSessionTests
 {
     [TestMethod]
+    public void CacheStatusShowsFileAndSizeWithoutAssumingItIsLarge()
+    {
+        var cache = Finding("localthumbcache.package", HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect)
+            with { Code = "health-thumbnail-cache", Size = 0, TargetKind = HealthTargetKind.Environment };
+        var status = Session(cache).Rows.OfType<HealthStatusRow>().Single();
+        StringAssert.StartsWith(status.Text, $"缩略图缓存 localthumbcache.package（{DuplicateGroupViewModel.FormatBytes(0)}）");
+        Assert.IsFalse(status.Text.Contains("偏大", StringComparison.Ordinal));
+        Assert.AreEqual(HealthStatusAction.OpenFolder, status.Action);
+    }
+
+    [TestMethod]
+    public void FileHintsDistinguishReadLimitsAndPreserveUnknownReasons()
+    {
+        var issue = Finding("sample.package", HealthIssueKind.ReadIncomplete, HealthIssueSeverity.Incomplete);
+        string Hint(string code) => new HealthFindingRow(issue with { Code = code }, true).AnnotationText;
+        Assert.AreEqual("资源数量超出检查上限", Hint(PackageReadIssueCode.ResourceCountExceedsLimit));
+        Assert.AreEqual("文件大小超出检查上限", Hint(PackageReadIssueCode.TooLarge));
+        Assert.AreEqual(issue.Summary, Hint("unknown"));
+    }
+
+    [TestMethod]
     public void SectionNavigationKeepsEmptySectionsAndTracksVisibleResults()
     {
         var empty = new HealthResultSession();
@@ -79,7 +100,7 @@ public sealed class HealthResultSessionTests
             [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false))],
             new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), false),
             new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
-        Assert.AreEqual("1 个条目暂时没法判断（Mods 读取不完整）",
+        Assert.AreEqual("Mods 未完整读取，暂无法判断 1 个条目是否缺少 CC 或资料片",
             TraySession(incompleteMods).Rows.OfType<HealthTrayNotice>().Single().Text);
 
         var entries = new[]
@@ -97,7 +118,7 @@ public sealed class HealthResultSessionTests
     {
         var tray = new TrayCcReport("Tray", [], TrayGameInfo.Unavailable, false, TimeSpan.Zero, FolderReadFailed: true);
 
-        Assert.AreEqual("无法读取Tray文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
+        Assert.AreEqual("无法读取 Tray 文件夹", TraySession(tray).Rows.OfType<HealthTrayNotice>().Single().Text);
     }
 
     [TestMethod]
@@ -368,6 +389,75 @@ public sealed class HealthResultSessionTests
         session.ToggleIgnored(session.Rows.OfType<HealthGroupHeader>().Single());
         Assert.AreEqual(0, session.SelectedCount);
         Assert.IsFalse(new HealthResultSession().IsMultiSelect);
+    }
+
+    [TestMethod]
+    public void ToggleAllVisibleGroupsOnlyChangesVisibleGroupsAndPreservesHiddenSelectionAndTrayEntries()
+    {
+        var abnormal = Finding("broken.package", HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal);
+        var risk = Finding("archive.zip", HealthIssueKind.UnextractedArchive, HealthIssueSeverity.Risk);
+        var cache = Finding("localthumbcache.package", HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect)
+            with { Code = "health-thumbnail-cache", Size = 1024, TargetKind = HealthTargetKind.Environment };
+        var tray = TrayCcCheck.Compare("Tray",
+            [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false))],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var session = new HealthResultSession();
+        session.ReplaceReport(new([abnormal, risk, cache], true) { Tray = tray }, new HashSet<string>());
+
+        Assert.IsTrue(session.HasExpandableGroups);
+        Assert.IsFalse(session.AreAllVisibleGroupsExpanded);
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        Assert.IsTrue(session.AreAllVisibleGroupsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().All(header => header.IsExpanded));
+        Assert.IsTrue(session.Rows.OfType<HealthTrayHeader>().Single().IsExpanded);
+
+        var entry = session.Rows.OfType<HealthTrayEntryRow>().Single();
+        session.SetTrayEntryExpanded(entry, true);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayReferenceRow>().Any());
+
+        session.SetMultiSelect(true);
+        var abnormalRow = session.Rows.OfType<HealthFindingRow>().Single(row => row.Issue == abnormal);
+        session.SetSelected(abnormalRow, true);
+        Assert.AreEqual(1, session.SelectedCount);
+
+        session.SelectSeverity(HealthIssueSeverity.Abnormal);
+        Assert.IsTrue(session.AreAllVisibleGroupsExpanded);
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        Assert.IsFalse(session.Rows.OfType<HealthGroupHeader>().Single().IsExpanded);
+        Assert.AreEqual(1, session.SelectedCount);
+
+        session.SelectSeverity(null);
+        Assert.IsFalse(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.DamagedFile).IsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.UnextractedArchive).IsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayHeader>().Single().IsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayEntryRow>().Single().IsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayReferenceRow>().Any());
+        Assert.IsFalse(session.AreAllVisibleGroupsExpanded);
+
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        Assert.IsTrue(session.AreAllVisibleGroupsExpanded);
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        Assert.IsFalse(session.AreAllVisibleGroupsExpanded);
+        Assert.IsFalse(session.Rows.OfType<HealthTrayHeader>().Single().IsExpanded);
+        Assert.AreEqual(1, session.SelectedCount);
+
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        Assert.IsTrue(session.Rows.OfType<HealthTrayEntryRow>().Single().IsExpanded);
+        Assert.IsTrue(session.Rows.OfType<HealthTrayReferenceRow>().Any());
+
+        session.SelectSeverity(HealthIssueSeverity.NoEffect);
+        Assert.IsFalse(session.HasExpandableGroups);
+        Assert.IsFalse(session.AreAllVisibleGroupsExpanded);
+        Assert.IsFalse(session.ToggleAllVisibleGroups());
+
+        var noticeOnlyTray = TrayCcCheck.Compare("Tray",
+            [TrayEntry(1, TrayReadStatus.Complete, new TrayReference(TrayReferenceKind.Object, 42, 1, false))],
+            new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), false),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var noticeOnlySession = TraySession(noticeOnlyTray);
+        Assert.IsFalse(noticeOnlySession.HasExpandableGroups);
+        Assert.IsFalse(noticeOnlySession.ToggleAllVisibleGroups());
     }
 
     private static HealthResultSession Session(params HealthIssue[] issues)

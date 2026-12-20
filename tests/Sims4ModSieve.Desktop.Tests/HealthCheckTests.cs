@@ -48,18 +48,27 @@ public sealed class HealthCheckTests
             var page = Descendants<HealthPage>(window).Single();
             Assert.AreEqual("环境", model.HealthRows.OfType<HealthSectionHeader>().Single().Title);
             var header = model.HealthRows.OfType<HealthGroupHeader>().Single();
-            Assert.AreEqual("仅联机可用的文件", header.Title);
+            Assert.AreEqual("云端文件", header.Title);
             model.ToggleHealthGroup(header);
             await WpfTestHost.LayoutAsync(window);
             var files = model.HealthRows.OfType<HealthFindingRow>().ToArray();
             Assert.HasCount(2, files);
             Assert.IsTrue(files.All(file => !file.IsSelectableFile && !file.CanOfferDelete));
+            foreach (var file in files)
+            {
+                var row = Descendants<CheckFileRow>(page).Single(control => ReferenceEquals(control.DataContext, file));
+                Assert.AreEqual(file.AnnotationText, AutomationProperties.GetName(row));
+            }
             var button = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ModEnablement });
+            var status = (HealthStatusRow)button.DataContext;
+            Assert.AreEqual(status.Issue.Summary, status.Text);
             Assert.IsTrue(button.IsEnabled);
             Assert.IsNotNull(button.InputHitTest(new Point(1, 1)));
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.AreEqual(Path.GetDirectoryName(fixture.Root), opened);
             var missing = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ResourceConfig });
+            var config = (HealthStatusRow)missing.DataContext;
+            Assert.AreEqual(config.Issue.Summary, config.Text);
             Assert.IsTrue(missing.IsEnabled);
             Assert.IsNotNull(missing.InputHitTest(new Point(1, 1)));
             missing.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -723,6 +732,118 @@ public sealed class HealthCheckTests
             Assert.IsFalse(model.IsHealthMultiSelect);
             Assert.AreEqual(barHeightBefore, bar.ActualHeight, 0.5, "退出多选时底栏高度不应跳动");
             Assert.AreEqual(listHeightBefore, list.ActualHeight, 0.5, "退出多选时列表高度不应跳动");
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task HealthBulkToggleButtonSitsLeftOfMultiSelectAndTogglesVisibleGroups() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        var broken = Path.Combine(fixture.Root, "broken.package");
+        var archive = Path.Combine(fixture.Root, "archive.zip");
+        var cache = Path.Combine(fixture.Root, "localthumbcache.package");
+        var missing = new[] { new TrayReference(TrayReferenceKind.Clothing, 0x8000000000000001UL, 1, false) };
+        var entries = new[] { new TrayEntry(1UL, "0271", TrayEntryType.Household, missing, TrayReadStatus.Complete, null) };
+        var tray = TrayCcCheck.Compare("Tray", entries, new(new Dictionary<ulong, IReadOnlyList<TrayModResource>>(), true),
+            new HashSet<ResourceInstanceQuery>(), TrayGameInfo.Available);
+        var issues = new[]
+        {
+            new HealthIssue(HealthIssueGroup.ReadStatus, PackageReadIssueCode.MagicMismatch, broken, "文件损坏")
+            { Kind = HealthIssueKind.DamagedFile, Severity = HealthIssueSeverity.Abnormal, TargetKind = HealthTargetKind.File },
+            new HealthIssue(HealthIssueGroup.Structure, "health-unextracted-archive", archive, "未解压压缩包")
+            { Kind = HealthIssueKind.UnextractedArchive, Severity = HealthIssueSeverity.Risk, TargetKind = HealthTargetKind.File },
+            new HealthIssue(HealthIssueGroup.Structure, "health-thumbnail-cache", cache, "缩略图缓存")
+            { Kind = HealthIssueKind.ThumbnailCache, Severity = HealthIssueSeverity.NoEffect, TargetKind = HealthTargetKind.Environment, Size = 42 },
+        };
+        var model = fixture.CreateModel();
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var session = new HealthResultSession { State = HealthRunState.Complete, HasCompletedScan = true };
+        session.ReplaceReport(new(issues, true) { Tray = tray }, new HashSet<string>());
+        SetField(model, "healthSession", session);
+        typeof(MainWindowViewModel).GetMethod("RefreshHealthResults", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(model, null);
+
+        var window = OpenWindow(model);
+        window.Height = 560;
+        try
+        {
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            var sidebar = (Border)page.FindName("HealthSidebar");
+            var bar = (CheckSelectionBar)page.FindName("HealthSelectionBar");
+            var toggleAll = (Button)page.FindName("ToggleAllHealthGroupsButton");
+            var multiSelect = (System.Windows.Controls.Primitives.ToggleButton)page.FindName("HealthMultiSelectButton");
+
+            Assert.IsTrue(bar.IsVisible);
+            Assert.IsTrue(toggleAll.IsVisible);
+            Assert.IsTrue(toggleAll.IsEnabled);
+            Assert.IsTrue(sidebar.IsAncestorOf(toggleAll), "全部展开／收起按钮应位于左侧栏内");
+            Assert.IsFalse(bar.IsAncestorOf(toggleAll));
+            Assert.AreEqual("一键展开", model.HealthExpandCollapseToolTip);
+            Assert.AreEqual("一键展开", AutomationProperties.GetName(toggleAll));
+            Assert.IsTrue(model.ShowExpandAllHealthIcon);
+            Assert.IsFalse(model.ShowCollapseAllHealthIcon);
+
+            var toggleAllBounds = toggleAll.TransformToVisual(page).TransformBounds(new Rect(toggleAll.RenderSize));
+            var barBounds = bar.TransformToVisual(page).TransformBounds(new Rect(bar.RenderSize));
+            var multiSelectBounds = multiSelect.TransformToVisual(page).TransformBounds(new Rect(multiSelect.RenderSize));
+            Assert.IsTrue(toggleAllBounds.Right < barBounds.Left, "全部展开／收起按钮应位于底栏左侧的侧栏内");
+            Assert.IsTrue(toggleAllBounds.Top >= barBounds.Top && toggleAllBounds.Bottom <= barBounds.Bottom, "全部展开／收起按钮应与底栏垂直对齐");
+            Assert.IsTrue(multiSelectBounds.Left >= barBounds.Left && multiSelectBounds.Left < barBounds.Left + 30, "多选按钮应保持在底栏左下角原位");
+            foreach (var point in new[]
+            {
+                new Point(toggleAll.ActualWidth / 2, toggleAll.ActualHeight / 2),
+                new Point(1, 1),
+                new Point(toggleAll.ActualWidth - 1, 1),
+                new Point(1, toggleAll.ActualHeight - 1),
+                new Point(toggleAll.ActualWidth - 1, toggleAll.ActualHeight - 1),
+            })
+            {
+                var hit = toggleAll.InputHitTest(point) as DependencyObject;
+                Assert.IsNotNull(hit, $"命中测试失败: {point}");
+                Assert.IsTrue(ReferenceEquals(hit, toggleAll) || toggleAll.IsAncestorOf(hit), $"点击未命中按钮: {point}");
+            }
+            var barHeight = bar.ActualHeight;
+            Save(window, "health-bulk-toggle-collapsed.png");
+
+            ((IInvokeProvider)new ButtonAutomationPeer(toggleAll).GetPattern(PatternInterface.Invoke)!).Invoke();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().All(header => header.IsExpanded));
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayHeader>().Single().IsExpanded);
+            Assert.IsTrue(model.ShowCollapseAllHealthIcon);
+            Assert.AreEqual("一键收起", model.HealthExpandCollapseToolTip);
+            Assert.AreEqual("一键收起", AutomationProperties.GetName(toggleAll));
+            Assert.AreEqual(barHeight, bar.ActualHeight, 0.5);
+            Save(window, "health-bulk-toggle-expanded.png");
+
+            var trayEntry = model.HealthRows.OfType<HealthTrayEntryRow>().Single();
+            model.SetHealthTrayEntryExpanded(trayEntry, true);
+            model.IsHealthMultiSelect = true;
+            model.SetHealthFileSelected(model.HealthRows.OfType<HealthFindingRow>().Single(row => row.Issue.Path == broken), true);
+            await WpfTestHost.LayoutAsync(window);
+            Save(window, "health-bulk-toggle-multiselect.png");
+
+            model.SelectHealthSeverity(HealthIssueSeverity.Abnormal);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.ShowCollapseAllHealthIcon);
+            ((IInvokeProvider)new ButtonAutomationPeer(toggleAll).GetPattern(PatternInterface.Invoke)!).Invoke();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(model.HealthRows.OfType<HealthGroupHeader>().Single().IsExpanded);
+            Assert.AreEqual(1, model.HealthSelectedCount);
+
+            model.SelectHealthSeverity(null);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsTrue(model.ShowExpandAllHealthIcon);
+            Assert.IsFalse(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.DamagedFile).IsExpanded);
+            Assert.IsTrue(model.HealthRows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.UnextractedArchive).IsExpanded);
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayHeader>().Single().IsExpanded);
+            Assert.IsTrue(model.HealthRows.OfType<HealthTrayEntryRow>().Single().IsExpanded);
+
+            model.SelectHealthSeverity(HealthIssueSeverity.NoEffect);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.IsFalse(toggleAll.IsEnabled);
+            Assert.AreEqual("一键展开", model.HealthExpandCollapseToolTip);
         }
         finally { window.Close(); }
     });

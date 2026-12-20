@@ -67,7 +67,11 @@
     <Setter Property="FontFamily" Value="等线" /><Setter Property="FontSize" Value="{StaticResource CheckSize14}" />
     <Setter Property="FontWeight" Value="Normal" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
 </Style>
-<Style TargetType="local:CheckFileRow"><Setter Property="Focusable" Value="False" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
+<Style TargetType="local:CheckFileRow">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="AnnotationForeground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="AnnotationMargin" Value="{StaticResource CheckThickness10_0_0_0}" />
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
             <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}"
                     AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
                 <Border.ContextMenu><ContextMenu Style="{StaticResource FileContextMenuStyle}" /></Border.ContextMenu>
@@ -95,8 +99,8 @@
                                            Style="{StaticResource CheckFileNameTextStyle}" />
                                 <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource ConflictNeedReviewBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="关系为本次扫描时的结果" /></Border>
                                 <Border x:Name="FileTag" Background="{StaticResource CheckBrushEEE9F3}" CornerRadius="{StaticResource CheckCornerRadius2}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" IsHitTestVisible="False" Visibility="{Binding HasTag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding TagText, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource CheckBrush8B769F}" FontSize="{StaticResource CheckSize10}" /></Border>
-                                <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{StaticResource CheckThickness10_0_0_0}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <TextBlock x:Name="AnnotationText" Text="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource MutedBrush}" FontSize="{StaticResource CheckSize11}" IsHitTestVisible="False" />
+                                <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{TemplateBinding AnnotationMargin}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock x:Name="AnnotationText" Text="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding AnnotationForeground}" FontSize="{StaticResource CheckSize11}" IsHitTestVisible="False" />
                                 </Border>
                             </WrapPanel>
                             <TextBlock local:SearchHighlight.Text="{Binding DisplayPath, RelativeSource={RelativeSource TemplatedParent}}" local:SearchHighlight.Brush="{StaticResource SearchPathHighlightBrush}"
@@ -159,7 +163,6 @@
                 <Trigger Property="Annotation" Value="内容完全相同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <Trigger Property="Annotation" Value="存在不同"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <Trigger Property="Annotation" Value="已被包含"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
-                <Trigger Property="IsAccentAnnotation" Value="True"><Setter TargetName="AnnotationText" Property="Foreground" Value="{StaticResource CheckBrushA892C5}" /></Trigger>
                 <MultiTrigger><MultiTrigger.Conditions><Condition Property="ExcludeUnselectable" Value="True" /><Condition Property="IsSelectable" Value="False" /></MultiTrigger.Conditions><Setter TargetName="FileSelection" Property="Visibility" Value="Collapsed" /></MultiTrigger>
             </ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
@@ -294,6 +297,11 @@
 <sys:Double x:Key="HealthSelectionActionHeight">26</sys:Double>
 <Thickness x:Key="HealthSelectionActionPadding">14,3</Thickness>
 <Thickness x:Key="HealthMultiSelectPadding">0,3</Thickness>
+<sys:Double x:Key="HealthBulkToggleWidth">26</sys:Double>
+<sys:Double x:Key="HealthBulkToggleIconHeight">20</sys:Double>
+<sys:Double x:Key="HealthBulkToggleStroke">1.35</sys:Double>
+<Geometry x:Key="CheckCollapseAllIcon">M 7,8 L 1,8 M 4,5 L 1,8 L 4,11 M 9,8 L 15,8 M 12,5 L 15,8 L 12,11</Geometry>
+<Geometry x:Key="CheckExpandAllIcon">M 1,8 L 6,8 M 3,5 L 6,8 L 3,11 M 15,8 L 10,8 M 13,5 L 10,8 L 13,11</Geometry>
 <Thickness x:Key="HealthFilterChoiceMargin">0,4,14,4</Thickness>
 <sys:Double x:Key="HealthFilterMinColumnWidth">72</sys:Double>
 <Style x:Key="HealthSelectionBarStyle" TargetType="local:CheckSelectionBar">

@@ -53,6 +53,10 @@
 | `RiskBrush` | `#D99316` | 有隐患 | `ConflictPage.xaml` 局部 `ConflictCanOrganizeBrush` |
 | `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush` |
 | `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
+| `HealthAbnormalTextBrush` | `#AA4036` | 异常的文件提示 | 健康性检查 |
+| `HealthRiskTextBrush` | `#8B5914` | 有隐患的文件提示 | 健康性检查 |
+| `HealthNoEffectTextBrush` | `#386B47` | 不影响的文件提示 | 健康性检查 |
+| `HealthIncompleteTextBrush` | `#69645F` | 未分析的文件提示 | 健康性检查 |
 | `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 待迁移（9 处） |
 | `UpdateFailureToastBrush` | `#F8EFED` | 关于页及健康检查错误提示底色 | `App.xaml` 共享资源 |
 | `UpdateFailureToastTextBrush` | `#9F4944` | 关于页及健康检查错误提示文字 | `App.xaml` 共享资源 |
@@ -111,7 +115,7 @@
 
 基础排查使用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。健康性检查使用 `HealthResultsListPadding`（左 20、上 6、下 8 DIP），右侧为滚动条保留 12 DIP。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。
 
-健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 12）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 字体及靠上排列的三个图标，不另设健康页文件样式。文件名与 Tray 条目名共用 `CheckFileNameTextStyle`。
+健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 20、下 8）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 字体及靠上排列的三个图标。文件名旁的小提示通过 `AnnotationForeground` 使用评级圆点同色系的深色文字，路径颜色保持不变。健康页的 `AnnotationMargin` 使用 `CheckThickness12_0_0_0`，其他页面沿用 `CheckThickness10_0_0_0`。文件名与 Tray 条目名共用 `CheckFileNameTextStyle`。
 
 未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
 
@@ -181,7 +185,7 @@
 
 健康检查扫描时，进度条本身位于结果区正中心。状态和计数在进度条上方同一行居中，底部间距用 `HealthProgressStatusInset`（16 DIP），取消文字按钮在进度条下方居中。进度条高度 `HealthProgressHeight` 为 7 DIP，宽度 `HealthProgressWidth` 为 320 DIP。
 
-健康页白底侧栏使用 `HealthSidebarColumn`（56 DIP），右侧用 `HealthSidebarDividerThickness`（1 DIP）和 `BorderBrush` 分隔。侧栏顶部用 `HealthSidebarPadding`（9 DIP）对齐首个板块标题。多选复用 `ConflictMultiSelectToggleStyle`，使用 `HealthMultiSelectPadding`（0,3），放置在结果大卡底部操作栏左下角。健康页底栏使用 `HealthSelectionBarStyle`、`HealthSelectionBarHeight`（固定 38 DIP，普通与多选模式不变高）、`HealthSelectionBarPadding`（左 20、上下 5、右 17 DIP）、`HealthSelectionActionHeight`（26 DIP）和 `HealthSelectionActionPadding`（14,3）；基础排查底栏保留原默认样式。健康页筛选弹层设置 `ExpandRight="True"` 向右下展开，选项列宽使用 `HealthFilterMinColumnWidth`（72 DIP）和 `HealthFilterChoiceMargin`（0,4,14,4）。健康页组头的展开箭头用 `HealthGroupChevronInset`（左 4 DIP）调整图形位置，点击区域沿用共用样式。文件行的复选框间距由 `CheckFileRow` 提供。「重新检查」按钮的底色距卡片右边缘 2 DIP。
+健康页白底侧栏使用 `HealthSidebarColumn`（56 DIP），右侧用 `HealthSidebarDividerThickness`（1 DIP）和 `BorderBrush` 分隔。侧栏顶部用 `HealthSidebarPadding`（9 DIP）对齐首个板块标题，底部放置与 `HealthSelectionBarHeight`（38 DIP）同高居中的基础排查同款「一键展开／收起」纯图标按钮（`BareIconButtonStyle`，宽 `HealthBulkToggleWidth` 26 DIP、高 `CheckSize24` 24 DIP，图标 `Viewbox` 24×`HealthBulkToggleIconHeight` 20 DIP，描边 `HealthBulkToggleStroke` 1.35 DIP，使用 `CheckExpandAllIcon` 与 `CheckCollapseAllIcon`）。多选复用 `ConflictMultiSelectToggleStyle`，使用 `HealthMultiSelectPadding`（0,3），放置在结果大卡底部操作栏左下角。健康页底栏使用 `HealthSelectionBarStyle`、`HealthSelectionBarHeight`（固定 38 DIP，普通与多选模式不变高）、`HealthSelectionBarPadding`（左 20、上下 5、右 17 DIP）、`HealthSelectionActionHeight`（26 DIP）和 `HealthSelectionActionPadding`（14,3）；基础排查底栏保留原默认样式。健康页筛选弹层设置 `ExpandRight="True"` 向右下展开，选项列宽使用 `HealthFilterMinColumnWidth`（72 DIP）和 `HealthFilterChoiceMargin`（0,4,14,4）。健康页组头的展开箭头用 `HealthGroupChevronInset`（左 4 DIP）调整图形位置，点击区域沿用共用样式。文件行的复选框间距由 `CheckFileRow` 提供。「重新检查」按钮的底色距卡片右边缘 2 DIP。
 
 ## 检查页共用组件
 

@@ -67,9 +67,13 @@ public class CheckFileRow : Control
         nameof(HasAnnotation), typeof(bool), typeof(CheckFileRow), new PropertyMetadata(false));
     public bool HasAnnotation { get => (bool)GetValue(HasAnnotationProperty); set => SetValue(HasAnnotationProperty, value); }
 
-    public static readonly DependencyProperty IsAccentAnnotationProperty = DependencyProperty.Register(
-        nameof(IsAccentAnnotation), typeof(bool), typeof(CheckFileRow), new PropertyMetadata(false));
-    public bool IsAccentAnnotation { get => (bool)GetValue(IsAccentAnnotationProperty); set => SetValue(IsAccentAnnotationProperty, value); }
+    public static readonly DependencyProperty AnnotationForegroundProperty = DependencyProperty.Register(
+        nameof(AnnotationForeground), typeof(Brush), typeof(CheckFileRow));
+    public Brush? AnnotationForeground { get => (Brush?)GetValue(AnnotationForegroundProperty); set => SetValue(AnnotationForegroundProperty, value); }
+
+    public static readonly DependencyProperty AnnotationMarginProperty = DependencyProperty.Register(
+        nameof(AnnotationMargin), typeof(Thickness), typeof(CheckFileRow));
+    public Thickness AnnotationMargin { get => (Thickness)GetValue(AnnotationMarginProperty); set => SetValue(AnnotationMarginProperty, value); }
 
     public static readonly DependencyProperty IsFileIgnoredProperty = DependencyProperty.Register(
         nameof(IsFileIgnored), typeof(bool), typeof(CheckFileRow), new PropertyMetadata(false));

@@ -23,6 +23,7 @@ public sealed partial class MainWindowViewModel
     private bool checkTrayInHealth = true;
     private int healthResultRevision;
     internal int HealthResultRevision => healthResultRevision;
+    internal event Func<Action?>? HealthBulkToggleViewportRequested;
 
     public AsyncRelayCommand StartHealthScanCommand { get; private set; } = null!;
     public RelayCommand CancelHealthScanCommand { get; private set; } = null!;
@@ -33,6 +34,7 @@ public sealed partial class MainWindowViewModel
     public RelayCommand ToggleHealthFileEnabledCommand { get; private set; } = null!;
     public RelayCommand IgnoreHealthCommand { get; private set; } = null!;
     public RelayCommand ToggleShowIgnoredHealthCommand { get; private set; } = null!;
+    public RelayCommand ToggleAllHealthGroupsCommand { get; private set; } = null!;
     public RelayCommand OpenHealthTrayFolderCommand { get; private set; } = null!;
     public bool CheckTrayInHealth
     {
@@ -78,6 +80,9 @@ public sealed partial class MainWindowViewModel
     public bool IncludeHealthEnvironmentSection { get => healthSession.HasSection("环境"); set => ApplyHealthFilterChange(healthSession.SetSection("环境", value)); }
     public bool IncludeHealthTraySection { get => healthSession.HasSection("Tray 检测"); set => ApplyHealthFilterChange(healthSession.SetSection("Tray 检测", value)); }
     public bool HasActiveHealthFilter => !IncludeAllHealthSeverities || !IncludeAllHealthSections || ShowIgnoredHealth;
+    public bool ShowCollapseAllHealthIcon => healthSession.AreAllVisibleGroupsExpanded;
+    public bool ShowExpandAllHealthIcon => !ShowCollapseAllHealthIcon;
+    public string HealthExpandCollapseToolTip => ShowCollapseAllHealthIcon ? "一键收起" : "一键展开";
     public bool ShowHealthPlaceholder => HealthRows.Count == 0;
     private bool IsTrayCheckPending => IsHealthComplete && CheckTrayInHealth && HasTrayRoot && HealthReport is { Tray: null };
     public string HealthPlaceholderText
@@ -174,6 +179,8 @@ public sealed partial class MainWindowViewModel
             else ToggleHealthIgnored(value);
         });
         ToggleShowIgnoredHealthCommand = new(_ => { healthSession.ToggleShowIgnored(); healthResultRevision++; RefreshHealthResults(); });
+        ToggleAllHealthGroupsCommand = new(_ => ToggleAllHealthGroups(),
+            _ => !IsBusy && IsHealthComplete && healthSession.HasExpandableGroups);
         StartHealthScanCommand = new AsyncRelayCommand(StartHealthScanAsync,
             _ => FailHealthSession(healthSession), () => !IsBusy
                 && (ConflictSources.Any(source => source.IsEnabled) || CheckTrayInHealth && HasTrayRoot));
@@ -274,14 +281,32 @@ public sealed partial class MainWindowViewModel
     internal HealthGroupHeader? ToggleHealthGroup(HealthGroupHeader header)
     {
         var updated = healthSession.ToggleExpanded(header);
-        if (updated is not null) OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
+        if (updated is not null)
+        {
+            OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections),
+                nameof(ShowCollapseAllHealthIcon), nameof(ShowExpandAllHealthIcon), nameof(HealthExpandCollapseToolTip));
+            RaiseCanExecuteChanged(ToggleAllHealthGroupsCommand);
+        }
         return updated;
     }
 
     internal void ToggleHealthTray()
     {
         healthSession.ToggleTrayExpanded();
-        OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections));
+        OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections),
+            nameof(ShowCollapseAllHealthIcon), nameof(ShowExpandAllHealthIcon), nameof(HealthExpandCollapseToolTip));
+        RaiseCanExecuteChanged(ToggleAllHealthGroupsCommand);
+    }
+
+    internal void ToggleAllHealthGroups()
+    {
+        if (IsBusy || !IsHealthComplete || !healthSession.HasExpandableGroups) return;
+        var restoreViewport = HealthBulkToggleViewportRequested?.Invoke();
+        if (!healthSession.ToggleAllVisibleGroups()) return;
+        OnPropertiesChanged(nameof(HealthRows), nameof(HealthSections),
+            nameof(ShowCollapseAllHealthIcon), nameof(ShowExpandAllHealthIcon), nameof(HealthExpandCollapseToolTip));
+        RaiseCanExecuteChanged(ToggleAllHealthGroupsCommand);
+        restoreViewport?.Invoke();
     }
 
     internal HealthTrayEntryRow? SetHealthTrayEntryExpanded(HealthTrayEntryRow entry, bool isExpanded)
@@ -316,6 +341,8 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(HealthSections));
         OnPropertyChanged(nameof(ShowHealthPlaceholder));
         OnPropertyChanged(nameof(HealthPlaceholderText));
+        OnPropertiesChanged(nameof(ShowCollapseAllHealthIcon), nameof(ShowExpandAllHealthIcon), nameof(HealthExpandCollapseToolTip));
+        RaiseCanExecuteChanged(ToggleAllHealthGroupsCommand);
     }
 
     private void FailHealthSession(HealthResultSession session)
@@ -450,6 +477,7 @@ public sealed partial class MainWindowViewModel
             nameof(IncludeAllHealthSections), nameof(IncludeHealthStructureSection), nameof(IncludeHealthUnreadableSection),
             nameof(IncludeHealthArchiveSection), nameof(IncludeHealthCacheSection), nameof(IncludeHealthEnvironmentSection),
             nameof(IncludeHealthTraySection), nameof(HasActiveHealthFilter),
+            nameof(ShowCollapseAllHealthIcon), nameof(ShowExpandAllHealthIcon), nameof(HealthExpandCollapseToolTip),
             nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(StartConflictWorkScanCommand),
             nameof(ShowIgnoredHealth), nameof(HealthFileActionStatusText), nameof(CanUndoHealthDelete),
             nameof(CancelConflictWorkScanCommand), nameof(IsConflictWorkScanning), nameof(IsConflictWorkNotScanning),
@@ -457,6 +485,7 @@ public sealed partial class MainWindowViewModel
             nameof(ConflictWorkMaximum), nameof(ConflictWorkCompleted));
         RaiseCanExecuteChanged(CancelHealthScanCommand);
         RaiseCanExecuteChanged(StartHealthScanCommand);
+        RaiseCanExecuteChanged(ToggleAllHealthGroupsCommand);
     }
 
     private HealthCheckReport CreateHealthReport(PackageConflictScanReport packages, Sims4ModSieve.Core.Scripts.ScriptModuleScanReport scripts,
