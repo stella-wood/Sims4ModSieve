@@ -237,24 +237,43 @@
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="{StaticResource HealthZeroInset}">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource HealthSidebarColumn}" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="{StaticResource HealthSidebarDividerThickness}">
-                    <ListBox x:Name="HealthSectionNav" ItemsSource="{Binding HealthSections}" VerticalAlignment="Top"
-                        Background="{StaticResource SurfaceBrush}" BorderThickness="{StaticResource HealthZeroInset}" Padding="{StaticResource HealthSidebarPadding}"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="健康检查板块">
-                        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
-                            <Setter Property="Focusable" Value="False" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
-                        </Style></ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate><DataTemplate>
-                            <Button Style="{StaticResource CheckSectionNavigationButtonStyle}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding Title}"
-                                ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title}" Click="HealthSection_Click">
-                                <Viewbox Style="{StaticResource CheckNavigationIconBoxStyle}">
-                                    <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                <Border x:Name="HealthSidebar" BorderBrush="{StaticResource BorderBrush}" BorderThickness="{StaticResource HealthSidebarDividerThickness}">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <ListBox x:Name="HealthSectionNav" ItemsSource="{Binding HealthSections}" VerticalAlignment="Top"
+                            Background="{StaticResource SurfaceBrush}" BorderThickness="{StaticResource HealthZeroInset}" Padding="{StaticResource HealthSidebarPadding}"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                            KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="健康检查板块">
+                            <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
+                            </Style></ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate><DataTemplate>
+                                <Button Style="{StaticResource CheckSectionNavigationButtonStyle}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding Title}"
+                                    ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title}" Click="HealthSection_Click">
+                                    <Viewbox Style="{StaticResource CheckNavigationIconBoxStyle}">
+                                        <Path Style="{StaticResource CheckLineIconStyle}" Data="{Binding Icon}" />
+                                    </Viewbox>
+                                </Button>
+                            </DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                        <Grid Grid.Row="1" Height="{StaticResource HealthSelectionBarHeight}"
+                              Visibility="{Binding HasCompletedHealthScan, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button x:Name="ToggleAllHealthGroupsButton" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Width="{StaticResource HealthBulkToggleWidth}" Height="{StaticResource CheckSize24}" Cursor="Hand"
+                                Visibility="{Binding IsHealthComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Command="{Binding ToggleAllHealthGroupsCommand}" ToolTip="{Binding HealthExpandCollapseToolTip}"
+                                AutomationProperties.Name="{Binding HealthExpandCollapseToolTip}"
+                                Style="{StaticResource BareIconButtonStyle}">
+                                <Viewbox Width="{StaticResource CheckSize24}" Height="{StaticResource HealthBulkToggleIconHeight}" Stretch="Fill" IsHitTestVisible="False">
+                                    <Grid Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}">
+                                        <Path Data="{StaticResource CheckCollapseAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowCollapseAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Path Data="{StaticResource CheckExpandAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowExpandAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
                                 </Viewbox>
                             </Button>
-                        </DataTemplate></ListBox.ItemTemplate>
-                    </ListBox>
+                        </Grid>
+                    </Grid>
                 </Border>
                 <Grid Grid.Column="1">
                     <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -293,22 +312,8 @@
                     <local:CheckSelectionBar x:Name="HealthSelectionBar" Style="{StaticResource HealthSelectionBarStyle}" Visibility="{Binding HasCompletedHealthScan, Converter={StaticResource BooleanToVisibilityConverter}}" Grid.Row="1" IsMultiSelect="{Binding IsHealthMultiSelect}"
                         DeleteCommand="{Binding DeleteSelectedHealthFilesCommand}" DisableCommand="{Binding DisableSelectedHealthFilesCommand}">
                         <WrapPanel VerticalAlignment="Center">
-                            <Button x:Name="ToggleAllHealthGroupsButton" VerticalAlignment="Center"
-                                Width="{StaticResource HealthBulkToggleWidth}" Height="{StaticResource CheckSize24}" Cursor="Hand"
-                                Visibility="{Binding IsHealthComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                Command="{Binding ToggleAllHealthGroupsCommand}" ToolTip="{Binding HealthExpandCollapseToolTip}"
-                                AutomationProperties.Name="{Binding HealthExpandCollapseToolTip}"
-                                Style="{StaticResource BareIconButtonStyle}">
-                                <Viewbox Width="{StaticResource CheckSize24}" Height="{StaticResource HealthBulkToggleIconHeight}" Stretch="Fill" IsHitTestVisible="False">
-                                    <Grid Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}">
-                                        <Path Data="{StaticResource CheckCollapseAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowCollapseAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                        <Path Data="{StaticResource CheckExpandAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowExpandAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    </Grid>
-                                </Viewbox>
-                            </Button>
                             <ToggleButton x:Name="HealthMultiSelectButton" VerticalAlignment="Center"
                                 Visibility="{Binding IsHealthComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                Margin="{StaticResource CheckThickness10_0_0_0}"
                                 Content="{Binding HealthMultiSelectText}" IsChecked="{Binding IsHealthMultiSelect, Mode=TwoWay}" IsEnabled="{Binding CanEditHealthSelection}"
                                 Style="{StaticResource ConflictMultiSelectToggleStyle}" Padding="{StaticResource HealthMultiSelectPadding}"
                                 AutomationProperties.Name="{Binding HealthMultiSelectText}" />

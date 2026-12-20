@@ -770,6 +770,7 @@ public sealed class HealthCheckTests
         {
             await WpfTestHost.LayoutAsync(window);
             var page = Descendants<HealthPage>(window).Single();
+            var sidebar = (Border)page.FindName("HealthSidebar");
             var bar = (CheckSelectionBar)page.FindName("HealthSelectionBar");
             var toggleAll = (Button)page.FindName("ToggleAllHealthGroupsButton");
             var multiSelect = (System.Windows.Controls.Primitives.ToggleButton)page.FindName("HealthMultiSelectButton");
@@ -777,15 +778,19 @@ public sealed class HealthCheckTests
             Assert.IsTrue(bar.IsVisible);
             Assert.IsTrue(toggleAll.IsVisible);
             Assert.IsTrue(toggleAll.IsEnabled);
-            Assert.IsTrue(bar.IsAncestorOf(toggleAll));
+            Assert.IsTrue(sidebar.IsAncestorOf(toggleAll), "全部展开／收起按钮应位于左侧栏内");
+            Assert.IsFalse(bar.IsAncestorOf(toggleAll));
             Assert.AreEqual("一键展开", model.HealthExpandCollapseToolTip);
             Assert.AreEqual("一键展开", AutomationProperties.GetName(toggleAll));
             Assert.IsTrue(model.ShowExpandAllHealthIcon);
             Assert.IsFalse(model.ShowCollapseAllHealthIcon);
 
-            var toggleAllBounds = toggleAll.TransformToVisual(bar).TransformBounds(new Rect(toggleAll.RenderSize));
-            var multiSelectBounds = multiSelect.TransformToVisual(bar).TransformBounds(new Rect(multiSelect.RenderSize));
-            Assert.IsTrue(toggleAllBounds.Right < multiSelectBounds.Left, "全部展开／收起按钮应位于多选按钮左侧");
+            var toggleAllBounds = toggleAll.TransformToVisual(page).TransformBounds(new Rect(toggleAll.RenderSize));
+            var barBounds = bar.TransformToVisual(page).TransformBounds(new Rect(bar.RenderSize));
+            var multiSelectBounds = multiSelect.TransformToVisual(page).TransformBounds(new Rect(multiSelect.RenderSize));
+            Assert.IsTrue(toggleAllBounds.Right < barBounds.Left, "全部展开／收起按钮应位于底栏左侧的侧栏内");
+            Assert.IsTrue(toggleAllBounds.Top >= barBounds.Top && toggleAllBounds.Bottom <= barBounds.Bottom, "全部展开／收起按钮应与底栏垂直对齐");
+            Assert.IsTrue(multiSelectBounds.Left >= barBounds.Left && multiSelectBounds.Left < barBounds.Left + 30, "多选按钮应保持在底栏左下角原位");
             foreach (var point in new[]
             {
                 new Point(toggleAll.ActualWidth / 2, toggleAll.ActualHeight / 2),
