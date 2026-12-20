@@ -107,7 +107,7 @@ internal sealed class HealthResultSession
                 (_, HealthIssueKind.UnextractedArchive) => "未解压压缩包",
                 (_, HealthIssueKind.EmptyDirectory) => "空文件夹",
                 (_, HealthIssueKind.ScanScope) => "文件读取未完成",
-                (_, HealthIssueKind.OnlineOnlyFile) => "仅联机可用的文件",
+                (_, HealthIssueKind.OnlineOnlyFile) => "云端文件",
                 (_, HealthIssueKind.OneDriveSource) => "OneDrive 同步范围",
                 (_, HealthIssueKind.ThumbnailCache) => "缩略图缓存",
                 (_, HealthIssueKind.EmptyPackage) => "没有资源的 package",

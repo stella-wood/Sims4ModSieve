@@ -517,6 +517,10 @@
         <SolidColorBrush x:Key="ConflictCanOrganizeBrush" Color="#D99316" />
         <SolidColorBrush x:Key="ConflictIncompleteBrush" Color="#948C84" />
         <SolidColorBrush x:Key="NoEffectBrush" Color="#58966B" />
+        <SolidColorBrush x:Key="HealthAbnormalTextBrush" Color="#AC3C32" />
+        <SolidColorBrush x:Key="HealthRiskTextBrush" Color="#8B570F" />
+        <SolidColorBrush x:Key="HealthNoEffectTextBrush" Color="#386B47" />
+        <SolidColorBrush x:Key="HealthIncompleteTextBrush" Color="#69645F" />
         <Style x:Key="ConflictFilterButtonStyle" TargetType="ToggleButton">
             <Setter Property="Width" Value="24" />
             <Setter Property="Height" Value="24" />

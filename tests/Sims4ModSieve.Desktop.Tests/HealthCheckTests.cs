@@ -48,7 +48,7 @@ public sealed class HealthCheckTests
             var page = Descendants<HealthPage>(window).Single();
             Assert.AreEqual("环境", model.HealthRows.OfType<HealthSectionHeader>().Single().Title);
             var header = model.HealthRows.OfType<HealthGroupHeader>().Single();
-            Assert.AreEqual("仅联机可用的文件", header.Title);
+            Assert.AreEqual("云端文件", header.Title);
             model.ToggleHealthGroup(header);
             await WpfTestHost.LayoutAsync(window);
             var files = model.HealthRows.OfType<HealthFindingRow>().ToArray();
