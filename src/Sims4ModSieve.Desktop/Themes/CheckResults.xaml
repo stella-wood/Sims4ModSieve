@@ -70,6 +70,7 @@
 <Style TargetType="local:CheckFileRow">
     <Setter Property="Focusable" Value="False" />
     <Setter Property="AnnotationForeground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="AnnotationMargin" Value="{StaticResource CheckThickness10_0_0_0}" />
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="local:CheckFileRow">
             <Border x:Name="FileSurface" Style="{StaticResource ConflictFileSurfaceStyle}"
                     AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}">
@@ -98,7 +99,7 @@
                                            Style="{StaticResource CheckFileNameTextStyle}" />
                                 <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource ConflictNeedReviewBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="关系为本次扫描时的结果" /></Border>
                                 <Border x:Name="FileTag" Background="{StaticResource CheckBrushEEE9F3}" CornerRadius="{StaticResource CheckCornerRadius2}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" IsHitTestVisible="False" Visibility="{Binding HasTag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding TagText, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource CheckBrush8B769F}" FontSize="{StaticResource CheckSize10}" /></Border>
-                                <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{StaticResource CheckThickness10_0_0_0}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{TemplateBinding AnnotationMargin}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <TextBlock x:Name="AnnotationText" Text="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding AnnotationForeground}" FontSize="{StaticResource CheckSize11}" IsHitTestVisible="False" />
                                 </Border>
                             </WrapPanel>

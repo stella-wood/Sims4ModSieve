@@ -25,7 +25,7 @@
         <DataTemplate DataType="{x:Type vm:HealthFindingRow}">
             <Grid>
                 <local:CheckFileRow x:Name="RegularFileRow" Title="{Binding FileName}" FilePath="{Binding CurrentPath}" DisplayPath="{Binding DisplayPath}"
-                    Metadata="{Binding Issue.EntryName}" Annotation="{Binding AnnotationText}" HasAnnotation="{Binding HasSummary}"
+                    Metadata="{Binding Issue.EntryName}" Annotation="{Binding AnnotationText}" HasAnnotation="{Binding HasSummary}" AnnotationMargin="{StaticResource CheckThickness12_0_0_0}"
                     IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}"
                     IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}" ExcludeUnselectable="True" HasRelationships="False"
                     CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="删除"
