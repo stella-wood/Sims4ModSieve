@@ -86,6 +86,28 @@ public sealed class HealthCheckService
             if (root is not null && packages.Sources.Any(source => PathRules.Comparer.Equals(source.Path, root))
                 && Path.GetDirectoryName(root) is { } parent)
             {
+                var optionsPath = Path.Combine(parent, "Options.ini");
+                if (environment.Enablement == ModEnablement.ModsDisabled)
+                    Add(new(HealthIssueGroup.Environment, "health-mods-disabled", optionsPath,
+                        "游戏设置中未启用 Mod，所有 Mod 均不会加载") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Enablement == ModEnablement.ScriptsDisabled && scripts.DiscoveredArchiveCount > 0)
+                    Add(new(HealthIssueGroup.Environment, "health-scripts-disabled", optionsPath,
+                        "游戏设置中未启用脚本 Mod，脚本 Mod 不会加载") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Enablement == ModEnablement.Unavailable)
+                    Add(new(HealthIssueGroup.Environment, "health-options-unchecked", optionsPath,
+                        "无法读取游戏设置，未检查 Mod 是否启用", true) { TargetKind = HealthTargetKind.Environment });
+
+                var configPath = Path.Combine(root, "Resource.cfg");
+                if (environment.Config == ResourceConfig.Missing)
+                    Add(new(HealthIssueGroup.Environment, "health-resource-config-missing", configPath,
+                        "Mods 文件夹中缺少 Resource.cfg，游戏可能无法加载 Mod") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Config == ResourceConfig.NoPackageRule)
+                    Add(new(HealthIssueGroup.Environment, "health-resource-config-no-package", configPath,
+                        "Resource.cfg 中没有加载 package 的规则，游戏可能无法加载 Mod") { TargetKind = HealthTargetKind.Environment });
+                else if (environment.Config == ResourceConfig.Unavailable)
+                    Add(new(HealthIssueGroup.Environment, "health-resource-config-unchecked", configPath,
+                        "无法读取 Resource.cfg，未检查加载规则", true) { TargetKind = HealthTargetKind.Environment });
+
                 var cachePath = Path.Combine(parent, "localthumbcache.package");
                 if (environment.ThumbnailCacheUnavailable)
                     Add(new(HealthIssueGroup.Environment, "health-thumbnail-cache-unchecked", cachePath,
@@ -104,6 +126,10 @@ public sealed class HealthCheckService
         }
         else
         {
+            foreach (var path in discovery.OnlineOnlyPaths)
+                Add(new(HealthIssueGroup.Environment, "health-online-only-file", path,
+                    "文件内容不在本机，游戏可能无法读取") { TargetKind = HealthTargetKind.Environment });
+
             foreach (var file in discovery.Files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -170,6 +196,11 @@ public sealed class HealthCheckService
         ScriptArchiveIssueCode.PycPythonMismatch => (HealthIssueKind.ScriptNotLoadable, HealthIssueSeverity.Abnormal),
         "health-empty-package" => (HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk),
         "health-empty-script" => (HealthIssueKind.EmptyScript, HealthIssueSeverity.Risk),
+        "health-mods-disabled" or "health-scripts-disabled" => (HealthIssueKind.ModEnablement, HealthIssueSeverity.Abnormal),
+        "health-options-unchecked" => (HealthIssueKind.ModEnablement, HealthIssueSeverity.Incomplete),
+        "health-resource-config-missing" or "health-resource-config-no-package" => (HealthIssueKind.ResourceConfig, HealthIssueSeverity.Risk),
+        "health-resource-config-unchecked" => (HealthIssueKind.ResourceConfig, HealthIssueSeverity.Incomplete),
+        "health-online-only-file" => (HealthIssueKind.OnlineOnlyFile, HealthIssueSeverity.Risk),
         "health-onedrive-source" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Risk),
         "health-onedrive-unchecked" => (HealthIssueKind.OneDriveSource, HealthIssueSeverity.Incomplete),
         "health-thumbnail-cache" => (HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect),

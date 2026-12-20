@@ -248,7 +248,11 @@ public sealed class HealthResultSessionTests
         var session = Session(issues);
         CollectionAssert.AreEqual(new[] { "文件结构", "无法读取", "下载与压缩包", "游戏缓存", "环境" },
             session.Rows.OfType<HealthSectionHeader>().Select(section => section.Title).ToArray());
-        CollectionAssert.AreEqual(new[] { 4, 4, 2, 1, 1 }, session.Rows.OfType<HealthSectionHeader>().Select(section => section.Count).ToArray());
+        CollectionAssert.AreEqual(new[] { 4, 4, 2, 1, 4 }, session.Rows.OfType<HealthSectionHeader>().Select(section => section.Count).ToArray());
+        var environment = session.Rows.SkipWhile(row => row is not HealthSectionHeader { Title: "环境" }).Skip(1);
+        CollectionAssert.AreEquivalent(new[] { HealthIssueKind.OneDriveSource, HealthIssueKind.ModEnablement,
+            HealthIssueKind.ResourceConfig, HealthIssueKind.OnlineOnlyFile },
+            environment.Select(row => row is HealthStatusRow status ? status.Kind : ((HealthGroupHeader)row).Kind).ToArray());
         var originalKeys = session.Rows.OfType<HealthGroupHeader>().Select(header => header.Key).ToArray();
         var structure = session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.ExcessiveDepth);
         session.ToggleExpanded(structure);

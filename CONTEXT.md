@@ -56,6 +56,9 @@ Sieve 里反复出现、又容易被理解歪的词。写代码、写文档、�
 | 没有资源的 package | 成功读取完整索引后，资源总数为 0 的 package | `HealthIssueKind.EmptyPackage` |
 | 无法加载 | 脚本 Python 版本与游戏不符且模块没有可用回退；只在健康检查报告，不参与关系扫描碰撞 | `HealthIssueKind.ScriptNotLoadable`、`script_not_loadable` |
 | 空脚本压缩包 | 成功读取 ZIP 后，总条目数为 0 的 ts4script；README、目录条目也计数 | `HealthIssueKind.EmptyScript` |
+| Mod 启用状态 | 游戏设置中的 Mod 总开关和脚本开关 | HealthIssueKind.ModEnablement |
+| Resource.cfg | Mods 根目录的 package 加载规则文件 | HealthIssueKind.ResourceConfig |
+| 仅联机可用的文件 | 枚举时带 Windows 按需下载属性的 package 或脚本文件 | HealthIssueKind.OnlineOnlyFile |
 | OneDrive 同步范围 | Windows 为当前用户登记的 OneDrive 同步根及其子目录 | `HealthIssueKind.OneDriveSource` |
 | 缩略图缓存 | Mods 上一层的 localthumbcache.package；健康页只显示大小和手动清理建议 | `HealthIssueKind.ThumbnailCache` |
 | 评级 | 每条结果的轻重：异常、有隐患、不影响、未分析。另有把握：确定、可能 | `severity`、`certainty` |

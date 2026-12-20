@@ -36,7 +36,7 @@ internal static class CliHealthCommands
     public static void PrintHelp(TextWriter output)
     {
         output.WriteLine("check-health [--mods-root <目录>] [--tray] [--tray-root <目录>] [--json <文件|->] [--summary-only] [--limit <N>]");
-        output.WriteLine("  只读检查文件读取、结构、下载残留、游戏缓存与 OneDrive 环境。");
+        output.WriteLine("  只读检查文件读取、结构、下载残留、游戏缓存、Mod 启用状态、Resource.cfg、OneDrive 同步范围与仅联机可用的文件。");
         output.WriteLine("  --mods-root  选定待查 Mods；省略时用已保存的默认 Mods，尚未设置时查找系统文档中的 Mods");
         output.WriteLine("  --tray  顺带检查 Tray 缺 CC；--tray-root 指定 Tray，省略时用已保存的 Tray；只读已有本体索引，不自动建库");
         output.WriteLine("  --json  写入新报告文件，- 表示标准输出；省略时只显示中文摘要，指定时摘要走标准错误");
@@ -266,7 +266,7 @@ internal static class CliHealthCommands
         HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
-        HealthIssueKind.OneDriveSource => 4,
+        HealthIssueKind.OneDriveSource or HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig or HealthIssueKind.OnlineOnlyFile => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -296,20 +296,6 @@ internal static class CliHealthCommands
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             { available = false; }
         }
-        long? cacheSize = null;
-        var cacheUnavailable = false;
-        if (Path.GetDirectoryName(modsRoot) is { } parent)
-        {
-            try
-            {
-                var cachePath = Path.Combine(parent, "localthumbcache.package");
-                if ((File.GetAttributes(cachePath) & FileAttributes.Directory) != 0) cacheUnavailable = true;
-                else cacheSize = new FileInfo(cachePath).Length;
-            }
-            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            { cacheUnavailable = true; }
-        }
-        return new(roots.ToArray(), available, cacheSize, cacheUnavailable);
+        return HealthGameSettings.Read(modsRoot, roots.ToArray(), available);
     }
 }

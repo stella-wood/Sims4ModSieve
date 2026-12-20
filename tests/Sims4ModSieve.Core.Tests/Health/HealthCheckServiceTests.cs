@@ -385,6 +385,100 @@ public sealed class HealthCheckServiceTests
         Assert.AreEqual((HealthIssueSeverity.Risk, HealthIssueCertainty.Confirmed), (issue.Severity, issue.Certainty));
     }
 
+    [TestMethod]
+    [DataRow(null, 1, null)]
+    [DataRow("[other]\nmodsdisabled=1", 1, null)]
+    [DataRow("[options]\nscriptmodsenabled=0", 1, null)]
+    [DataRow("[options]\nmodsdisabled=0\nscriptmodsenabled=1", 1, null)]
+    [DataRow("[options]\nmodsdisabled=0\nscriptmodsenabled=0", 0, null)]
+    [DataRow("[OPTIONS]\n ModsDisabled = 0\nscriptmodsenabled = 0", 1, "health-scripts-disabled")]
+    [DataRow("[options]\nmodsdisabled=1\nscriptmodsenabled=0", 1, "health-mods-disabled")]
+    [DataRow("[options]\nmodsdisabled=1", 0, "health-mods-disabled")]
+    [DataRow("[options]\nmodsdisabled=bad\nscriptmodsenabled=0", 1, null)]
+    public void GameOptionsRespectSectionSwitchesAndScriptCount(string? text, int scriptCount, string? code)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("Mods");
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
+        if (text != null) temp.WriteFile("Options.ini", text);
+        using var game = text == null ? null : File.Open(Path.Combine(temp.Path, "Options.ini"), FileMode.Open,
+            FileAccess.ReadWrite, FileShare.ReadWrite);
+        var report = CheckSettings(root, scriptCount);
+        Assert.AreEqual(code, report.Issues.SingleOrDefault()?.Code);
+        if (code != null) Assert.AreEqual(HealthIssueSeverity.Abnormal, report.Issues.Single().Severity);
+        Assert.IsTrue(CheckSettings(root, scriptCount, selected: false).HasNoProblems);
+    }
+
+    [TestMethod]
+    [DataRow("locked")]
+    [DataRow("oversized")]
+    [DataRow("invalid")]
+    public void UnreadableSettingsAreIncomplete(string reason)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("Mods");
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
+        var path = temp.WriteBytes("Options.ini", reason switch
+        {
+            "locked" => "valid"u8.ToArray(),
+            "oversized" => Enumerable.Repeat((byte)32, 1048577).ToArray(),
+            _ => [0xff],
+        });
+        using var handle = reason == "locked" ? File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null;
+        var report = CheckSettings(root, 1);
+        Assert.IsFalse(report.IsComplete);
+        Assert.AreEqual("health-options-unchecked", report.Issues.Single().Code);
+        Assert.AreEqual(HealthIssueSeverity.Incomplete, report.Issues.Single().Severity);
+    }
+
+    [TestMethod]
+    [DataRow(null, "health-resource-config-missing")]
+    [DataRow("", "health-resource-config-no-package")]
+    [DataRow("# PackedFile *.package\n; PackedFile *.package\nPackedFile *.zip", "health-resource-config-no-package")]
+    [DataRow("PackedFile\nPackedFile .package\nPackedFiles *.package\nPackedFile *.package.off", "health-resource-config-no-package")]
+    [DataRow("Priority 500\n  packedFILE\tcustom/*\\*.PACKAGE # comment", null)]
+    [DataRow("PackedFile \"Custom Content/One.package\"", null)]
+    [DataRow("PackedFile *.package", null)]
+    public void ResourceConfigRecognizesCustomRulesOnlyInModsScope(string? text, string? code)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("Mods");
+        if (text != null) temp.WriteFile("Mods/Resource.cfg", text);
+        using var game = text == null ? null : File.Open(Path.Combine(root, "Resource.cfg"), FileMode.Open,
+            FileAccess.ReadWrite, FileShare.ReadWrite);
+        var report = CheckSettings(root, 0);
+        Assert.AreEqual(code, report.Issues.SingleOrDefault()?.Code);
+        if (code != null) Assert.AreEqual(HealthIssueSeverity.Risk, report.Issues.Single().Severity);
+        Assert.IsTrue(CheckSettings(root, 0, selected: false).HasNoProblems);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void UnreadableConfigDoesNotHideDisabledMods(bool locked)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("Mods");
+        temp.WriteFile("Options.ini", "[options]\nmodsdisabled=1");
+        var path = temp.WriteBytes("Mods/Resource.cfg", locked ? "PackedFile *.package"u8.ToArray() : [0xff]);
+        using var handle = locked ? File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null;
+        var report = CheckSettings(root, 0);
+        Assert.IsFalse(report.IsComplete);
+        CollectionAssert.AreEquivalent(new[] { "health-mods-disabled", "health-resource-config-unchecked" },
+            report.Issues.Select(issue => issue.Code).ToArray());
+        Assert.AreEqual(HealthIssueSeverity.Incomplete, report.Issues.Single(issue => issue.Path == path).Severity);
+    }
+
+    private static HealthCheckReport CheckSettings(string root, int scriptCount, bool selected = true)
+    {
+        var packages = Packages(new([], [], []), []) with
+        {
+            Sources = [new("source", selected ? root : Path.Combine(root, "child"), 0, "Mods", false, false)],
+        };
+        return new HealthCheckService().Analyze(packages, Scripts([]) with { DiscoveredArchiveCount = scriptCount },
+            root, environment: HealthGameSettings.Read(root, [], true));
+    }
+
     private static HealthCheckReport Analyze(IReadOnlyList<HealthFile>? files = null,
         IReadOnlyList<HealthDirectory>? directories = null, IReadOnlyList<string>? skipped = null,
         IReadOnlyList<PackageConflictScanIssue>? packageIssues = null, IReadOnlyList<ScriptArchiveIssue>? scriptIssues = null,

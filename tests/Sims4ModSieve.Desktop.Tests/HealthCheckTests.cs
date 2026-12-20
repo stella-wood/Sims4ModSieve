@@ -28,6 +28,47 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthCheckTests
 {
     [TestMethod]
+    public Task GameSettingsStatusOpensContainingFolder() => WpfTestHost.RunAsync(async () =>
+    {
+        using var fixture = new Fixture();
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Options.ini", "[options]\nmodsdisabled=1");
+        fixture.Packages.OnlineOnlyPaths = [@"Mods\Sample.package", @"Mods\Sample.ts4script"];
+        fixture.Environment = MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods);
+        string? opened = null;
+        var model = fixture.CreateModel(support: new(openTarget: path => opened = path));
+        model.OpenConflictCommand.Execute(null);
+        model.OpenConflictSectionCommand.Execute("health");
+        var window = OpenWindow(model);
+        try
+        {
+            await model.StartHealthScanCommand.ExecuteAsync();
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<HealthPage>(window).Single();
+            Assert.AreEqual("环境", model.HealthRows.OfType<HealthSectionHeader>().Single().Title);
+            var header = model.HealthRows.OfType<HealthGroupHeader>().Single();
+            Assert.AreEqual("仅联机可用的文件", header.Title);
+            model.ToggleHealthGroup(header);
+            await WpfTestHost.LayoutAsync(window);
+            var files = model.HealthRows.OfType<HealthFindingRow>().ToArray();
+            Assert.HasCount(2, files);
+            Assert.IsTrue(files.All(file => !file.IsSelectableFile && !file.CanOfferDelete));
+            var button = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ModEnablement });
+            Assert.IsTrue(button.IsEnabled);
+            Assert.IsNotNull(button.InputHitTest(new Point(1, 1)));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.AreEqual(Path.GetDirectoryName(fixture.Root), opened);
+            var missing = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ResourceConfig });
+            Assert.IsTrue(missing.IsEnabled);
+            Assert.IsNotNull(missing.InputHitTest(new Point(1, 1)));
+            missing.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.AreEqual(fixture.Root, opened);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public void ScriptNotLoadableHasItsOwnHealthGroupAfterDamageBeforeRisk()
     {
         const string summary = "按 Python 3.12 编译，游戏仅支持 3.7，无法加载";
@@ -2551,10 +2592,11 @@ public sealed class HealthCheckTests
         public Fixture() { Directory.CreateDirectory(Root); Disabled = new(Path.Combine(Root, "disabled")); }
         public HealthEnvironmentSnapshot Environment { get; set; } = new([]);
         public MainWindowViewModel CreateModel(Action<string>? copy = null, IFileActionService? actions = null,
-            IFileActionDialogService? dialogs = null, FileManagementStore? management = null) => new(Duplicates, new FolderPicker(),
+            IFileActionDialogService? dialogs = null, FileManagementStore? management = null,
+            SettingsSupportService? support = null) => new(Duplicates, new FolderPicker(),
             new SettingsStore(new(Root, [])), packageConflictScanner: Packages, scriptModuleScanner: Scripts,
             resourceContentComparer: Comparer, conflictDetailsCopy: copy, fileActionService: actions,
-            fileActionDialogs: dialogs, fileManagementStore: management, modDisableService: Disabled, readHealthEnvironment: (_, _) => Environment);
+            fileActionDialogs: dialogs, fileManagementStore: management, modDisableService: Disabled, settingsSupport: support, readHealthEnvironment: (_, _) => Environment);
         public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 
@@ -2563,6 +2605,7 @@ public sealed class HealthCheckTests
         public int Calls { get; private set; }
         public IProgress<PackageConflictScanProgress>? Progress { get; private set; }
         public PackageConflictScanRequest? Request { get; private set; }
+        public IReadOnlyList<string> OnlineOnlyPaths { get; set; } = [];
         public IReadOnlyList<HealthFile> Files { get; set; } = [];
         public IReadOnlyList<PackageConflictScanIssue> Issues { get; set; } = [];
         public string? EmptyDirectory { get; set; }
@@ -2584,7 +2627,7 @@ public sealed class HealthCheckTests
                 0, 0, [], [], Issues)
             {
                 HealthDiscovery = request.CollectHealthData
-                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [], EmptyDirectoryIdentity)] : [], []) : null,
+                    ? new(Files, EmptyDirectory is { } empty ? [new(empty, [], EmptyDirectoryIdentity)] : [], []) { OnlineOnlyPaths = OnlineOnlyPaths } : null,
             };
         }
     }

@@ -206,6 +206,11 @@ public sealed partial class MainWindowViewModel
             try
             {
                 var path = healthSession.CurrentPath(issue);
+                if (value is HealthStatusRow && issue.Kind is HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig)
+                {
+                    settingsSupport.OpenFolder(Path.GetDirectoryName(path)!);
+                    return;
+                }
                 if (value is HealthStatusRow && Directory.Exists(path))
                 {
                     settingsSupport.OpenFolder(path);
@@ -498,22 +503,10 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         { available = false; }
-        long? cacheSize = null;
-        var cacheUnavailable = false;
-        if (NormalizePathOrNull(modsRoot) is { } root && sources.Any(source => StringComparer.OrdinalIgnoreCase.Equals(NormalizePathOrNull(source.Path), root))
-            && Path.GetDirectoryName(root) is { } parent)
-        {
-            try
-            {
-                var cachePath = Path.Combine(parent, "localthumbcache.package");
-                if ((File.GetAttributes(cachePath) & FileAttributes.Directory) != 0) cacheUnavailable = true;
-                else cacheSize = new FileInfo(cachePath).Length;
-            }
-            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            { cacheUnavailable = true; }
-        }
-        return new(roots.ToArray(), available, cacheSize, cacheUnavailable);
+        return NormalizePathOrNull(modsRoot) is { } root
+            && sources.Any(source => StringComparer.OrdinalIgnoreCase.Equals(NormalizePathOrNull(source.Path), root))
+            ? HealthGameSettings.Read(root, roots.ToArray(), available)
+            : new(roots.ToArray(), available);
     }
 
     private void ToggleHealthIgnored(object? value)

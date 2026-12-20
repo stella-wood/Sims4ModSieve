@@ -9,7 +9,7 @@ public sealed class ScanDiscovery : IDisposable
     private readonly Dictionary<string, Listing> directories = new(StringComparer.Ordinal);
     public int EnumerationCount { get; private set; }
 
-    internal IReadOnlyList<string> Enumerate(IFileSystemAccess fileSystem, string path)
+    internal IReadOnlyList<string> Enumerate(IFileSystemAccess fileSystem, string path, Func<string, IReadOnlyList<string>> enumerate)
     {
         var identity = DirectoryIdentity(fileSystem, path);
         if (directories.TryGetValue(path, out var previous))
@@ -26,7 +26,7 @@ public sealed class ScanDiscovery : IDisposable
         try
         {
             EnumerationCount++;
-            var entries = fileSystem.EnumerateFileSystemEntries(path);
+            var entries = enumerate(path);
             if (notification is { IsInvalid: false } && identity is { } current && current == DirectoryIdentity(fileSystem, path))
             {
                 directories.Add(path, new Listing(current, notification, entries));

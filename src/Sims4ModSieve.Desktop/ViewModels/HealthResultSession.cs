@@ -105,6 +105,7 @@ internal sealed class HealthResultSession
                 (_, HealthIssueKind.UnextractedArchive) => "未解压压缩包",
                 (_, HealthIssueKind.EmptyDirectory) => "空文件夹",
                 (_, HealthIssueKind.ScanScope) => "文件读取未完成",
+                (_, HealthIssueKind.OnlineOnlyFile) => "仅联机可用的文件",
                 (_, HealthIssueKind.OneDriveSource) => "OneDrive 同步范围",
                 (_, HealthIssueKind.ThumbnailCache) => "缩略图缓存",
                 (_, HealthIssueKind.EmptyPackage) => "没有资源的 package",
@@ -328,12 +329,16 @@ internal sealed class HealthResultSession
         HealthIssueKind.DamagedFile or HealthIssueKind.ScriptNotLoadable or HealthIssueKind.ReadIncomplete or HealthIssueKind.ScanScope => 1,
         HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive => 2,
         HealthIssueKind.ThumbnailCache => 3,
-        HealthIssueKind.OneDriveSource => 4,
+        HealthIssueKind.OneDriveSource or HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig or HealthIssueKind.OnlineOnlyFile => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     private static HealthStatusRow? TryCreateStatusRow(HealthIssue issue) => issue.Code switch
     {
+        _ when issue.Kind == HealthIssueKind.ModEnablement => new(issue, issue.Kind, issue.Severity,
+            $"Mod 启用状态 · {issue.Summary}", "打开文件夹", HealthStatusAction.OpenFolder),
+        _ when issue.Kind == HealthIssueKind.ResourceConfig => new(issue, issue.Kind, issue.Severity,
+            $"Resource.cfg · {issue.Summary}", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-thumbnail-cache" => new(issue, issue.Kind, issue.Severity,
             $"缩略图缓存 {DuplicateGroupViewModel.FormatBytes(issue.Size ?? 0)}，偏大，可以清理", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-onedrive-source" => new(issue, issue.Kind, issue.Severity,

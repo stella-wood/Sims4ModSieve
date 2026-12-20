@@ -22,11 +22,41 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class CliReadOnlyTests
 {
     [TestMethod]
+    public async Task HealthSettingsMatchDesktopAndCli()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        temp.WriteFile("Options.ini", "[options]\nmodsdisabled=1");
+        var scan = await Run(new DuplicateSettingsStore(Path.Combine(temp.Path, "data")),
+            "check-health", "--mods-root", mods, "--json", "-");
+        Assert.AreEqual(1, scan.ExitCode, scan.Error);
+        using var json = JsonDocument.Parse(scan.Output);
+        var issues = json.RootElement.GetProperty("sections").EnumerateArray().Single(section => Read(section, "id") == "environment")
+            .GetProperty("issues").EnumerateArray().ToArray();
+        var desktop = MainWindowViewModel.ReadHealthEnvironment([new("mods", mods)], mods);
+        var report = new Core.Health.HealthCheckService().Analyze(
+            new(DateTime.UnixEpoch, DateTime.UnixEpoch, [new("mods", mods, 0, "Mods", false, false)], 0, 0, [], [], [])
+                { HealthDiscovery = new([], [], []) },
+            new(DateTime.UnixEpoch, DateTime.UnixEpoch, [], new(), 0, 0, [], 0, [], [], 0), mods, environment: desktop);
+        foreach (var issue in report.Issues)
+        {
+            var match = issues.Single(item => Read(item, "code") == issue.Code);
+            Assert.AreEqual(issue.Summary, Read(match, "message"));
+            Assert.AreEqual(issue.Severity.ToString().ToLowerInvariant(), Read(match, "severity"));
+            StringAssert.Contains(scan.Error, issue.Summary);
+        }
+        CollectionAssert.AreEquivalent(new[] { "mod_enablement", "resource_config" },
+            issues.Select(item => Read(item, "kind")).ToArray());
+        Assert.HasCount(2, report.Issues);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task HealthTrayMatchesModsAndLeavesMissesUnknownWithoutGameIndex(bool savedTray)
     {
         using var temp = new TempDirectory();
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
         var mod = temp.WriteBytes("Mods/cas.package", new DbpfFixtureBuilder()
             .AddResource(type: 0x034AEECB, instanceLo: 17).Build());
         var present = WriteHealthTrayHousehold(temp, 1, 17);
@@ -81,6 +111,7 @@ public sealed class CliReadOnlyTests
     public async Task HealthWithoutTrayDoesNotReadLockedTrayOrGameIndex()
     {
         using var temp = new TempDirectory();
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
         var mods = temp.CreateDirectory("Mods");
         temp.WriteBytes("Mods/normal.package", new DbpfFixtureBuilder().AddResource().Build());
         var file = WriteHealthTrayHousehold(temp, 1, 17);
@@ -280,6 +311,7 @@ public sealed class CliReadOnlyTests
     public async Task HealthCommandReportsEmptyAndDamagedPackagesWithoutChangingFiles()
     {
         using var temp = new TempDirectory();
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
         var empty = temp.WriteBytes("Mods/empty.package", new DbpfFixtureBuilder().Build());
         var damaged = temp.WriteBytes("Mods/damaged.package", new DbpfFixtureBuilder().WithMagic("NOPE").AddResource().Build());
         var normal = temp.WriteBytes("Mods/normal.package", new DbpfFixtureBuilder().AddResource().Build());
@@ -334,6 +366,7 @@ public sealed class CliReadOnlyTests
     public async Task HealthOutputFiltersKeepFullCountsAndExitCode(bool summaryOnly, int limit)
     {
         using var temp = new TempDirectory();
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile *.package");
         var mods = temp.CreateDirectory("Mods");
         temp.WriteBytes("Mods/empty.package", new DbpfFixtureBuilder().Build());
         temp.WriteFile("Mods/damaged.package", "broken");
@@ -368,6 +401,7 @@ public sealed class CliReadOnlyTests
         var documents = temp.CreateDirectory("Documents");
         var fallback = temp.CreateDirectory("Documents", "Electronic Arts", "The Sims 4", "Mods");
         var selected = origin == "documents" ? fallback : temp.CreateDirectory("SelectedMods");
+        File.WriteAllText(Path.Combine(selected, "Resource.cfg"), "PackedFile *.package");
         File.WriteAllBytes(Path.Combine(selected, "normal.package"), new DbpfFixtureBuilder().AddResource().Build());
         temp.WriteFile("Tray/unread.trayitem", "not a valid Tray entry");
         temp.WriteFile("OtherMods/broken.package", "broken");
