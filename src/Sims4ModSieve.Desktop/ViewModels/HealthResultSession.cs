@@ -1,6 +1,8 @@
 using System.IO;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Packages;
+using Sims4ModSieve.Core.Scripts;
 using Sims4ModSieve.Core.Tray;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
@@ -114,8 +116,8 @@ internal sealed class HealthResultSession
             };
             var note = group.Key switch
             {
-                (HealthIssueSeverity.Risk, HealthIssueKind.ExcessiveDepth) => $"（当前判断层数：Mods 下 {HealthCheckService.MaxPackageDepth} 层）",
-                (HealthIssueSeverity.Abnormal, HealthIssueKind.ExcessiveDepth) => $"（当前判断层数：Mods 下 {HealthCheckService.MaxScriptDepth} 层）",
+                (HealthIssueSeverity.Risk, HealthIssueKind.ExcessiveDepth) => $"（Mods 下默认最多 {HealthCheckService.MaxPackageDepth} 层）",
+                (HealthIssueSeverity.Abnormal, HealthIssueKind.ExcessiveDepth) => $"（Mods 下最多 {HealthCheckService.MaxScriptDepth} 层）",
                 _ => null,
             };
             var tooltip = group.Key.Kind == HealthIssueKind.EmptyDirectory ? "包括其中的空子文件夹" : null;
@@ -335,20 +337,22 @@ internal sealed class HealthResultSession
 
     private static HealthStatusRow? TryCreateStatusRow(HealthIssue issue) => issue.Code switch
     {
-        _ when issue.Kind == HealthIssueKind.ModEnablement => new(issue, issue.Kind, issue.Severity,
-            $"Mod 启用状态 · {issue.Summary}", "打开文件夹", HealthStatusAction.OpenFolder),
-        _ when issue.Kind == HealthIssueKind.ResourceConfig => new(issue, issue.Kind, issue.Severity,
-            $"Resource.cfg · {issue.Summary}", "打开文件夹", HealthStatusAction.OpenFolder),
+        "health-scripts-disabled" => new(issue, issue.Kind, issue.Severity,
+            "脚本 Mod 未启用，游戏不会加载 .ts4script 文件", "打开文件夹", HealthStatusAction.OpenFolder),
+        "health-resource-config-no-package" => new(issue, issue.Kind, issue.Severity,
+            "Resource.cfg 中未设置 package 加载规则，游戏可能无法加载 Mod", "打开文件夹", HealthStatusAction.OpenFolder),
+        _ when issue.Kind is HealthIssueKind.ModEnablement or HealthIssueKind.ResourceConfig =>
+            new(issue, issue.Kind, issue.Severity, issue.Summary, "打开文件夹", HealthStatusAction.OpenFolder),
         "health-thumbnail-cache" => new(issue, issue.Kind, issue.Severity,
-            $"缩略图缓存 {DuplicateGroupViewModel.FormatBytes(issue.Size ?? 0)}，偏大，可以清理", "打开文件夹", HealthStatusAction.OpenFolder),
+            $"缩略图缓存 localthumbcache.package（{DuplicateGroupViewModel.FormatBytes(issue.Size ?? 0)}），退出游戏后可手动清理，游戏会自动重建", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-onedrive-source" => new(issue, issue.Kind, issue.Severity,
-            "Mods 文件夹在 OneDrive 同步目录里，可能读不到文件", "打开文件夹", HealthStatusAction.OpenFolder),
+            $"{new DirectoryInfo(issue.Path).Name} 文件夹在 OneDrive 同步范围内，游戏可能无法读取部分文件", "打开文件夹", HealthStatusAction.OpenFolder),
         "health-mods-root-unavailable" => new(issue, issue.Kind, issue.Severity,
-            "未设置有效 Mods 文件夹，文件层级和压缩包无法检查", "更改", HealthStatusAction.ChangeScope),
+            "未设置有效的 Mods 文件夹，无法检查文件层级和压缩包", "更改", HealthStatusAction.ChangeScope),
         "health-discovery-unavailable" => new(issue, issue.Kind, issue.Severity,
-            "扫描出错，未拿到完整文件列表", "重新检查", HealthStatusAction.Rescan),
+            "文件列表未完整读取，检查结果可能不全", "重新检查", HealthStatusAction.Rescan),
         "health-path-skipped" => new(issue, issue.Kind, issue.Severity,
-            "Sieve 程序文件夹位于检查范围内，已跳过", "打开文件夹", HealthStatusAction.OpenFolder),
+            "已跳过检查范围内的程序文件夹", "打开文件夹", HealthStatusAction.OpenFolder),
         "source-not-found" => new(issue, issue.Kind, issue.Severity,
             "检查范围内的文件夹不存在", "更改", HealthStatusAction.ChangeScope),
         "directory-enumeration-failed" => new(issue, issue.Kind, issue.Severity,
@@ -453,11 +457,11 @@ internal sealed class HealthResultSession
 
     private static IReadOnlyList<HealthTrayNotice> GetTrayNotices(TrayCcReport tray)
     {
-        if (tray.FolderReadFailed) return [new("无法读取Tray文件夹")];
+        if (tray.FolderReadFailed) return [new("无法读取 Tray 文件夹")];
         if (tray.GameInfo != TrayGameInfo.Available) return [];
         var notices = new List<HealthTrayNotice>();
         if (tray.UnknownEntryCount > 0 && !tray.ModsComplete)
-            notices.Add(new($"{tray.UnknownEntryCount} 个条目暂时没法判断（Mods 读取不完整）"));
+            notices.Add(new($"Mods 未完整读取，暂无法判断 {tray.UnknownEntryCount} 个条目是否缺少 CC 或资料片"));
         return notices;
     }
 }
@@ -571,8 +575,36 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
             => depth - HealthCheckService.MaxScriptDepth,
         _ => null,
     };
-    public string AnnotationText => ExcessDepth is { } excess ? $"超出 {excess} 层" : Issue.Summary;
-    public bool IsAccentAnnotation => ExcessDepth is not null;
+    public string AnnotationText => ExcessDepth is { } excess ? $"超出 {excess} 层" : Issue.Code switch
+    {
+        "health-empty-package" => "文件可正常读取，但不含资源",
+        "health-empty-script" => "压缩包可正常打开，但内容为空",
+        "health-download-residue" => "可能是临时文件或未完成的下载",
+        "health-unextracted-archive" => "游戏无法直接加载压缩包中的 Mod",
+        "health-online-only-file" => "本机未保存完整文件，游戏可能无法读取",
+        "health-onedrive-unchecked" => "无法确认此文件夹是否在 OneDrive 同步范围内",
+        "health-thumbnail-cache-unchecked" => "无法读取缩略图缓存大小",
+        "health-package-unchecked" or "health-script-unchecked" => "文件检查未完成",
+        PackageReadIssueCode.DuplicateResourceKeys => "资源编号重复，文件索引未完整读取",
+        PackageReadIssueCode.IndexReadFailed => "无法读取文件索引",
+        PackageReadIssueCode.UnsupportedVersion => "暂不支持此 package 版本",
+        PackageReadIssueCode.UnsupportedIndexVersion => "暂不支持此索引版本",
+        PackageReadIssueCode.ResourceCountExceedsLimit => "资源数量超出检查上限",
+        PackageReadIssueCode.TooLarge or ScriptArchiveIssueCode.TooLarge => "文件大小超出检查上限",
+        PackageReadIssueCode.AccessFailed or ScriptArchiveIssueCode.AccessFailed => "无法访问文件，检查未完成",
+        PackageReadIssueCode.ChangedDuringRead or ScriptArchiveIssueCode.ChangedDuringRead => "文件在检查期间发生变化，需重新检查",
+        ScriptArchiveIssueCode.Zip64Unsupported => "暂不支持 ZIP64 格式",
+        ScriptArchiveIssueCode.EntryCountExceedsLimit => "压缩包内的条目数超出检查上限",
+        ScriptArchiveIssueCode.EntrySizeExceedsLimit => "单个脚本解压后的大小超出检查上限",
+        ScriptArchiveIssueCode.BudgetExhausted => "已达到脚本解压上限，检查未完成",
+        ScriptArchiveIssueCode.EntryCorrupt => "部分脚本无法读取，可能已损坏、加密或格式不受支持",
+        ScriptArchiveIssueCode.PycUnsupported => "暂不支持此脚本的编译格式",
+        ScriptArchiveIssueCode.PycTimestampUnknown => "无法确认脚本源文件的修改时间",
+        ScriptArchiveIssueCode.PycStale => "编译记录与源文件的修改时间不符",
+        "source-is-reparse-point" or "reparse-point-skipped" => "已跳过链接，未检查目标位置",
+        _ when Issue.Kind == HealthIssueKind.DamagedFile => "文件可能已损坏或下载不完整，可重新下载",
+        _ => Issue.Summary,
+    };
     public bool HasSummary => !IsEmptyDirectory;
     public string FileName { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Issue.Path));
 }

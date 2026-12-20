@@ -54,12 +54,21 @@ public sealed class HealthCheckTests
             var files = model.HealthRows.OfType<HealthFindingRow>().ToArray();
             Assert.HasCount(2, files);
             Assert.IsTrue(files.All(file => !file.IsSelectableFile && !file.CanOfferDelete));
+            foreach (var file in files)
+            {
+                var row = Descendants<CheckFileRow>(page).Single(control => ReferenceEquals(control.DataContext, file));
+                Assert.AreEqual(file.AnnotationText, AutomationProperties.GetName(row));
+            }
             var button = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ModEnablement });
+            var status = (HealthStatusRow)button.DataContext;
+            Assert.AreEqual(status.Issue.Summary, status.Text);
             Assert.IsTrue(button.IsEnabled);
             Assert.IsNotNull(button.InputHitTest(new Point(1, 1)));
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.AreEqual(Path.GetDirectoryName(fixture.Root), opened);
             var missing = Descendants<Button>(page).Single(b => b.DataContext is HealthStatusRow { Kind: HealthIssueKind.ResourceConfig });
+            var config = (HealthStatusRow)missing.DataContext;
+            Assert.AreEqual(config.Issue.Summary, config.Text);
             Assert.IsTrue(missing.IsEnabled);
             Assert.IsNotNull(missing.InputHitTest(new Point(1, 1)));
             missing.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

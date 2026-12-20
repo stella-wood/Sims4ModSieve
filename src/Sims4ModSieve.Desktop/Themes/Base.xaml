@@ -736,7 +736,7 @@
         <sys:Double x:Key="FontSizeSubtitle">16</sys:Double>
         <SolidColorBrush x:Key="DividerBrush" Color="#D8D3CC" />
         <Thickness x:Key="HealthSectionTitleMargin">0,12,0,8</Thickness>
-        <Thickness x:Key="HealthSectionDividerMargin">0,12,0,0</Thickness>
+        <Thickness x:Key="HealthSectionDividerMargin">0,20,0,8</Thickness>
         <Style x:Key="HealthSectionDividerStyle" TargetType="Line">
             <Setter Property="Height" Value="1" /><Setter Property="X2" Value="1" /><Setter Property="Stretch" Value="Fill" />
             <Setter Property="Stroke" Value="{StaticResource DividerBrush}" /><Setter Property="StrokeDashArray" Value="2,4" />
