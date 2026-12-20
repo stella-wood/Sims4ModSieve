@@ -53,8 +53,8 @@
 | `RiskBrush` | `#D99316` | 有隐患 | `ConflictPage.xaml` 局部 `ConflictCanOrganizeBrush` |
 | `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush` |
 | `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
-| `HealthAbnormalTextBrush` | `#A04F48` | 异常的文件提示 | 健康性检查 |
-| `HealthRiskTextBrush` | `#89602C` | 有隐患的文件提示 | 健康性检查 |
+| `HealthAbnormalTextBrush` | `#A24C44` | 异常的文件提示 | 健康性检查 |
+| `HealthRiskTextBrush` | `#8A5F26` | 有隐患的文件提示 | 健康性检查 |
 | `HealthNoEffectTextBrush` | `#386B47` | 不影响的文件提示 | 健康性检查 |
 | `HealthIncompleteTextBrush` | `#69645F` | 未分析的文件提示 | 健康性检查 |
 | `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 待迁移（9 处） |
