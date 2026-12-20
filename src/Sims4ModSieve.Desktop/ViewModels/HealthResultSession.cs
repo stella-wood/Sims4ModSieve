@@ -269,6 +269,13 @@ internal sealed class HealthResultSession
         return true;
     }
 
+    public bool HasExpandableGroups => Rows.OfType<HealthGroupHeader>().Any()
+        || Rows.OfType<HealthTrayHeader>().Any(header => header.Count > 0);
+
+    public bool AreAllVisibleGroupsExpanded => HasExpandableGroups
+        && Rows.OfType<HealthGroupHeader>().All(header => header.IsExpanded)
+        && Rows.OfType<HealthTrayHeader>().Where(header => header.Count > 0).All(header => header.IsExpanded);
+
     public HealthGroupHeader? ToggleExpanded(HealthGroupHeader header)
     {
         if (!Rows.Any(row => ReferenceEquals(row, header))) return null;
@@ -277,6 +284,22 @@ internal sealed class HealthResultSession
         groups[index] = (group.Header with { IsExpanded = !header.IsExpanded }, group.Findings);
         RebuildRows();
         return Rows.OfType<HealthGroupHeader>().FirstOrDefault(row => row.GroupIndex == header.GroupIndex);
+    }
+
+    public bool ToggleAllVisibleGroups()
+    {
+        var visibleGroupIndexes = Rows.OfType<HealthGroupHeader>().Select(header => header.GroupIndex - 1).ToArray();
+        var hasVisibleTray = Rows.OfType<HealthTrayHeader>().Any(header => header.Count > 0);
+        if (visibleGroupIndexes.Length == 0 && !hasVisibleTray) return false;
+        var expand = !AreAllVisibleGroupsExpanded;
+        foreach (var index in visibleGroupIndexes)
+        {
+            var group = groups[index];
+            groups[index] = (group.Header with { IsExpanded = expand }, group.Findings);
+        }
+        if (hasVisibleTray) trayExpanded = expand;
+        RebuildRows();
+        return true;
     }
 
     public void SetMultiSelect(bool value)

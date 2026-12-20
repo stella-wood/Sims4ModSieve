@@ -66,11 +66,16 @@ public partial class HealthPage : UserControl
         observedReport = observedModel.HealthReport;
         observedResultRevision = observedModel.HealthResultRevision;
         observedModel.PropertyChanged += ObservedModel_PropertyChanged;
+        observedModel.HealthBulkToggleViewportRequested += CaptureBulkGroupViewport;
     }
 
     private void DetachObservedModel()
     {
-        if (observedModel is not null) observedModel.PropertyChanged -= ObservedModel_PropertyChanged;
+        if (observedModel is not null)
+        {
+            observedModel.PropertyChanged -= ObservedModel_PropertyChanged;
+            observedModel.HealthBulkToggleViewportRequested -= CaptureBulkGroupViewport;
+        }
         observedModel = null;
         observedReport = null;
         observedResultRevision = 0;
@@ -506,6 +511,65 @@ public partial class HealthPage : UserControl
         ChangeExpansion(model, entry, expander.IsKeyboardFocusWithin, () => model.SetHealthTrayEntryExpanded(entry, isExpanded),
             row => row.IsExpanded, row => row is HealthTrayReferenceRow or HealthTrayMaterialNote, alwaysAnimate: true);
     }
+
+    private Action? CaptureBulkGroupViewport()
+    {
+        var viewport = ResultListViewport.Capture(HealthRowsList);
+        var center = viewport is not null && viewport.Scroll.VerticalOffset > 0.5 ? viewport.CenterItem() : null;
+        var middle = center?.DataContext ?? center?.Tag;
+        var anchor = BulkToggleAnchorFor(middle);
+        var anchorRow = anchor is null || viewport is null ? null
+            : viewport.RealizedItems.FirstOrDefault(item => MatchesBulkToggleAnchor(item.DataContext, anchor));
+        var top = anchorRow is null || viewport is null ? 0 : viewport.Top(anchorRow);
+        FinishGroupAnimation();
+        StopSectionScroll();
+        pinnedSectionTitle = null;
+        if (DataContext is not MainWindowViewModel model || viewport is null)
+            return () => UpdateCurrentSection();
+        return () =>
+        {
+            if (anchor is not null && HealthRowsList.IsVisible && ReferenceEquals(DataContext, model))
+            {
+                var updated = model.HealthRows.FirstOrDefault(row => MatchesBulkToggleAnchor(row, anchor));
+                if (updated is not null)
+                    RestoreViewport(viewport, updated, top);
+            }
+            UpdateCurrentSection();
+        };
+    }
+
+    private string? BulkToggleAnchorFor(object? row)
+    {
+        if (row is null) return null;
+        if (row is HealthGroupHeader header) return header.Key;
+        if (row is HealthTrayHeader tray) return tray.Key;
+        if (row is HealthTrayEntryRow or HealthTrayReferenceRow or HealthTrayMaterialNote) return "health/tray";
+        if (row is HealthSectionHeader section) return "section:" + section.Title;
+        if (row is HealthFindingRow)
+        {
+            var key = FindPrecedingGroupKey(HealthRowsList.Items, row)
+                ?? (DataContext is MainWindowViewModel model && model.HealthRows is IList rows ? FindPrecedingGroupKey(rows, row) : null);
+            if (key is not null) return key;
+        }
+        return SectionTitleForRow(row) is { } title ? "section:" + title : null;
+    }
+
+    private static string? FindPrecedingGroupKey(IList items, object row)
+    {
+        var index = items.IndexOf(row);
+        if (index < 0) return null;
+        for (var current = index; current >= 0; current--)
+            if (items[current] is HealthGroupHeader group) return group.Key;
+        return null;
+    }
+
+    private static bool MatchesBulkToggleAnchor(object? row, string anchor) => row switch
+    {
+        HealthGroupHeader header => header.Key == anchor,
+        HealthTrayHeader tray => tray.Key == anchor,
+        HealthSectionHeader section => "section:" + section.Title == anchor,
+        _ => false,
+    };
 
     private void BeginExpansion(object? row)
     {

@@ -293,8 +293,22 @@
                     <local:CheckSelectionBar x:Name="HealthSelectionBar" Style="{StaticResource HealthSelectionBarStyle}" Visibility="{Binding HasCompletedHealthScan, Converter={StaticResource BooleanToVisibilityConverter}}" Grid.Row="1" IsMultiSelect="{Binding IsHealthMultiSelect}"
                         DeleteCommand="{Binding DeleteSelectedHealthFilesCommand}" DisableCommand="{Binding DisableSelectedHealthFilesCommand}">
                         <WrapPanel VerticalAlignment="Center">
+                            <Button x:Name="ToggleAllHealthGroupsButton" VerticalAlignment="Center"
+                                Width="{StaticResource HealthBulkToggleWidth}" Height="{StaticResource CheckSize24}" Cursor="Hand"
+                                Visibility="{Binding IsHealthComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Command="{Binding ToggleAllHealthGroupsCommand}" ToolTip="{Binding HealthExpandCollapseToolTip}"
+                                AutomationProperties.Name="{Binding HealthExpandCollapseToolTip}"
+                                Style="{StaticResource BareIconButtonStyle}">
+                                <Viewbox Width="{StaticResource CheckSize24}" Height="{StaticResource HealthBulkToggleIconHeight}" Stretch="Fill" IsHitTestVisible="False">
+                                    <Grid Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}">
+                                        <Path Data="{StaticResource CheckCollapseAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowCollapseAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Path Data="{StaticResource CheckExpandAllIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource HealthBulkToggleStroke}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="{Binding ShowExpandAllHealthIcon, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
+                                </Viewbox>
+                            </Button>
                             <ToggleButton x:Name="HealthMultiSelectButton" VerticalAlignment="Center"
                                 Visibility="{Binding IsHealthComplete, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Margin="{StaticResource CheckThickness10_0_0_0}"
                                 Content="{Binding HealthMultiSelectText}" IsChecked="{Binding IsHealthMultiSelect, Mode=TwoWay}" IsEnabled="{Binding CanEditHealthSelection}"
                                 Style="{StaticResource ConflictMultiSelectToggleStyle}" Padding="{StaticResource HealthMultiSelectPadding}"
                                 AutomationProperties.Name="{Binding HealthMultiSelectText}" />

@@ -297,6 +297,11 @@
 <sys:Double x:Key="HealthSelectionActionHeight">26</sys:Double>
 <Thickness x:Key="HealthSelectionActionPadding">14,3</Thickness>
 <Thickness x:Key="HealthMultiSelectPadding">0,3</Thickness>
+<sys:Double x:Key="HealthBulkToggleWidth">26</sys:Double>
+<sys:Double x:Key="HealthBulkToggleIconHeight">20</sys:Double>
+<sys:Double x:Key="HealthBulkToggleStroke">1.35</sys:Double>
+<Geometry x:Key="CheckCollapseAllIcon">M 7,8 L 1,8 M 4,5 L 1,8 L 4,11 M 9,8 L 15,8 M 12,5 L 15,8 L 12,11</Geometry>
+<Geometry x:Key="CheckExpandAllIcon">M 1,8 L 6,8 M 3,5 L 6,8 L 3,11 M 15,8 L 10,8 M 13,5 L 10,8 L 13,11</Geometry>
 <Thickness x:Key="HealthFilterChoiceMargin">0,4,14,4</Thickness>
 <sys:Double x:Key="HealthFilterMinColumnWidth">72</sys:Double>
 <Style x:Key="HealthSelectionBarStyle" TargetType="local:CheckSelectionBar">
