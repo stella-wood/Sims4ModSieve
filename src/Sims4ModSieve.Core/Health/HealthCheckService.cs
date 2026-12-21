@@ -14,6 +14,7 @@ public sealed class HealthCheckService
         string? modsRoot, CancellationToken cancellationToken = default, HealthEnvironmentSnapshot? environment = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var packageDepth = environment?.PackageDepth ?? MaxPackageDepth;
         var issues = new List<HealthIssue>();
         var seen = new HashSet<(string Path, string Code, string? Entry)>();
         var affectedPaths = new HashSet<string>(PathRules.Comparer);
@@ -143,9 +144,9 @@ public sealed class HealthCheckService
                 var relativeDirectory = Path.GetRelativePath(root, Path.GetDirectoryName(file.Path)!);
                 var depth = relativeDirectory == "." ? 0 : relativeDirectory.Split(
                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Length;
-                if (extension == ".package" && depth > MaxPackageDepth)
+                if (extension == ".package" && depth > packageDepth)
                     Add(new(HealthIssueGroup.Structure, "health-package-too-deep", file.Path,
-                        "游戏默认设置下读不到这个文件，除非你改过 Resource.cfg") { Depth = depth });
+                        "超过当前判断层数，游戏可能无法加载这个文件") { Depth = depth, PackageDepthLimit = packageDepth });
                 if (extension == ".ts4script" && depth > MaxScriptDepth)
                     Add(new(HealthIssueGroup.Structure, "health-script-too-deep", file.Path,
                         "脚本放得太深，游戏只读取 Mods 下最多一层子文件夹里的脚本") { Depth = depth });

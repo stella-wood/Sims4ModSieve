@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Diagnostics;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.Infrastructure;
 using Sims4ModSieve.Desktop.Services;
 
@@ -105,6 +106,54 @@ public sealed partial class MainWindowViewModel
             pendingHashConcurrency = value;
             PendingSettingChange = ObserveSettingChangeAsync(SaveConcurrencyAsync(value));
         }
+    }
+
+    private int detectedPackageDepth = HealthCheckService.MaxPackageDepth;
+    private int? packageDepthOverride;
+    private int? pendingPackageDepth;
+    private int depthChange;
+
+    public int PackageDepth
+    {
+        get => pendingPackageDepth ?? packageDepthOverride ?? detectedPackageDepth;
+        set
+        {
+            if (IsBusy || value < 0 || value == PackageDepth) return;
+            pendingPackageDepth = value;
+            OnPropertyChanged();
+            PendingSettingChange = ObserveSettingChangeAsync(SavePackageDepthAsync(value, ++depthChange));
+        }
+    }
+
+    private async Task SavePackageDepthAsync(int value, int change)
+    {
+        try
+        {
+            await TryUpdateSettingsAsync(settings => settings with { PackageDepthOverride = value, Sources = [] });
+        }
+        finally
+        {
+            if (depthChange == change)
+            {
+                pendingPackageDepth = null;
+                OnPropertyChanged(nameof(PackageDepth));
+            }
+        }
+    }
+
+    private void RefreshPackageDepth()
+    {
+        detectedPackageDepth = HealthCheckService.MaxPackageDepth;
+        OnPropertyChanged(nameof(PackageDepth));
+        if (ModsRoot is { } root && packageDepthOverride is null)
+            _ = DetectPackageDepthAsync(root);
+    }
+
+    private async Task DetectPackageDepthAsync(string root)
+    {
+        var depth = await Task.Run(() => HealthGameSettings.ReadPackageDepth(root));
+        if (ModsRoot != root || packageDepthOverride is not null || pendingPackageDepth is not null) return;
+        SetProperty(ref detectedPackageDepth, depth, nameof(PackageDepth));
     }
 
     internal Task PendingSettingChange { get; private set; } = Task.CompletedTask;
@@ -294,6 +343,7 @@ public sealed partial class MainWindowViewModel
         if (IsDiagnosticsSettings) RefreshDiagnosticsCommand.Execute(null);
         if (IsFileManagementSettings) StartFileManagementRefresh();
         if (!IsFoldersSettings) return;
+        RefreshPackageDepth();
         RefreshCacheSize();
         RefreshGameIndexStatus();
     }

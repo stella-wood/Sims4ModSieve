@@ -12,6 +12,27 @@ namespace Sims4ModSieve.Desktop;
 
 public partial class SettingsPage : UserControl
 {
+    private void CommitPackageDepth(object sender, KeyboardFocusChangedEventArgs e) => ApplyPackageDepth(0);
+
+    private void StepPackageDepth(object sender, RoutedEventArgs e) =>
+        ApplyPackageDepth(sender == IncreasePackageDepth ? 1 : -1);
+
+    private void PackageDepthKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down or Key.Enter)) return;
+        e.Handled = true;
+        ApplyPackageDepth(e.Key == Key.Up ? 1 : e.Key == Key.Down ? -1 : 0);
+        PackageDepthInput.SelectAll();
+    }
+
+    private void ApplyPackageDepth(int step)
+    {
+        if (DataContext is not MainWindowViewModel model) return;
+        if (!int.TryParse(PackageDepthInput.Text, out var value) || value < 0) value = model.PackageDepth;
+        model.PackageDepth = (int)Math.Clamp((long)value + step, 0, int.MaxValue);
+        PackageDepthInput.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+    }
+
     private void Skeleton_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         var row = (Grid)sender;

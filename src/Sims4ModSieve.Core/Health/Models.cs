@@ -28,6 +28,7 @@ public enum HealthTargetKind { File, Directory, Environment }
 public sealed record HealthEnvironmentSnapshot(IReadOnlyList<string> OneDriveRoots,
     bool OneDriveRootsAvailable = true, long? ThumbnailCacheSize = null, bool ThumbnailCacheUnavailable = false)
 {
+    public int PackageDepth { get; init; } = HealthCheckService.MaxPackageDepth;
     internal ResourceConfig Config { get; init; }
     internal ModEnablement Enablement { get; init; }
 }
@@ -49,6 +50,7 @@ public sealed record HealthIssue(HealthIssueGroup Group, string Code, string Pat
     public FileIdentity? DirectoryIdentity { get; init; }
     public long? Size { get; init; }
     public int? Depth { get; init; }
+    public int PackageDepthLimit { get; init; } = HealthCheckService.MaxPackageDepth;
 }
 
 public sealed record HealthCheckReport(IReadOnlyList<HealthIssue> Issues, bool IsComplete)

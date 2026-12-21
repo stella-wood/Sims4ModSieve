@@ -140,7 +140,8 @@ public sealed partial class MainWindowViewModel
         { ShowHealthActionError("文件夹路径无效"); return false; }
         var changedMods = !PathRulesEqual(ModsRoot ?? "", normalizedMods ?? "");
         if ((changedMods || !PathRulesEqual(TrayRoot ?? "", normalizedTray ?? ""))
-            && !await TryUpdateSettingsAsync(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray, Sources = [] }))
+            && !await TryUpdateSettingsAsync(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray,
+                PackageDepthOverride = changedMods ? null : settings.PackageDepthOverride, Sources = [] }))
         { ShowHealthActionError(SettingsFeedback); return false; }
 
         var desired = draft.Sources.Where(source => source.Kind != "Tray" && source.Path is not null)
@@ -491,7 +492,10 @@ public sealed partial class MainWindowViewModel
     private HealthCheckReport CreateHealthReport(PackageConflictScanReport packages, Sims4ModSieve.Core.Scripts.ScriptModuleScanReport scripts,
         IReadOnlyList<ScanSource> sources, string? modsRoot, CancellationToken cancellationToken)
     {
-        var report = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellationToken, readHealthEnvironment(sources, modsRoot));
+        var environment = readHealthEnvironment(sources, modsRoot);
+        if ((pendingPackageDepth ?? packageDepthOverride) is { } limit)
+            environment = environment with { PackageDepth = limit };
+        var report = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellationToken, environment);
         var stamps = new Dictionary<string, FileStamp?>(StringComparer.OrdinalIgnoreCase);
         var issues = report.Issues.Select(issue =>
         {

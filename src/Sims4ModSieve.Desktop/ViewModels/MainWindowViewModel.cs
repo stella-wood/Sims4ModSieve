@@ -397,7 +397,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var concurrency = settings?.HashConcurrency ?? DuplicateHashConcurrency.Auto;
         if (!Enum.IsDefined(concurrency)) concurrency = DuplicateHashConcurrency.Auto;
         SetProperty(ref duplicateHashConcurrency, concurrency, nameof(DuplicateHashConcurrency));
+        var previousRoot = ModsRoot;
         ModsRoot = NormalizePathOrNull(settings?.ModsRoot) ?? settingsSupport.FindDefaultFolder("Mods");
+        packageDepthOverride = settings?.PackageDepthOverride is >= 0 ? settings.PackageDepthOverride : null;
+        if (previousRoot != ModsRoot && IsSettingsVisible) RefreshPackageDepth();
         TrayRoot = NormalizePathOrNull(settings?.TrayRoot);
         ApplyGameIndexSettings(settings);
     }
@@ -942,7 +945,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SynchronizationContext.Current is System.Windows.Threading.DispatcherSynchronizationContext;
 
     private Task<bool> TrySaveFolderAsync(string kind, string? path) => TryUpdateSettingsAsync(settings =>
-        kind == "Mods" ? settings with { ModsRoot = path, Sources = [] } : settings with { TrayRoot = path, Sources = [] });
+        kind == "Mods" ? settings with
+        {
+            ModsRoot = path, Sources = [],
+            PackageDepthOverride = PathRulesEqual(ModsRoot ?? "", path ?? "") ? settings.PackageDepthOverride : null,
+        } : settings with { TrayRoot = path, Sources = [] });
 
     private async Task<bool> TryUpdateSettingsAsync(Func<DuplicateSettings, DuplicateSettings> update)
     {
@@ -958,6 +965,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await previous;
             var current = new DuplicateSettings(ModsRoot, [], TrayRoot)
             {
+                PackageDepthOverride = packageDepthOverride,
                 HashConcurrency = DuplicateHashConcurrency, UseGameBaseInfo = UseGameBaseInfo, GameRoot = savedGameRoot,
             };
             DuplicateSettings Save()

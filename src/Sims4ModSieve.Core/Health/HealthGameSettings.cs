@@ -23,9 +23,11 @@ public static class HealthGameSettings
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             { cacheUnavailable = true; }
         }
+        var config = ReadConfig(modsRoot, out var depth);
         return new(roots, available, cacheSize, cacheUnavailable)
         {
-            Config = ReadConfig(Path.Combine(modsRoot, "Resource.cfg")),
+            Config = config,
+            PackageDepth = depth,
             Enablement = Path.GetDirectoryName(modsRoot) is { } folder
                 ? ReadOptions(Path.Combine(folder, "Options.ini")) : ModEnablement.NoFinding,
         };
@@ -55,8 +57,18 @@ public static class HealthGameSettings
         return disabled == "0" && scripts == "0" ? ModEnablement.ScriptsDisabled : ModEnablement.NoFinding;
     }
 
-    private static ResourceConfig ReadConfig(string path)
+    public static int ReadPackageDepth(string modsRoot)
     {
+        ReadConfig(modsRoot, out var depth);
+        return depth;
+    }
+
+    private static ResourceConfig ReadConfig(string modsRoot, out int depth)
+    {
+        var path = Path.Combine(modsRoot, "Resource.cfg");
+        depth = HealthCheckService.MaxPackageDepth;
+        var found = false;
+        var deepest = -1;
         var text = ReadText(path, out var missing);
         if (text is null) return missing ? ResourceConfig.Missing : ResourceConfig.Unavailable;
         foreach (var raw in text.AsSpan().EnumerateLines())
@@ -73,9 +85,22 @@ public static class HealthGameSettings
             var name = pattern[(pattern.LastIndexOfAny('/', '\\') + 1)..];
             if (name.Length > ".package".Length && name.EndsWith(".package", StringComparison.OrdinalIgnoreCase)
                 && !pattern.ContainsAny("<>\"|".AsSpan()))
-                return ResourceConfig.NoFinding;
+            {
+                found = true;
+                if (!name.Equals("*.package", StringComparison.OrdinalIgnoreCase)) continue;
+                // 指定文件夹的规则不能代表整个 Mods 目录。
+                var folders = pattern[..^name.Length];
+                var level = 0;
+                while (folders.Length >= 2 && folders[0] == '*' && folders[1] is '/' or '\\')
+                {
+                    folders = folders[2..];
+                    level++;
+                }
+                if (folders.IsEmpty) deepest = Math.Max(deepest, level);
+            }
         }
-        return ResourceConfig.NoPackageRule;
+        if (deepest >= 0) depth = deepest;
+        return found ? ResourceConfig.NoFinding : ResourceConfig.NoPackageRule;
     }
 
     private static string? ReadText(string path, out bool missing)
