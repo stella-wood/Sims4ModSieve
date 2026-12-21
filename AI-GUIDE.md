@@ -19,11 +19,11 @@ Sims 4 Mod Sieve 能找出 Mods 文件夹里重复的文件、互相覆盖的 pa
 同样一份报告，玩家想解决的事不同，重点就完全不同：
 
 - 游戏崩溃、卡加载、弹报错：先找报错日志，再用扫描结果去对日志里点名的东西
-- 某个 mod 不生效、某个东西显示不对：重点看和它相关的冲突和重复，用 `--path-contains` 缩小范围（只适用于 `scan-conflicts` 和 `scan-duplicates`；查脚本时按报告里的路径自己筛）
-- 游戏更新后一堆 mod 失灵：重点看脚本 mod 的版本和碰撞，以及日志
+- 某个 mod 不生效、某个东西显示不对：先跑 `check-health`，看环境板块里游戏是否启用了 Mod 和脚本 Mod、`Resource.cfg` 是否正常，以及文件有没有损坏、放得太深或没解压。没查到原因，再看和它相关的冲突和重复，用 `--path-contains` 缩小范围（只适用于 `scan-conflicts` 和 `scan-duplicates`；查脚本时按报告里的路径自己筛）
+- 游戏更新后一堆 mod 失灵：先跑 `check-health`，游戏更新后可能会关闭 Mod 选项；再重点看脚本 mod 的版本和碰撞，以及日志
 - 只是想清理、腾空间：重点是重复副本和旧版本
 
-玩家什么都没说或只说「帮我查查 mod」时，直接扫描，同时看一眼有没有最近的报错日志。查完可在结论里追问一句还有什么需要具体帮忙的。
+玩家什么都没说或只说「帮我查查 mod」时，先跑 `check-health`，再扫描重复和冲突，同时看一眼有没有最近的报错日志。查完可在结论里追问一句还有什么需要具体帮忙的。
 
 如果玩家有其他需求，协助解决。
 
@@ -38,7 +38,7 @@ Sims 4 Mod Sieve 能找出 Mods 文件夹里重复的文件、互相覆盖的 pa
 | 有没有重复下载   | `scan-duplicates --json "<报告文件路径>"` |
 | 文件之间有没有冲突 | `scan-conflicts --json "<报告文件路径>"`  |
 | 脚本有没有同名模块 | `scan-scripts --json "<报告文件路径>"`    |
-| 文件自身是否有健康问题 | `check-health --json "<报告文件路径>"`（只读；加 `--tray` 顺带查 Tray 缺 CC） |
+| 游戏是否启用 Mod、文件是否损坏或放错位置 | `check-health --json "<报告文件路径>"`（只读；加 `--tray` 顺带查 Tray 缺 CC） |
 
 三个 `scan-*` 命令是包含关系：`scan-conflicts` 的结果里已经包含了重复组（`duplicate`）和脚本组（`script_*`），`scan-duplicates`、`scan-scripts` 是它的子集。同一件事只报一次，以 `scan-conflicts` 为准；也不要因为「已经查过重复」就跳过它里面的脚本碰撞。两个例外：读不出来的 package 在冲突报告里只算读取问题，它们之间的完全重复只出现在 `scan-duplicates` 里；`scan-duplicates` 用 `--source` 指定目录又没给 `--extension` 时，不按扩展名过滤，报告里可能出现 `.off`、压缩包等文件。可恢复的禁用文件以 `list-disabled` 为准。
 
