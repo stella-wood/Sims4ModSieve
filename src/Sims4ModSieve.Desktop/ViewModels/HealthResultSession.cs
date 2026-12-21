@@ -116,8 +116,8 @@ internal sealed class HealthResultSession
             };
             var note = group.Key switch
             {
-                (HealthIssueSeverity.Risk, HealthIssueKind.ExcessiveDepth) => $"（Mods 下默认最多 {HealthCheckService.MaxPackageDepth} 层）",
-                (HealthIssueSeverity.Abnormal, HealthIssueKind.ExcessiveDepth) => $"（Mods 下最多 {HealthCheckService.MaxScriptDepth} 层）",
+                (HealthIssueSeverity.Risk, HealthIssueKind.ExcessiveDepth) => $"当前判断层数：Mods下 {group.First().PackageDepthLimit} 层",
+                (HealthIssueSeverity.Abnormal, HealthIssueKind.ExcessiveDepth) => $"当前判断层数：Mods下 {HealthCheckService.MaxScriptDepth} 层",
                 _ => null,
             };
             var tooltip = group.Key.Kind == HealthIssueKind.EmptyDirectory ? "包括其中的空子文件夹" : null;
@@ -592,8 +592,8 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
     public bool IsEmptyDirectory => Issue.Kind == HealthIssueKind.EmptyDirectory;
     public int? ExcessDepth => Issue.Code switch
     {
-        "health-package-too-deep" when Issue.Depth is { } depth && depth > HealthCheckService.MaxPackageDepth
-            => depth - HealthCheckService.MaxPackageDepth,
+        "health-package-too-deep" when Issue.Depth is { } depth && depth > Issue.PackageDepthLimit
+            => depth - Issue.PackageDepthLimit,
         "health-script-too-deep" when Issue.Depth is { } depth && depth > HealthCheckService.MaxScriptDepth
             => depth - HealthCheckService.MaxScriptDepth,
         _ => null,

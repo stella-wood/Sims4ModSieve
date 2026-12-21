@@ -14,6 +14,34 @@ public sealed class HealthCheckServiceTests
     private static string InMods(params string[] parts) => Path.Combine([Mods, .. parts]);
 
     [TestMethod]
+    [DataRow(null, 5)]
+    [DataRow("PackedFile custom/*/*.package", 5)]
+    [DataRow("PackedFile *.package", 0)]
+    [DataRow("PackedFile */*/*/*/*/*/*/*/*/*/*/*.package", 10)]
+    [DataRow("PackedFile */*/*.package\nPackedFile *.package\nPackedFile custom/*/*/*.package", 2)]
+    [DataRow("packedFILE \"*\\*\\*\\*.PACKAGE\" ; test\n# PackedFile */*/*/*/*.package", 3)]
+    public void PackageDepthUsesDeepestGeneralRuleOrDefault(string? rules, int expected)
+    {
+        using var temp = new TempDirectory();
+        var root = temp.CreateDirectory("Mods");
+        if (rules != null) temp.WriteFile("Mods/Resource.cfg", rules);
+        Assert.AreEqual(expected, HealthGameSettings.ReadPackageDepth(root));
+        Assert.AreEqual(expected, HealthGameSettings.Read(root, [], true).PackageDepth);
+    }
+
+    [TestMethod]
+    public void PackageLimitDoesNotChangeScriptBoundary()
+    {
+        var packages = Packages(new([new(InMods("a.package")), new(InMods("b", "b.package")),
+            new(InMods("b", "c.ts4script")), new(InMods("b", "d", "d.ts4script"))], [], []), []);
+        var report = new HealthCheckService().Analyze(packages, Scripts([]), Mods,
+            environment: new([]) { PackageDepth = 0 });
+        Assert.AreEqual(2, report.Issues.Count);
+        Assert.AreEqual(0, report.Issues.Single(i => i.Code == "health-package-too-deep").PackageDepthLimit);
+        Assert.AreEqual(2, report.Issues.Single(i => i.Code == "health-script-too-deep").Depth);
+    }
+
+    [TestMethod]
     [DataRow(".package", 5, false)]
     [DataRow(".package", 6, true)]
     [DataRow(".ts4script", 0, false)]

@@ -9,6 +9,7 @@ public sealed record SavedScanSource(string Path, bool Enabled);
 
 public sealed record DuplicateSettings(string? ModsRoot, IReadOnlyList<SavedScanSource> Sources, string? TrayRoot = null)
 {
+    public int? PackageDepthOverride { get; init; }
     public DuplicateHashConcurrency HashConcurrency { get; init; }
     public bool UseGameBaseInfo { get; init; } = true;
     public string? GameRoot { get; init; }

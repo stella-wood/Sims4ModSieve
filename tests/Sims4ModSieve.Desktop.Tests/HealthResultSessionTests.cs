@@ -11,6 +11,22 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class HealthResultSessionTests
 {
     [TestMethod]
+    public void DepthNotesAndExcessUseScannedLimits()
+    {
+        var package = Finding("a.package", HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Risk)
+            with { Code = "health-package-too-deep", Depth = 4, PackageDepthLimit = 2 };
+        var script = Finding("b.ts4script", HealthIssueKind.ExcessiveDepth, HealthIssueSeverity.Abnormal)
+            with { Code = "health-script-too-deep", Depth = 2 };
+        var session = Session(package, script);
+        var headers = session.Rows.OfType<HealthGroupHeader>().ToArray();
+        CollectionAssert.AreEqual(new[] { "当前判断层数：Mods下 1 层", "当前判断层数：Mods下 2 层" },
+            headers.Select(header => header.Note).ToArray());
+        Assert.IsTrue(session.ToggleAllVisibleGroups());
+        CollectionAssert.AreEqual(new[] { "超出 1 层", "超出 2 层" },
+            session.Rows.OfType<HealthFindingRow>().Select(row => row.AnnotationText).ToArray());
+    }
+
+    [TestMethod]
     public void CacheStatusShowsFileAndSizeWithoutAssumingItIsLarge()
     {
         var cache = Finding("localthumbcache.package", HealthIssueKind.ThumbnailCache, HealthIssueSeverity.NoEffect)

@@ -26,6 +26,71 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class SettingsPageTests
 {
     [TestMethod]
+    public Task PackageDepthSupportsTypingAndArrowButtons() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        var mods = files.Folder("Mods");
+        File.WriteAllText(Path.Combine(mods, "Resource.cfg"), "PackedFile */*/*.package");
+        files.Store.Save(new(mods, []));
+        var model = files.Model(new Picker(files.Folder("OtherMods")));
+        var window = new MainWindow(model) { Width = 1180, Height = 780 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            var detected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            model.PropertyChanged += (_, _) => { if (model.PackageDepth == 2) detected.TrySetResult(); };
+            model.OpenSettingsCommand.Execute(null);
+            await detected.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<SettingsPage>(window).Single();
+            var input = (TextBox)page.FindName("PackageDepthInput");
+            Assert.AreEqual("2", input.Text);
+            SaveReview(window, "package-depth.png");
+            var up = (Button)page.FindName("IncreasePackageDepth");
+            var down = (Button)page.FindName("DecreasePackageDepth");
+            foreach (var button in new[] { up, down })
+                Assert.IsNotNull(button.InputHitTest(new Point(2, 2)));
+            void Press(Key key) => input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(input), 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            input.SetCurrentValue(TextBox.TextProperty, "-1");
+            Press(Key.Enter);
+            Assert.AreEqual("2", input.Text);
+            input.SetCurrentValue(TextBox.TextProperty, "7");
+            Press(Key.Enter);
+            await model.PendingSettingChange;
+            Assert.AreEqual(7, files.Store.Load()!.PackageDepthOverride);
+            Press(Key.Up);
+            Press(Key.Down);
+            await model.PendingSettingChange;
+            Assert.AreEqual("7", input.Text);
+            up.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await model.PendingSettingChange;
+            Assert.AreEqual("8", input.Text);
+            down.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await model.PendingSettingChange;
+            Assert.AreEqual(7, files.Model().PackageDepth);
+            input.SetCurrentValue(TextBox.TextProperty, "11");
+            Press(Key.Enter);
+            await model.PendingSettingChange;
+            Assert.AreEqual("10", input.Text);
+            up.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Press(Key.Up);
+            await model.PendingSettingChange;
+            Assert.AreEqual(10, files.Model().PackageDepth);
+            SaveReview(window, "package-depth-max.png");
+            input.SetCurrentValue(TextBox.TextProperty, "0");
+            down.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await model.PendingSettingChange;
+            Assert.AreEqual(0, files.Store.Load()!.PackageDepthOverride);
+            model.ChangeDefaultModsRootCommand.Execute(null);
+            await model.PendingSettingChange;
+            Assert.IsNull(files.Store.Load()!.PackageDepthOverride);
+            Assert.AreEqual(5, model.PackageDepth);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public Task AiNavigationAndCopyUseTheDisplayedPrompt() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();
