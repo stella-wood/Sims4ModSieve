@@ -111,6 +111,10 @@
 
 常规设置的「扫描性能」卡片沿用 `SettingsGroup`，缓存行使用 `SettingsButton` 和上下留白对应 `SpaceL` 的 `SettingsGroupRowInset`。`SettingsGroupDivider` 共用于游戏文件夹和扫描性能卡片，颜色为 `#ECE9E5`，高 1 DIP。
 
+「AI 排查」页的内容区最大宽度为 `AiContentMaxWidth`（796 DIP），页边距为 `AiContentInset`（36,26,36,12），标题下留白为 `AiTitleGap`（14 DIP）。流程图直接画在页面白底上，不加外框。三幅图按中间高、两侧低的弧线排列，线条和图中文字使用 `MutedBrush`（`#706C67`），在 1100 × 256 的画布中等比缩放。
+
+步骤行与操作行上下留白分别为 `AiStepInset`（10 DIP）和 `AiActionInset`（8 DIP）。提示词用 `FontSizeBodyLarge`、`AiPromptLineHeight`（19 DIP）和 `AiPromptPadding`（横向 14、纵向 10 DIP），下方留白为 `AiPromptGap`（10 DIP）。复制按钮使用 `PrimaryButtonStyle` 和 `AiCopyPadding`（横向 12、纵向 8 DIP），宽度随内容变化，反馈右侧留白为 `AiFeedbackGap`（12 DIP）。
+
 「游戏本体」沿用 `SettingsGroup`、`SettingsGroupRowInset`、`SettingsGroupDivider`、`SettingsPath` 和 `SettingsButton`。`SettingsGroupHeadingGap` 为标题下方 15 DIP，`SettingsRowActionGap` 为操作之间 8 DIP。Sims 4 安装目录路径使用 `GameInstallPathMaxWidth`（232 DIP）限制显示宽度。快照状态沿用扫描并发的 info 图标和热区。开关使用 `GameInfoSwitchWidth`（36 DIP）、`GameInfoSwitchHeight`（20 DIP）、`GameInfoSwitchThumbSize`（14 DIP）、`GameInfoSwitchInset`（3 DIP）、`GameInfoSwitchRadius`（10 DIP）和 `GameInfoSwitchFocusStroke`（1 DIP），打开用 `AccentBrush`，关闭用 `SurfaceSunkenBrush` 与 `BorderBrush`，获得焦点不显示黑边。
 
 基础排查使用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。健康性检查使用 `HealthResultsListPadding`（左 20、上 6、下 8 DIP），右侧为滚动条保留 12 DIP。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。

@@ -38,6 +38,23 @@ public sealed class SettingsViewModelTests
     });
 
     [TestMethod]
+    public Task AiCopyFailureClearsPreviousSuccess() => WpfTestHost.RunAsync(() =>
+    {
+        using var files = new Scenario();
+        var fail = false;
+        var model = files.Model(support: new SettingsSupportService(files.Root, copyText: _ =>
+        {
+            if (fail) throw new InvalidOperationException();
+        }));
+        model.CopyAiPromptCommand.Execute(null);
+        Assert.IsTrue(model.IsAiPromptCopied);
+        fail = true;
+        model.CopyAiPromptCommand.Execute(null);
+        Assert.IsFalse(model.IsAiPromptCopied);
+        Assert.AreEqual("无法复制，请重试", model.AiFeedback);
+    });
+
+    [TestMethod]
     public Task AiActionsReportClipboardAndFolderFailures() => WpfTestHost.RunAsync(() =>
     {
         using var files = new Scenario();

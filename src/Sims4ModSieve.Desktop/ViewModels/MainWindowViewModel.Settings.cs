@@ -24,6 +24,7 @@ public sealed partial class MainWindowViewModel
     private string trayFolderFeedback = string.Empty;
     private string diagnosticsFeedback = string.Empty;
     private string aiFeedback = string.Empty;
+    private bool isAiPromptCopied;
     private string aboutFeedback = string.Empty;
     private string creditsFeedback = string.Empty;
     private string cacheSize = string.Empty;
@@ -137,6 +138,7 @@ public sealed partial class MainWindowViewModel
     public string TrayFolderFeedback { get => trayFolderFeedback; private set => SetProperty(ref trayFolderFeedback, value); }
     public string DiagnosticsFeedback { get => diagnosticsFeedback; private set => SetProperty(ref diagnosticsFeedback, value); }
     public string AiFeedback { get => aiFeedback; private set => SetProperty(ref aiFeedback, value); }
+    public bool IsAiPromptCopied { get => isAiPromptCopied; private set => SetProperty(ref isAiPromptCopied, value); }
     public string AiPrompt => $"""
         我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
         {settingsSupport.ApplicationDirectory}
@@ -224,8 +226,20 @@ public sealed partial class MainWindowViewModel
             RunSettingsOperation(() => settingsSupport.CopyScanTiming(ScanTimingText),
                 message => DiagnosticsFeedback = message, "扫描计时已复制", "无法复制，请重试");
         }, _ => DiagnosticsFeedback = "无法复制，请重试", () => !IsBusy);
-        CopyAiPromptCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.CopyAiPrompt(AiPrompt),
-            message => AiFeedback = message, "提示词已复制", "无法复制，请重试"));
+        var copyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        copyTimer.Tick += (_, _) =>
+        {
+            copyTimer.Stop();
+            IsAiPromptCopied = false;
+        };
+        CopyAiPromptCommand = SettingsCommand(() =>
+        {
+            copyTimer.Stop();
+            RunSettingsOperation(() => settingsSupport.CopyAiPrompt(AiPrompt),
+                message => AiFeedback = message, string.Empty, "无法复制，请重试");
+            IsAiPromptCopied = AiFeedback.Length == 0;
+            if (IsAiPromptCopied) copyTimer.Start();
+        });
         OpenAiFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.ApplicationDirectory),
             message => AiFeedback = message, string.Empty, "无法打开文件夹"));
         OpenLogFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.LogDirectory),

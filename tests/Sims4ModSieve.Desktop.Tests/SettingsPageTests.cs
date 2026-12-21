@@ -50,6 +50,13 @@ public sealed class SettingsPageTests
             await WpfTestHost.LayoutAsync(window);
             var prompt = (TextBox)page.FindName("AiPromptText");
             Assert.IsTrue(prompt.IsVisible && prompt.IsReadOnly);
+            var content = (StackPanel)page.FindName("AiContent");
+            var diagram = (Viewbox)page.FindName("AiStepsDiagram");
+            Assert.IsTrue(diagram.IsVisible);
+            CollectionAssert.AreEquivalent(new[] { "复制", "Ctrl+V", "确认" },
+                Descendants<TextBlock>(diagram).Select(text => text.Text).Distinct().ToArray());
+            Assert.IsFalse(Descendants<TextBlock>(content).Any(text =>
+                text.Text is "复制提示词" or "发送给 AI 助手" or "AI 查完给出结果"));
             Assert.AreEqual($"""
                 我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
                 {directory}
@@ -62,6 +69,7 @@ public sealed class SettingsPageTests
             window.Width = window.MinWidth;
             await WpfTestHost.LayoutAsync(window);
             SaveReview(window, "ai-narrow.png");
+            Assert.IsTrue(diagram.IsVisible);
             var copy = Descendants<Button>(page).Single(button => button.Command == model.CopyAiPromptCommand);
             var open = Descendants<Button>(page).Single(button => button.Command == model.OpenAiFolderCommand);
             foreach (var button in new[] { open, copy })
@@ -75,7 +83,12 @@ public sealed class SettingsPageTests
             ((IInvokeProvider)new ButtonAutomationPeer(copy).GetPattern(PatternInterface.Invoke)).Invoke();
             await WpfTestHost.LayoutAsync(window);
             Assert.AreEqual(prompt.Text, copied);
-            Assert.AreEqual("提示词已复制", model.AiFeedback);
+            Assert.AreEqual("复制成功", Descendants<TextBlock>(copy).Single().Text);
+            Assert.AreEqual(string.Empty, model.AiFeedback);
+            SaveReview(window, "ai-copied.png");
+            for (var i = 0; i < 100 && model.IsAiPromptCopied; i++) await Task.Delay(25);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("复制", Descendants<TextBlock>(copy).Single().Text);
         }
         finally { window.Close(); }
     });
