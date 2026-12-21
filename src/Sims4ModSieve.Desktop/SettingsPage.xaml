@@ -803,7 +803,7 @@
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}">
                                     <DockPanel>
-                                        <TextBox x:Name="PackageDepthInput" Width="30" BorderThickness="0" Background="Transparent"
+                                        <TextBox x:Name="PackageDepthInput" Width="38" BorderThickness="0" Background="Transparent"
                                                  TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="package 检测层数"
                                                  Text="{Binding PackageDepth, Mode=OneWay}" LostKeyboardFocus="CommitPackageDepth"
                                                  PreviewKeyDown="PackageDepthKeyDown" />
