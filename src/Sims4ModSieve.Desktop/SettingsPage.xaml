@@ -801,7 +801,7 @@
                         <Grid Margin="{StaticResource SettingsGroupRowInset}" IsEnabled="{Binding CanEditSources}">
                             <TextBlock Text="package 检测层数" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Border Background="{StaticResource SurfaceSunkenBrush}" Padding="1" CornerRadius="{StaticResource RadiusM}">
+                                <Border Background="{StaticResource ComboBoxFillBrush}" Padding="1" CornerRadius="{StaticResource RadiusM}">
                                     <DockPanel>
                                         <TextBox x:Name="PackageDepthInput" Width="38" BorderThickness="0" Background="Transparent"
                                                  TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="package 检测层数"
