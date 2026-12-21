@@ -21,14 +21,14 @@
 |---|---|---|---|
 | `WindowBrush` | `#F6F5F2` | 页面底色 | 已有 |
 | `SurfaceBrush` | `#FFFFFF` | 卡片表面 | 已有 |
-| `SurfaceSunkenBrush` | `#F3F1ED` | 展开的文件区、卡片里凹下去的区域、结果搜索框底色 | 已有（旧文件区颜色待迁移） |
-| `SurfaceMutedBrush` | `#EAE7E2` | 当前 Mods 区等成块的浅灰底 | 待迁移（`#ECEAE7` `#E8E4DE` 并入） |
-| `ControlBrush` | `#E4E0DB` | 次按钮底 | 在 `SecondaryButtonStyle` 里写死 |
-| `ControlHoverBrush` | `#DAD5CF` | 次按钮悬停 | 同上（`#DED8D0` 并入） |
-| `GhostHoverBrush` | `#E2DED8` | Ghost 按钮悬停底 | 在 `GhostButtonStyle` 里写死 |
+| `SurfaceSunkenBrush` | `#F3F1ED` | 展开的文件区、卡片里凹下去的区域、结果搜索框底色 | 已有 |
+| `SurfaceMutedBrush` | `#EAE7E2` | 当前 Mods 区等成块的浅灰底 | 已有（`#ECEAE7` `#E8E4DE` 已并入） |
+| `ControlBrush` | `#E4E0DB` | 次按钮底 | 已有 |
+| `ControlHoverBrush` | `#DAD5CF` | 次按钮悬停 | 已有（`#DED8D0` 已并入） |
+| `GhostHoverBrush` | `#E2DED8` | Ghost 按钮悬停底 | 已有 |
 | `BorderBrush` | `#D5D0CA` | 通用细边框 | 已有 |
-| `DividerBrush` | `#D8D3CC` | 分组虚线（1 DIP，透明度 0.78，虚线 `2,4`） | 待迁移 |
-| `BorderStrongBrush` | `#C8C1B8` | 需要更明显的边框 | 待迁移 |
+| `DividerBrush` | `#D8D3CC` | 分组虚线（1 DIP，透明度 0.78，虚线 `2,4`） | 已有 |
+| `BorderStrongBrush` | `#C8C1B8` | 需要更明显的边框 | 已有 |
 
 ### 文字色
 
@@ -37,18 +37,18 @@
 | `InkBrush` | `#2B2927` | 主文字 | 已有 |
 | `MutedBrush` | `#706C67` | 次要文字 | 已有 |
 | `FilePathBrush` | `#948F8A` | 文件行里的完整路径（健康检查、冲突检测共用的文件行），比次要文字淡一档，和文件名拉开 | 已有 |
-| `SubtleBrush` | `#948C84` | 更弱的说明、未分析状态 | 待迁移（`#A39E98` `#9C9C9C` 并入） |
+| `SubtleBrush` | `#948C84` | 更弱的说明、未分析状态 | 已有（`#A39E98` `#9C9C9C` 已并入） |
 
 ### 强调色
 
 | 令牌 | 值 | 用在 | 现在代码里 |
 |---|---|---|---|
 | `AccentBrush` | `#6F5A91` | 主要强调紫、主按钮 | 已有 |
-| `AccentHoverBrush` | `#624D89` | 主按钮悬停 | 在 `PrimaryButtonStyle` 里写死 |
+| `AccentHoverBrush` | `#624D89` | 主按钮悬停 | 已有 |
 | `HoverTextBrush` | `#603B8C` | 文字悬停变色（导航、筛选标签等），新增同类效果都用它 | 已有 |
 | `AccentSoftBrush` | `#E6E0ED` | 浅紫底：标签、首页图标底、侧栏选中态 | 已有（`#EEE9F3` 待确认是否并入） |
 | `AccentSoftHoverBrush` | `#F5F2F8` | 更浅的紫底：侧栏图标悬停与焦点态 | 已有 |
-| `AccentLightBrush` | `#A892C5` | 「选择 / 更改」这类轻量路径操作。只用于这类辅助操作，不当正文、按钮或错误色 | 待迁移（12 处） |
+| `AccentLightBrush` | `#A892C5` | 「选择 / 更改」这类轻量路径操作。只用于这类辅助操作，不当正文、按钮或错误色 | 已有 |
 
 ### 状态色
 
@@ -56,18 +56,18 @@
 
 | 令牌 | 值 | 评级 | 现在代码里 |
 |---|---|---|---|
-| `AbnormalBrush` | `#D33C2E` | 异常 | `ConflictPage.xaml` 局部 `ConflictNeedReviewBrush` |
-| `RiskBrush` | `#D99316` | 有隐患 | `ConflictPage.xaml` 局部 `ConflictCanOrganizeBrush` |
-| `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush` |
+| `AbnormalBrush` | `#D33C2E` | 异常 | 已有 |
+| `RiskBrush` | `#D99316` | 有隐患 | 已有 |
+| `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | 已有 |
 | `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
 | `HealthAbnormalTextBrush` | `#AA4036` | 异常的文件提示 | 健康性检查 |
 | `HealthRiskTextBrush` | `#8B5914` | 有隐患的文件提示 | 健康性检查 |
 | `HealthNoEffectTextBrush` | `#386B47` | 不影响的文件提示 | 健康性检查 |
 | `HealthIncompleteTextBrush` | `#69645F` | 未分析的文件提示 | 健康性检查 |
-| `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 待迁移（9 处） |
+| `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 已有 |
 | `UpdateFailureToastBrush` | `#F8EFED` | 关于页及健康检查错误提示底色 | `App.xaml` 共享资源 |
 | `UpdateFailureToastTextBrush` | `#9F4944` | 关于页及健康检查错误提示文字 | `App.xaml` 共享资源 |
-| `UpdateReleaseLinkBrush` | `#8068A3` | 「打开发布页」文字 | 关于页局部资源 |
+| `UpdateReleaseLinkBrush` | `#8068A3` | 「打开发布页」文字 | 已有（关于页局部资源） |
 
 `#F8EFED`、`#F8F3E8`、`#88774E`、`#FBF8FC` 各只出现一两次，迁移时逐个看是并入上面的令牌还是新增，新增要先写进本表。
 

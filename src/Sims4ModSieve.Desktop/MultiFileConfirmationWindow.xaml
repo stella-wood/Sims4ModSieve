@@ -21,10 +21,10 @@
             </Grid.ColumnDefinitions>
             <Grid Width="18" Height="18" Margin="8,0,0,0" VerticalAlignment="Center">
                 <Path Data="M9,1 L17,16 L1,16 Z"
-                      Stroke="#9A6A32" StrokeThickness="1.4" StrokeLineJoin="Round" />
+                      Stroke="{StaticResource WarningTextBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" />
                 <Path Data="M9,6 L9,11"
-                      Stroke="#9A6A32" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                <Ellipse Width="2" Height="2" Fill="#9A6A32" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2.4" />
+                      Stroke="{StaticResource WarningTextBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                <Ellipse Width="2" Height="2" Fill="{StaticResource WarningTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2.4" />
             </Grid>
             <TextBlock x:Name="MessageText"
                        Grid.Column="1"

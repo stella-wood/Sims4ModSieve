@@ -9,29 +9,8 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 79,
-    "Key": "ResourceDictionary/Style[@Key=ResultVerticalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/Setter/@Value=#C8C1B8",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 80,
-    "Key": "ResourceDictionary/Style[@Key=ResultVerticalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/Setter/@Value=#C8C1B8",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
     "Line": 118,
     "Key": "ResourceDictionary/DrawingImage[@Key=BrandMarkImage]/DrawingImage.Drawing/DrawingGroup/GeometryDrawing/GeometryDrawing.Pen/Pen/@Brush=#C9BDD8",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 121,
-    "Key": "ResourceDictionary/DrawingImage[@Key=BrandMarkImage]/DrawingImage.Drawing/DrawingGroup/GeometryDrawing/@Brush=#A892C5",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {
@@ -58,43 +37,8 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 201,
-    "Key": "ResourceDictionary/Style[@Key=PrimaryButtonStyle]/Style.Triggers/Trigger/Setter/@Value=#624D89",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 211,
-    "Key": "ResourceDictionary/Style[@Key=SecondaryButtonStyle]/Setter/@Value=#E4E0DB",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 214,
-    "Key": "ResourceDictionary/Style[@Key=SecondaryButtonStyle]/Style.Triggers/Trigger/Setter/@Value=#DAD5CF",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
-    "Line": 225,
-    "Key": "ResourceDictionary/Style[@Key=GhostButtonStyle]/Style.Triggers/Trigger/Setter/@Value=#E2DED8",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/Themes/Base.xaml",
     "Line": 345,
     "Key": "ResourceDictionary/Style/Setter/Setter.Value/ControlTemplate/Grid/Popup[@Name=PART_Popup]/Grid/Border[@Name=PickerMenu]/@BorderBrush=#E6E2DE",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 576,
-    "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictTextTemplate]/Grid[@Name=TextLayout]/Button[@Name=DuplicateNavigation]/@Foreground=#A892C5",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {
@@ -107,20 +51,6 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 621,
-    "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictTechnicalCellTemplate]/DataTemplate.Triggers/DataTrigger/Setter/@Value=#A39E98",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 660,
-    "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictTechnicalListFileTemplate]/DataTemplate.Triggers/DataTrigger/Setter/@Value=#A39E98",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
     "Line": 666,
     "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictTechnicalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/Grid/@Background=#F0F0F0",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
@@ -128,29 +58,8 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 669,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictTechnicalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/Grid/RepeatButton[@Name=LeftArrow]/RepeatButton.Template/ControlTemplate/Border/Path/@Stroke=#9C9C9C",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
     "Line": 673,
     "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictTechnicalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/Grid/Track[@Name=PART_Track]/Track.Thumb/Thumb[@Name=ScrollThumb]/Thumb.Template/ControlTemplate/Border/@Background=#CCCCCC",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 677,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=ConflictTechnicalScrollBarStyle]/Setter/Setter.Value/ControlTemplate/Grid/RepeatButton[@Name=RightArrow]/RepeatButton.Template/ControlTemplate/Border/Path/@Stroke=#9C9C9C",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictPage.xaml",
-    "Line": 718,
-    "Key": "UserControl/UserControl.Resources/DataTemplate[@Key=ConflictRowTemplate]/DataTemplate.Triggers/DataTrigger/Setter/@Value=#F3F1ED",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {
@@ -191,13 +100,6 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 15,
-    "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationAnnotationTemplate]/WrapPanel/Border[@Name=Badge]/@Background=#F8EFED",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
     "Line": 18,
     "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationAnnotationTemplate]/WrapPanel/Border[@Name=Badge]/StackPanel/TextBlock[@Name=Label]/@Foreground=#89655D",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
@@ -233,34 +135,6 @@
   {
     "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 35,
-    "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationPartnerTemplate]/Grid/Ellipse[@Name=Dot]/@Fill=#D99316",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 40,
-    "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationPartnerTemplate]/Grid/StackPanel/WrapPanel/Button[@Name=CopiesToggle]/@Foreground=#A892C5",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 41,
-    "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationPartnerTemplate]/Grid/StackPanel/WrapPanel/Button[@Name=CopiesToggle]/StackPanel/Path[@Name=CopyArrow]/@Stroke=#A892C5",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 50,
-    "Key": "UserControl[@Name=DialogRoot]/UserControl.Resources/DataTemplate[@Key=RelationPartnerTemplate]/DataTemplate.Triggers/DataTrigger/Setter/@Value=#D33C2E",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
     "Line": 67,
     "Key": "UserControl[@Name=DialogRoot]/Grid[@Name=Backdrop]/Grid.Background/SolidColorBrush[@Name=BackdropBrush]/@Color=#1F2F2B25",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
@@ -270,20 +144,6 @@
     "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
     "Line": 76,
     "Key": "UserControl[@Name=DialogRoot]/Grid[@Name=Backdrop]/Border[@Name=Pane]/Grid/Border/Grid/StackPanel/WrapPanel/Border/@Background=#EEE9F3",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 85,
-    "Key": "UserControl[@Name=DialogRoot]/Grid[@Name=Backdrop]/Border[@Name=Pane]/Grid/StackPanel/Line[@Name=OwnCopiesSeparator]/@Stroke=#D8D3CC",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/ConflictRelationshipsDialog.xaml",
-    "Line": 88,
-    "Key": "UserControl[@Name=DialogRoot]/Grid[@Name=Backdrop]/Border[@Name=Pane]/Grid/Border/Grid/TextBlock/@Foreground=#948C84",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {
@@ -372,69 +232,6 @@
   },
   {
     "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 236,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Grid/Border/Grid/Border/@Background=#EAE7E2",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 254,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Grid/Border/Grid/Border/Grid/Button/@Foreground=#A892C5",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 262,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Grid/Border/Grid/Border/Grid/TextBlock/@Foreground=#9A6A32",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 289,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Grid/Border/Grid/ScrollViewer[@Name=DuplicateSourcesScroll]/ItemsControl/ItemsControl.ItemTemplate/DataTemplate/Border/Grid/StackPanel/StackPanel/TextBlock/@Foreground=#9A6A32",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 454,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Border/Grid/Grid/Grid[@Name=DuplicateResultsBody]/ListBox[@Name=DuplicateGroupsList]/ListBox.ItemTemplate/DataTemplate/StackPanel/Expander/Border/@Background=#F3F1ED",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MainWindow.xaml",
-    "Line": 492,
-    "Key": "Window[@Name=RootWindow]/Grid/Grid/Border/Grid/Grid/Grid[@Name=DuplicateResultsBody]/ListBox[@Name=DuplicateGroupsList]/ListBox.ItemTemplate/DataTemplate/StackPanel/Line/@Stroke=#D8D3CC",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MultiFileConfirmationWindow.xaml",
-    "Line": 24,
-    "Key": "Window/Grid/Grid/Grid/Path/@Stroke=#9A6A32",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MultiFileConfirmationWindow.xaml",
-    "Line": 26,
-    "Key": "Window/Grid/Grid/Grid/Path/@Stroke=#9A6A32",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/MultiFileConfirmationWindow.xaml",
-    "Line": 27,
-    "Key": "Window/Grid/Grid/Grid/Ellipse/@Fill=#9A6A32",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
     "File": "src/Sims4ModSieve.Desktop/SettingsPage.xaml",
     "Line": 44,
     "Key": "UserControl/UserControl.Resources/Style[@Key=SettingsGroupDivider]/Setter/@Value=#ECE9E5",
@@ -445,13 +242,6 @@
     "File": "src/Sims4ModSieve.Desktop/SettingsPage.xaml",
     "Line": 56,
     "Key": "UserControl/UserControl.Resources/Style[@Key=SettingsDescription]/Setter/@Value=#89847E",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/SettingsPage.xaml",
-    "Line": 61,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=SettingsFeedback]/Setter/@Value=#9A6A32",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {
@@ -473,13 +263,6 @@
     "File": "src/Sims4ModSieve.Desktop/SettingsPage.xaml",
     "Line": 257,
     "Key": "UserControl/UserControl.Resources/Style[@Key=ManagedBulkRestoreButton]/Style.Triggers/Trigger/Setter/@Value=#E3D9ED",
-    "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
-  },
-  {
-    "Rule": "B3",
-    "File": "src/Sims4ModSieve.Desktop/SettingsPage.xaml",
-    "Line": 298,
-    "Key": "UserControl/UserControl.Resources/Style[@Key=SettingsNav]/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/Setter/@Value=#ECEAE7",
     "Reason": "既有 XAML 字面色值，按本次要求保留现状；新节点或新值不得复用此例外。"
   },
   {

@@ -23,7 +23,6 @@
             <Setter Property="AutomationProperties.Name" Value="{Binding ExpandName, Mode=OneWay}" />
             <Setter Property="AutomationProperties.AutomationId" Value="{Binding Key, Mode=OneWay}" />
         </Style>
-        <SolidColorBrush x:Key="ConflictFilterHoverBrush" Color="#A892C5" />
         <Style x:Key="ConflictQuickFilterStyle" TargetType="Button">
             <Setter Property="Height" Value="31" />
             <Setter Property="Padding" Value="8,3" />
@@ -35,7 +34,7 @@
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
                 <Grid Background="Transparent">
                     <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-                    <Border x:Name="HoverUnderline" Height="2" Background="{StaticResource ConflictFilterHoverBrush}" VerticalAlignment="Bottom" Margin="8,0,8,0" Opacity="0" IsHitTestVisible="False" />
+                    <Border x:Name="HoverUnderline" Height="2" Background="{StaticResource AccentLightBrush}" VerticalAlignment="Bottom" Margin="8,0,8,0" Opacity="0" IsHitTestVisible="False" />
                     <Border x:Name="Underline" Height="2" Background="{StaticResource AccentBrush}" VerticalAlignment="Bottom" Margin="8,0,8,0" Visibility="Collapsed" IsHitTestVisible="False" />
                 </Grid>
                 <ControlTemplate.Triggers>
@@ -66,7 +65,7 @@
         <DataTemplate x:Key="ConflictProblemHeaderTemplate">
             <Grid Margin="{StaticResource ConflictProblemHeaderMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource ConflictIncompleteBrush}" />
+                <Ellipse Style="{StaticResource ConflictCardDotStyle}" Fill="{StaticResource IncompleteBrush}" />
                 <TextBlock x:Name="GroupLabel" Grid.Column="1" Text="{Binding GroupLabel}" Style="{StaticResource ConflictProblemGroupLabelStyle}" />
                 <TextBlock x:Name="ProblemReason" Grid.Column="2" Text="{Binding Annotation}" Style="{StaticResource ConflictProblemReasonStyle}" />
             </Grid>
@@ -98,7 +97,7 @@
                         Style="{StaticResource EntranceActionStyle}" FontSize="11" ToolTip="{Binding LinkTarget}"
                         Command="{Binding DataContext.ScanLinkTargetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding LinkTarget}"
                         Visibility="{Binding ShowScanLinkTarget, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                <Button x:Name="DuplicateNavigation" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="#A892C5" FontSize="11"
+                <Button x:Name="DuplicateNavigation" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="{StaticResource AccentLightBrush}" FontSize="11"
                         Command="{Binding DataContext.OpenConflictDuplicatesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding DuplicateLink}">
                     <TextBlock Text="去重复检测一键处理 →" TextDecorations="Underline" />
                 </Button>
@@ -143,7 +142,7 @@
                 <DataTrigger Binding="{Binding IsFile}" Value="True"><Setter TargetName="CellContent" Property="Margin" Value="6,0,6,0" /><Setter TargetName="FileName" Property="TextAlignment" Value="Center" /><Setter TargetName="Version" Property="TextAlignment" Value="Center" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsType}" Value="True"><Setter TargetName="Cell" Property="Width" Value="80" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsRelated}" Value="True"><Setter TargetName="Cell" Property="Width" Value="224" /><Setter TargetName="RelatedContent" Property="Content" Value="{Binding RelatedGroups}" /><Setter TargetName="RelatedContent" Property="ContentTemplate" Value="{StaticResource ConflictTechnicalRelatedGroupsTemplate}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIdenticalVersion}" Value="True"><Setter TargetName="CellContent" Property="TextBlock.Foreground" Value="#A39E98" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsIdenticalVersion}" Value="True"><Setter TargetName="CellContent" Property="TextBlock.Foreground" Value="{StaticResource SubtleBrush}" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictTechnicalTableTemplate">
@@ -182,7 +181,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding TechnicalEntry.Cells[0].Version}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource TechnicalListEvidenceTextStyle}" />
             </Grid>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding TechnicalEntry.HasIdenticalVersions}" Value="True"><Setter TargetName="ListFile" Property="TextBlock.Foreground" Value="#A39E98" /></DataTrigger>
+                <DataTrigger Binding="{Binding TechnicalEntry.HasIdenticalVersions}" Value="True"><Setter TargetName="ListFile" Property="TextBlock.Foreground" Value="{StaticResource SubtleBrush}" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <Style x:Key="ConflictTechnicalScrollBarStyle" TargetType="ScrollBar">
@@ -191,7 +190,7 @@
                 <Grid Background="#F0F0F0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /></Grid.ColumnDefinitions>
                     <RepeatButton x:Name="LeftArrow" Focusable="False" AutomationProperties.Name="向左滚动文件列" Command="{x:Static ScrollBar.LineLeftCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
-                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M4,0 L1,3 L4,6" Stroke="#9C9C9C" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
+                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M4,0 L1,3 L4,6" Stroke="{StaticResource SubtleBrush}" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
                     </RepeatButton>
                     <Track x:Name="PART_Track" Grid.Column="1" Orientation="Horizontal" IsDirectionReversed="False" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" ViewportSize="{TemplateBinding ViewportSize}" Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                         <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
@@ -199,7 +198,7 @@
                         <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
                     </Track>
                     <RepeatButton x:Name="RightArrow" Grid.Column="2" Focusable="False" AutomationProperties.Name="向右滚动文件列" Command="{x:Static ScrollBar.LineRightCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
-                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M1,0 L4,3 L1,6" Stroke="#9C9C9C" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
+                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M1,0 L4,3 L1,6" Stroke="{StaticResource SubtleBrush}" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
                     </RepeatButton>
                 </Grid>
             </ControlTemplate></Setter.Value></Setter>
@@ -240,7 +239,7 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsProblemFileContent}" Value="True"><Setter TargetName="RowContent" Property="Background" Value="#F3F1ED" /><Setter TargetName="RowContent" Property="Margin" Value="20,0,0,0" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsProblemFileContent}" Value="True"><Setter TargetName="RowContent" Property="Background" Value="{StaticResource SurfaceSunkenBrush}" /><Setter TargetName="RowContent" Property="Margin" Value="20,0,0,0" /></DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Problem"><Setter TargetName="RowContent" Property="Background" Value="{StaticResource SurfaceBrush}" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsIgnored}" Value="True"><Setter TargetName="Row" Property="Opacity" Value="0.75" /></DataTrigger>
             </DataTemplate.Triggers>
@@ -357,13 +356,13 @@
                         <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsConflictNotScanning}">
                             <Button x:Name="ConflictAllFilter" Content="全部" Tag="{Binding IsAllFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="all" Style="{StaticResource ConflictAllFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="全部" />
                             <Button x:Name="ConflictNeedsReviewFilter" Tag="{Binding IsDifferentFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="different" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="异常">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource ConflictNeedReviewBrush}" Margin="0,0,6,0" /><TextBlock Text="异常" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource AbnormalBrush}" Margin="0,0,6,0" /><TextBlock Text="异常" /></StackPanel>
                             </Button>
                             <Button x:Name="ConflictCanOrganizeFilter" Tag="{Binding IsSameFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="same" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="有隐患">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource ConflictCanOrganizeBrush}" Margin="0,0,6,0" /><TextBlock Text="有隐患" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource RiskBrush}" Margin="0,0,6,0" /><TextBlock Text="有隐患" /></StackPanel>
                             </Button>
                             <Button x:Name="ConflictIncompleteFilter" Tag="{Binding IsIncompleteFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="incomplete" Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="未分析">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource ConflictIncompleteBrush}" Margin="0,0,6,0" /><TextBlock Text="未分析" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource IncompleteBrush}" Margin="0,0,6,0" /><TextBlock Text="未分析" /></StackPanel>
                             </Button>
                         </StackPanel>
                         <ToggleButton x:Name="ConflictFilterButton" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource ConflictFilterButtonStyle}"

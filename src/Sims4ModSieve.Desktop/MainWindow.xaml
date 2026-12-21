@@ -233,7 +233,7 @@
                             <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddSourceCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
                         </Grid>
 
-                        <Border Grid.Row="1" Margin="0,16,0,12" Background="#EAE7E2" CornerRadius="4" Padding="12">
+                        <Border Grid.Row="1" Margin="0,16,0,12" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="4" Padding="12">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -251,7 +251,7 @@
                                         Command="{Binding ChangeModsRootCommand}"
                                         Style="{StaticResource HeaderBackButtonStyle}"
                                         Padding="6,2"
-                                        Foreground="#A892C5"
+                                        Foreground="{StaticResource AccentLightBrush}"
                                         FontSize="12"
                                         FontWeight="Normal"
                                         VerticalAlignment="Center" />
@@ -259,7 +259,7 @@
                                 <TextBlock Grid.Row="2"
                                            Margin="0,5,0,0"
                                            Text="不可访问"
-                                           Foreground="#9A6A32"
+                                           Foreground="{StaticResource WarningTextBrush}"
                                            Style="{StaticResource DataTextStyle}"
                                            FontSize="10"
                                            Visibility="{Binding HasModsRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -286,7 +286,7 @@
                                                         <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitleTextStyle}" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Margin="8,1,0,0"
                                                                    Text="{Binding AvailabilityText}"
-                                                                   Foreground="#9A6A32"
+                                                                   Foreground="{StaticResource WarningTextBrush}"
                                                                    Style="{StaticResource DataTextStyle}"
                                                                    FontSize="10"
                                                                    Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -451,7 +451,7 @@
                                                         </Border>
                                                     </Grid>
                                                 </Expander.Header>
-                                                <Border Margin="20,3,0,7" Background="#F3F1ED" Padding="8,4">
+                                                <Border Margin="20,3,0,7" Background="{StaticResource SurfaceSunkenBrush}" Padding="8,4">
                                                     <ItemsControl x:Name="DuplicateFileList" ItemsSource="{Binding Files}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
@@ -489,7 +489,7 @@
                                                   X1="0"
                                                   X2="1"
                                                   Stretch="Fill"
-                                                  Stroke="#D8D3CC"
+                                                  Stroke="{StaticResource DividerBrush}"
                                                   StrokeDashArray="2,4"
                                                   StrokeThickness="1"
                                                   Opacity="0.78"

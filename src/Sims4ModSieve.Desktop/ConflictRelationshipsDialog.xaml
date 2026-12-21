@@ -12,7 +12,7 @@
         <Geometry x:Key="MainFileMark">M8,0 C9,5 11,7 16,8 C11,9 9,11 8,16 C7,11 5,9 0,8 C5,7 7,5 8,0 Z</Geometry>
         <DataTemplate x:Key="RelationAnnotationTemplate">
             <WrapPanel Margin="0,0,8,0">
-                <Border x:Name="Badge" BorderBrush="#E8D5D0" BorderThickness="1" Background="#F8EFED" CornerRadius="2" Padding="4,0" AutomationProperties.Name="{Binding AccessibleLabel}">
+                <Border x:Name="Badge" BorderBrush="#E8D5D0" BorderThickness="1" Background="{StaticResource UpdateFailureToastBrush}" CornerRadius="2" Padding="4,0" AutomationProperties.Name="{Binding AccessibleLabel}">
                     <Border.ToolTip><ToolTip Content="{Binding PlacementTarget.DataContext.Detail, RelativeSource={RelativeSource Self}}" /></Border.ToolTip>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="Label" Text="{Binding Label}" FontSize="11" Foreground="#89655D" />
@@ -32,13 +32,13 @@
         <DataTemplate x:Key="RelationPartnerTemplate">
             <Grid Margin="0,5,0,5">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#D99316" VerticalAlignment="Top" Margin="0,6,0,0" />
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource RiskBrush}" VerticalAlignment="Top" Margin="0,6,0,0" />
                 <StackPanel Grid.Column="1" Margin="8,0,12,0">
                     <WrapPanel>
                         <TextBlock MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}}" Text="{Binding Partner.File.Name}" FontFamily="/Sims4ModSieve;component/Assets/Fonts/#Source Han Sans CN" FontWeight="Light" FontSize="13" TextWrapping="Wrap" Margin="0,0,8,0" />
                         <ItemsControl MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=StackPanel}}" ItemsSource="{Binding Partner.Annotations}" ItemTemplate="{StaticResource RelationAnnotationTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
-                        <Button x:Name="CopiesToggle" Style="{StaticResource RelationLinkStyle}" Foreground="#A892C5" Margin="6,0,0,0" Click="CopiesToggle_Click" Visibility="{Binding Partner.HasCopies, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="{Binding Partner.CopiesLabel}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding CopiesLabel}" /><Path x:Name="CopyArrow" Data="M2,1 L6,5 L2,9" Stroke="#A892C5" StrokeThickness="1" Width="10" Height="10" Margin="3,0,0,0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" /></StackPanel>
+                        <Button x:Name="CopiesToggle" Style="{StaticResource RelationLinkStyle}" Foreground="{StaticResource AccentLightBrush}" Margin="6,0,0,0" Click="CopiesToggle_Click" Visibility="{Binding Partner.HasCopies, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="{Binding Partner.CopiesLabel}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding CopiesLabel}" /><Path x:Name="CopyArrow" Data="M2,1 L6,5 L2,9" Stroke="{StaticResource AccentLightBrush}" StrokeThickness="1" Width="10" Height="10" Margin="3,0,0,0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" /></StackPanel>
                         </Button>
                     </WrapPanel>
                     <TextBlock Text="{Binding Partner.File.Path}" ToolTip="{Binding Partner.File.Path}" FontSize="11" Foreground="{StaticResource MutedBrush}" FontWeight="Normal" TextTrimming="CharacterEllipsis" />
@@ -47,7 +47,7 @@
                     <Button Content="{Binding Label}" Style="{StaticResource RelationLinkStyle}" Margin="0,2" Click="Jump_Click" />
                 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             </Grid>
-            <DataTemplate.Triggers><DataTrigger Binding="{Binding Partner.Priority}" Value="NeedsReview"><Setter TargetName="Dot" Property="Fill" Value="#D33C2E" /></DataTrigger><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="CopyArrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90" /></Setter.Value></Setter></DataTrigger></DataTemplate.Triggers>
+            <DataTemplate.Triggers><DataTrigger Binding="{Binding Partner.Priority}" Value="NeedsReview"><Setter TargetName="Dot" Property="Fill" Value="{StaticResource AbnormalBrush}" /></DataTrigger><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter TargetName="CopyArrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="90" /></Setter.Value></Setter></DataTrigger></DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="RelationCopyTemplate">
             <Grid Margin="18,4,0,4">
@@ -82,10 +82,10 @@
                 </Border>
                 <StackPanel Grid.Row="1" Visibility="{Binding HasCopies, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Button x:Name="OwnCopiesToggle" Style="{StaticResource RelationLinkStyle}" HorizontalAlignment="Left" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,4" Click="OwnCopiesToggle_Click" AutomationProperties.Name="{Binding CopiesLabel}"><StackPanel Orientation="Horizontal"><Path x:Name="OwnCopiesArrow" Data="M2,1 L6,5 L2,9" Stroke="{StaticResource MutedBrush}" StrokeThickness="1" Width="10" Height="10" Margin="0,0,3,0" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" /><TextBlock Text="{Binding CopiesLabel}" /></StackPanel></Button>
-                    <Line x:Name="OwnCopiesSeparator" Visibility="Collapsed" X1="0" X2="1" Stretch="Fill" Height="1" Stroke="#D8D3CC" StrokeDashArray="2,4" />
+                    <Line x:Name="OwnCopiesSeparator" Visibility="Collapsed" X1="0" X2="1" Stretch="Fill" Height="1" Stroke="{StaticResource DividerBrush}" StrokeDashArray="2,4" />
                 </StackPanel>
                 <ListBox x:Name="RelationRowsList" Grid.Row="2" ItemTemplate="{StaticResource RelationDisplayTemplate}" Style="{StaticResource VirtualListBoxStyle}" />
-                <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Footer}" Foreground="#948C84" FontSize="11" /><Button Grid.Column="1" Style="{StaticResource RelationLinkStyle}" Content="打开文件夹" Command="{Binding DataContext.OpenConflictFolderCommand, ElementName=DialogRoot}" CommandParameter="{Binding File}" /></Grid></Border>
+                <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Footer}" Foreground="{StaticResource SubtleBrush}" FontSize="11" /><Button Grid.Column="1" Style="{StaticResource RelationLinkStyle}" Content="打开文件夹" Command="{Binding DataContext.OpenConflictFolderCommand, ElementName=DialogRoot}" CommandParameter="{Binding File}" /></Grid></Border>
             </Grid>
         </Border>
     </Grid>
