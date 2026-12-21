@@ -81,7 +81,9 @@ public sealed class ConflictPageRenderTests
         Assert.IsTrue(menu.IsOpen);
         Assert.IsFalse(surface.IsMouseOver);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-        await Task.Delay(150);
+        // CI 机器偶尔慢，点击要过一会儿才执行；等到复制完成，最多 5 秒
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (copied is null && waited.Elapsed.TotalSeconds < 5) await Task.Delay(50);
         Assert.AreEqual(row.File!.Path, copied);
         Assert.IsFalse(menu.IsOpen);
         Assert.IsFalse(model.ConflictRows.Any(item => item.IsIgnored));
