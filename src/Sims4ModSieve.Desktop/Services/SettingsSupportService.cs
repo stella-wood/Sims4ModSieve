@@ -41,6 +41,7 @@ public sealed partial class SettingsSupportService
     public void OpenRecycleBin() => openTarget("shell:RecycleBinFolder");
 
     public string LogDirectory { get; }
+    public string ApplicationDirectory => Path.TrimEndingDirectorySeparator(applicationDirectory);
     public string ProductVersion => typeof(SettingsSupportService).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(SettingsSupportService).Assembly.GetName().Version?.ToString() ?? string.Empty;
@@ -133,6 +134,7 @@ public sealed partial class SettingsSupportService
         if (UpdateCheckService.IsReleaseUrl(url)) openTarget(url);
     }
 
+    public void CopyAiPrompt(string prompt) => copyText(prompt);
     public void CopyDiagnosticText(IReadOnlyList<DiagnosticLog> logs) => copyText(BuildDiagnosticText(logs));
 
     public string OpenLicenseDocument(string document)

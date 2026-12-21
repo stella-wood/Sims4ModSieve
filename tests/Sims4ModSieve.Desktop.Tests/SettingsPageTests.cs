@@ -26,6 +26,74 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class SettingsPageTests
 {
     [TestMethod]
+    public Task AiNavigationAndCopyUseTheDisplayedPrompt() => WpfTestHost.RunAsync(async () =>
+    {
+        using var files = new Scenario();
+        string? copied = null;
+        const string directory = @"C:\Program Files\Sims 4 Mod Sieve";
+        var model = files.Model(support: new SettingsSupportService(files.Root,
+            applicationDirectory: directory + Path.DirectorySeparatorChar, copyText: value => copied = value));
+        var window = new MainWindow(model) { Width = 1180, Height = 780 };
+        WpfTestHost.ShowOffScreen(window);
+        try
+        {
+            model.OpenSettingsCommand.Execute(null);
+            await WpfTestHost.LayoutAsync(window);
+            var page = Descendants<SettingsPage>(window).Single();
+            var nav = (RadioButton)page.FindName("AiSectionButton");
+            var items = ((Panel)nav.Parent).Children;
+            var index = items.IndexOf(nav);
+            Assert.AreEqual("AI 排查", System.Windows.Automation.AutomationProperties.GetName(nav));
+            Assert.AreSame(page.FindName("DiagnosticsSectionButton"), items[index - 1]);
+            Assert.AreSame(page.FindName("CreditsSectionButton"), items[index + 1]);
+            nav.IsChecked = true;
+            await WpfTestHost.LayoutAsync(window);
+            var prompt = (TextBox)page.FindName("AiPromptText");
+            Assert.IsTrue(prompt.IsVisible && prompt.IsReadOnly);
+            var content = (StackPanel)page.FindName("AiContent");
+            var diagram = (Viewbox)page.FindName("AiStepsDiagram");
+            Assert.IsTrue(diagram.IsVisible);
+            CollectionAssert.AreEquivalent(new[] { "复制", "Ctrl+V", "确认" },
+                Descendants<TextBlock>(diagram).Select(text => text.Text).Distinct().ToArray());
+            Assert.IsFalse(Descendants<TextBlock>(content).Any(text =>
+                text.Text is "复制提示词" or "发送给 AI 助手" or "AI 查完给出结果"));
+            Assert.AreEqual($"""
+                我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
+                {directory}
+
+                请先阅读这个目录下的 AI-GUIDE.md（读不到就运行目录里的 Sims4ModSieve.Cli.exe guide），按里面的说明帮我排查 Mods。删除、禁用或移动任何文件前，先告诉我要动哪些，等我同意再执行。
+
+                我遇到的问题是：
+                """, prompt.Text);
+            SaveReview(window, "ai-normal.png");
+            window.Width = window.MinWidth;
+            await WpfTestHost.LayoutAsync(window);
+            SaveReview(window, "ai-narrow.png");
+            Assert.IsTrue(diagram.IsVisible);
+            var copy = Descendants<Button>(page).Single(button => button.Command == model.CopyAiPromptCommand);
+            var open = Descendants<Button>(page).Single(button => button.Command == model.OpenAiFolderCommand);
+            foreach (var button in new[] { open, copy })
+            {
+                Assert.IsTrue(button.IsVisible && button.IsEnabled);
+                var center = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
+                var hit = page.InputHitTest(button.TranslatePoint(center, page)) as DependencyObject;
+                while (hit is not null && !ReferenceEquals(hit, button)) hit = VisualTreeHelper.GetParent(hit);
+                Assert.AreSame(button, hit);
+            }
+            ((IInvokeProvider)new ButtonAutomationPeer(copy).GetPattern(PatternInterface.Invoke)).Invoke();
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual(prompt.Text, copied);
+            Assert.AreEqual("复制成功", Descendants<TextBlock>(copy).Single().Text);
+            Assert.AreEqual(string.Empty, model.AiFeedback);
+            SaveReview(window, "ai-copied.png");
+            for (var i = 0; i < 100 && model.IsAiPromptCopied; i++) await Task.Delay(25);
+            await WpfTestHost.LayoutAsync(window);
+            Assert.AreEqual("复制", Descendants<TextBlock>(copy).Single().Text);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
     public Task GameIndexCardUpdatesAfterHealthCheckReplacesAnOlderSnapshot() => WpfTestHost.RunAsync(async () =>
     {
         using var files = new Scenario();

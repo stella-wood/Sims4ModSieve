@@ -23,6 +23,8 @@ public sealed partial class MainWindowViewModel
     private string modsFolderFeedback = string.Empty;
     private string trayFolderFeedback = string.Empty;
     private string diagnosticsFeedback = string.Empty;
+    private string aiFeedback = string.Empty;
+    private bool isAiPromptCopied;
     private string aboutFeedback = string.Empty;
     private string creditsFeedback = string.Empty;
     private string cacheSize = string.Empty;
@@ -48,6 +50,8 @@ public sealed partial class MainWindowViewModel
     public RelayCommand OpenTrayFolderCommand { get; private set; } = null!;
     public AsyncRelayCommand RefreshDiagnosticsCommand { get; private set; } = null!;
     public AsyncRelayCommand CopyDiagnosticsCommand { get; private set; } = null!;
+    public RelayCommand CopyAiPromptCommand { get; private set; } = null!;
+    public RelayCommand OpenAiFolderCommand { get; private set; } = null!;
     public AsyncRelayCommand CopyScanTimingCommand { get; private set; } = null!;
     public RelayCommand OpenLogFolderCommand { get; private set; } = null!;
     public RelayCommand OpenFeedbackCommand { get; private set; } = null!;
@@ -60,6 +64,7 @@ public sealed partial class MainWindowViewModel
     public string SettingsSection => settingsSection;
     public bool IsFoldersSettings { get => settingsSection == "folders"; set { if (value && !IsBusy) SelectSettingsSection("folders"); } }
     public bool IsDiagnosticsSettings { get => settingsSection == "diagnostics"; set { if (value && !IsBusy) SelectSettingsSection("diagnostics"); } }
+    public bool IsAiSettings { get => settingsSection == "ai"; set { if (value && !IsBusy) SelectSettingsSection("ai"); } }
     public bool IsAboutSettings { get => settingsSection == "about"; set { if (value && !IsBusy) SelectSettingsSection("about"); } }
     public bool IsCreditsSettings { get => settingsSection == "credits"; set { if (value && !IsBusy) SelectSettingsSection("credits"); } }
     public IReadOnlyList<string> SupporterNames { get; private set; } = [];
@@ -132,6 +137,16 @@ public sealed partial class MainWindowViewModel
     public string ModsFolderFeedback { get => modsFolderFeedback; private set => SetProperty(ref modsFolderFeedback, value); }
     public string TrayFolderFeedback { get => trayFolderFeedback; private set => SetProperty(ref trayFolderFeedback, value); }
     public string DiagnosticsFeedback { get => diagnosticsFeedback; private set => SetProperty(ref diagnosticsFeedback, value); }
+    public string AiFeedback { get => aiFeedback; private set => SetProperty(ref aiFeedback, value); }
+    public bool IsAiPromptCopied { get => isAiPromptCopied; private set => SetProperty(ref isAiPromptCopied, value); }
+    public string AiPrompt => $"""
+        我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
+        {settingsSupport.ApplicationDirectory}
+
+        请先阅读这个目录下的 AI-GUIDE.md（读不到就运行目录里的 Sims4ModSieve.Cli.exe guide），按里面的说明帮我排查 Mods。删除、禁用或移动任何文件前，先告诉我要动哪些，等我同意再执行。
+
+        我遇到的问题是：
+        """;
     public string AboutFeedback { get => aboutFeedback; private set => SetProperty(ref aboutFeedback, value); }
     public string CreditsFeedback { get => creditsFeedback; private set => SetProperty(ref creditsFeedback, value); }
     public string CacheSize { get => cacheSize; private set => SetProperty(ref cacheSize, value); }
@@ -211,6 +226,22 @@ public sealed partial class MainWindowViewModel
             RunSettingsOperation(() => settingsSupport.CopyScanTiming(ScanTimingText),
                 message => DiagnosticsFeedback = message, "扫描计时已复制", "无法复制，请重试");
         }, _ => DiagnosticsFeedback = "无法复制，请重试", () => !IsBusy);
+        var copyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        copyTimer.Tick += (_, _) =>
+        {
+            copyTimer.Stop();
+            IsAiPromptCopied = false;
+        };
+        CopyAiPromptCommand = SettingsCommand(() =>
+        {
+            copyTimer.Stop();
+            RunSettingsOperation(() => settingsSupport.CopyAiPrompt(AiPrompt),
+                message => AiFeedback = message, string.Empty, "无法复制，请重试");
+            IsAiPromptCopied = AiFeedback.Length == 0;
+            if (IsAiPromptCopied) copyTimer.Start();
+        });
+        OpenAiFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.ApplicationDirectory),
+            message => AiFeedback = message, string.Empty, "无法打开文件夹"));
         OpenLogFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.LogDirectory),
             message => DiagnosticsFeedback = message, string.Empty, "无法打开日志文件夹"));
         OpenFeedbackCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenProjectPage(feedback: true),
@@ -251,10 +282,10 @@ public sealed partial class MainWindowViewModel
 
     private void SelectSettingsSection(string? section)
     {
-        if (section is not ("folders" or "files" or "diagnostics" or "about" or "credits") || section == settingsSection) return;
+        if (section is not ("folders" or "files" or "diagnostics" or "ai" or "about" or "credits") || section == settingsSection) return;
         settingsSection = section;
         OnPropertiesChanged(nameof(SettingsSection), nameof(IsFoldersSettings), nameof(IsDiagnosticsSettings),
-            nameof(IsAboutSettings), nameof(IsCreditsSettings), nameof(IsFileManagementSettings));
+            nameof(IsAiSettings), nameof(IsAboutSettings), nameof(IsCreditsSettings), nameof(IsFileManagementSettings));
         RefreshActiveSettingsSection();
     }
 
@@ -395,7 +426,7 @@ public sealed partial class MainWindowViewModel
         RaiseCanExecuteChanged(OpenSettingsCommand, SelectSettingsSectionCommand, FindDefaultFolderCommand,
             CancelDefaultFolderCandidateCommand, OpenModsFolderCommand, OpenTrayFolderCommand, OpenLogFolderCommand,
             OpenFeedbackCommand, OpenProjectCommand, OpenAfdianCommand, OpenLicenseCommand,
-            OpenGameFolderCommand);
+            CopyAiPromptCommand, OpenAiFolderCommand, OpenGameFolderCommand);
         RaiseCanExecuteChanged(ChangeDefaultModsRootCommand, ChangeTrayRootCommand, ClearTrayRootCommand,
             ApplyDefaultFolderCandidateCommand, ChooseGameRootCommand);
         RaiseCanExecuteChanged(RefreshDiagnosticsCommand, CopyDiagnosticsCommand, CopyScanTimingCommand, ClearCacheCommand);

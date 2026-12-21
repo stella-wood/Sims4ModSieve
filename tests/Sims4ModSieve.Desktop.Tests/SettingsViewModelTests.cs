@@ -14,6 +14,60 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class SettingsViewModelTests
 {
     [TestMethod]
+    public Task AiSectionCanBeReselectedAndOpensInjectedDirectory() => WpfTestHost.RunAsync(() =>
+    {
+        using var files = new Scenario();
+        var directory = files.Folder("Sieve 安装目录");
+        string? opened = null;
+        var model = files.Model(support: new SettingsSupportService(files.Root,
+            applicationDirectory: directory + Path.DirectorySeparatorChar, openTarget: path => opened = path));
+        model.SelectSettingsSectionCommand.Execute("ai");
+        Assert.IsTrue(model.IsAiSettings);
+        Assert.IsFalse(model.IsFoldersSettings || model.IsFileManagementSettings || model.IsDiagnosticsSettings ||
+                       model.IsCreditsSettings || model.IsAboutSettings);
+        model.SelectSettingsSectionCommand.Execute("credits");
+        Assert.IsFalse(model.IsAiSettings);
+        Assert.IsTrue(model.IsCreditsSettings);
+        model.SelectSettingsSectionCommand.Execute("ai");
+        Assert.IsTrue(model.IsAiSettings);
+        Assert.IsFalse(model.IsCreditsSettings);
+        Assert.AreEqual(directory, model.AiPrompt.Split(Environment.NewLine)[1]);
+        model.OpenAiFolderCommand.Execute(null);
+        Assert.AreEqual(directory, opened);
+        Assert.AreEqual(string.Empty, model.AiFeedback);
+    });
+
+    [TestMethod]
+    public Task AiCopyFailureClearsPreviousSuccess() => WpfTestHost.RunAsync(() =>
+    {
+        using var files = new Scenario();
+        var fail = false;
+        var model = files.Model(support: new SettingsSupportService(files.Root, copyText: _ =>
+        {
+            if (fail) throw new InvalidOperationException();
+        }));
+        model.CopyAiPromptCommand.Execute(null);
+        Assert.IsTrue(model.IsAiPromptCopied);
+        fail = true;
+        model.CopyAiPromptCommand.Execute(null);
+        Assert.IsFalse(model.IsAiPromptCopied);
+        Assert.AreEqual("无法复制，请重试", model.AiFeedback);
+    });
+
+    [TestMethod]
+    public Task AiActionsReportClipboardAndFolderFailures() => WpfTestHost.RunAsync(() =>
+    {
+        using var files = new Scenario();
+        var model = files.Model(support: new SettingsSupportService(files.Root, applicationDirectory: files.Root,
+            openTarget: _ => throw new InvalidOperationException(), copyText: _ => throw new InvalidOperationException()));
+        model.SelectSettingsSectionCommand.Execute("ai");
+        model.CopyAiPromptCommand.Execute(null);
+        Assert.AreEqual("无法复制，请重试", model.AiFeedback);
+        model.OpenAiFolderCommand.Execute(null);
+        Assert.AreEqual("无法打开文件夹", model.AiFeedback);
+    });
+
+    [TestMethod]
     public Task OpenGameSettingsSwitchesFromFilesToFolders() => WpfTestHost.RunAsync(() =>
     {
         using var files = new Scenario();
