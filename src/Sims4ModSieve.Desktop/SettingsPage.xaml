@@ -842,59 +842,82 @@
                     <Button Content="前往 GitHub 反馈" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding OpenFeedbackCommand}" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsAiSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="如何使用 AI 帮助排查？" Style="{StaticResource SettingsTitle}" />
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="打开文件夹" Style="{StaticResource SettingsTextButton}" Command="{Binding OpenAiFolderCommand}" />
-                        <TextBlock Text="AI-GUIDE.md" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <Viewbox StretchDirection="DownOnly" Margin="{StaticResource SettingsGroupRowInset}">
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel.Resources>
-                                <Style TargetType="Path" BasedOn="{StaticResource SettingsNavIcon}">
-                                    <Setter Property="Width" Value="44" />
-                                    <Setter Property="Height" Value="44" />
-                                    <Setter Property="StrokeThickness" Value="2" />
+                    <TextBlock Text="如何使用 AI 帮助排查？" Style="{StaticResource SettingsTitle}" Margin="0,0,0,20" />
+                    <Border Style="{StaticResource SettingsGroup}">
+                        <DockPanel Margin="0,8">
+                            <Button DockPanel.Dock="Right" Content="打开文件夹" Style="{StaticResource SettingsTextButton}" Command="{Binding OpenAiFolderCommand}" />
+                            <TextBlock Text="AI-GUIDE.md" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Viewbox StretchDirection="DownOnly" IsHitTestVisible="False">
+                        <Canvas Width="680" Height="196">
+                            <Canvas.Resources>
+                                <Style TargetType="Path">
                                     <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                    <Setter Property="StrokeLineJoin" Value="Round" />
+                                    <Setter Property="StrokeStartLineCap" Value="Round" />
+                                    <Setter Property="StrokeEndLineCap" Value="Round" />
                                 </Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource SettingsLabel}">
+                                    <Setter Property="Width" Value="160" />
                                     <Setter Property="TextAlignment" Value="Center" />
-                                    <Setter Property="Margin" Value="{StaticResource SettingsGroupHeadingGap}" />
                                 </Style>
-                            </StackPanel.Resources>
-                            <StackPanel Width="160">
-                                <Path Data="M10,7 H6 Q3,7 3,10 V37 Q3,40 6,40 H30 Q33,40 33,37 V10 Q33,7 30,7 H26 M11,4 H15 A3,3 0 0 1 21,4 H25 V10 H11 Z M10,19 H26 M10,25 H26 M10,31 H20" />
-                                <TextBlock Text="复制提示词" />
-                            </StackPanel>
-                            <Path Data="M1,8 H42 M35,1 L42,8 L35,15" Stroke="{StaticResource BorderBrush}" VerticalAlignment="Top" Margin="{StaticResource SettingsGroupHeadingGap}" />
-                            <StackPanel Width="160">
-                                <Path Data="M8,3 H36 Q43,3 43,10 V26 Q43,33 36,33 H20 L9,41 V33 H8 Q1,33 1,26 V10 Q1,3 8,3 Z M11,15 H33 M11,22 H25" />
-                                <TextBlock Text="发送给 AI 助手" />
-                            </StackPanel>
-                            <Path Data="M1,8 H42 M35,1 L42,8 L35,15" Stroke="{StaticResource BorderBrush}" VerticalAlignment="Top" Margin="{StaticResource SettingsGroupHeadingGap}" />
-                            <StackPanel Width="160">
-                                <Path Data="M34,18 A16,16 0 1 1 2,18 A16,16 0 1 1 34,18 M30,30 L41,41 M10,18 L16,24 L26,13" />
-                                <TextBlock Text="AI 查完给出结果" />
-                            </StackPanel>
-                        </StackPanel>
+                            </Canvas.Resources>
+                            <Path Stroke="{StaticResource AccentLightBrush}" StrokeThickness="1.5"
+                                  Data="M155,93 Q202,41 272,54 L263,45 M272,54 L260,60 M408,54 Q478,41 525,93 L523,80 M525,93 L512,90" />
+                            <Canvas Canvas.Left="46" Canvas.Top="52">
+                                <Path Fill="{StaticResource AccentSoftHoverBrush}" Stroke="{x:Null}" Data="M7,51 A43,37 0 1 1 93,51 A43,37 0 1 1 7,51" />
+                                <Path Fill="{StaticResource AccentSoftBrush}" Data="M25,17 L72,10 Q77,9 78,14 L86,68 Q87,73 82,74 L35,81 Z" />
+                                <Path Fill="{StaticResource SurfaceBrush}" Data="M20,20 Q20,15 25,15 H68 Q73,15 73,20 V76 Q73,81 68,81 H25 Q20,81 20,76 Z" />
+                                <Path Fill="{StaticResource AccentSoftBrush}" Data="M34,12 H40 A6.5,6.5 0 0 1 53,12 H59 V23 H34 Z" />
+                                <Path Data="M32,38 H60 M32,48 H54 M32,58 H45" />
+                                <Path Fill="{StaticResource AccentBrush}" Data="M53,68 L76,45 L83,52 L60,75 L51,77 Z" />
+                                <Path Stroke="{StaticResource SurfaceBrush}" Data="M72,50 L78,56" />
+                                <Path Stroke="{StaticResource AccentLightBrush}" Data="M4,23 L10,26 M10,11 L14,17" />
+                            </Canvas>
+                            <TextBlock Canvas.Left="16" Canvas.Top="146" Text="复制提示词" />
+                            <Canvas Canvas.Left="290" Canvas.Top="18">
+                                <Path Fill="{StaticResource AccentSoftBrush}" Data="M44,34 H82 Q94,34 94,46 V62 Q94,74 82,74 H80 L82,85 L65,74 H44 Q32,74 32,62 V46 Q32,34 44,34 Z" />
+                                <Path Fill="{StaticResource SurfaceBrush}" Data="M19,12 H61 Q75,12 75,26 V45 Q75,59 61,59 H37 L18,72 L20,59 Q5,59 5,45 V26 Q5,12 19,12 Z" />
+                                <Path Fill="{StaticResource AccentBrush}" Data="M39,20 Q41,34 54,36 Q41,38 39,51 Q37,38 24,36 Q37,34 39,20 Z" />
+                                <Path Fill="{StaticResource AccentLightBrush}" Stroke="{StaticResource AccentLightBrush}" Data="M54,20 Q55,26 60,27 Q55,28 54,33 Q53,28 48,27 Q53,26 54,20 Z M84,17 L90,10 M88,24 L96,22" />
+                            </Canvas>
+                            <TextBlock Canvas.Left="260" Canvas.Top="114" Text="发送给 AI 助手" />
+                            <Canvas Canvas.Left="534" Canvas.Top="52">
+                                <Path Fill="{StaticResource AccentSoftHoverBrush}" Stroke="{x:Null}" Data="M7,51 A43,37 0 1 1 93,51 A43,37 0 1 1 7,51" />
+                                <Path Fill="{StaticResource AccentBrush}" Data="M58,59 L66,51 L90,75 Q95,80 91,84 Q87,88 82,83 Z" />
+                                <Path Fill="{StaticResource AccentSoftBrush}" Data="M76,39 A33,33 0 1 1 10,39 A33,33 0 1 1 76,39 Z" />
+                                <Path Fill="{StaticResource SurfaceBrush}" Data="M69,39 A26,26 0 1 1 17,39 A26,26 0 1 1 69,39 Z" />
+                                <Path StrokeThickness="4" Data="M30,39 L39,48 L56,30" />
+                                <Path Stroke="{StaticResource AccentLightBrush}" Data="M80,17 L86,10 M84,24 L93,22" />
+                            </Canvas>
+                            <TextBlock Canvas.Left="504" Canvas.Top="146" Text="AI 查完给出结果" />
+                        </Canvas>
                     </Viewbox>
-                    <DockPanel Margin="{StaticResource SettingsGroupHeadingGap}">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SettingsTextButton}" Command="{Binding CopyAiPromptCommand}" AutomationProperties.Name="复制">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SettingsNavIcon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      Data="M 5.5,5.5 L 13.5,5.5 L 13.5,14.5 L 5.5,14.5 Z M 10.5,3.5 L 10.5,1.5 L 1.5,1.5 L 1.5,10.5 L 3.5,10.5" />
-                                <TextBlock Text="复制" Margin="{StaticResource SettingsRowActionGap}" />
-                            </StackPanel>
-                        </Button>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding AiFeedback}" Style="{StaticResource SettingsFeedback}" Margin="0,0,16,0" VerticalAlignment="Center" />
-                        <TextBlock Text="① 复制下列提示词" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <Border Style="{StaticResource DiagnosticFrame}" Height="Auto" Margin="{StaticResource SettingsGroupHeadingGap}">
-                        <TextBox x:Name="AiPromptText" Text="{Binding AiPrompt, Mode=OneWay}" Style="{StaticResource DiagnosticText}"
-                                 AutomationProperties.Name="复制提示词" Padding="14,12" />
+                    <Border Style="{StaticResource SettingsGroup}">
+                        <StackPanel>
+                            <DockPanel Margin="0,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SettingsButton}" Command="{Binding CopyAiPromptCommand}" AutomationProperties.Name="复制">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SettingsNavIcon}"
+                                              Data="M 5.5,5.5 L 13.5,5.5 L 13.5,14.5 L 5.5,14.5 Z M 10.5,3.5 L 10.5,1.5 L 1.5,1.5 L 1.5,10.5 L 3.5,10.5" />
+                                        <TextBlock Text="复制" Margin="{StaticResource SettingsRowActionGap}" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding AiFeedback}" Style="{StaticResource SettingsFeedback}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                                <TextBlock Text="① 复制下列提示词" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Style="{StaticResource SettingsGroupDivider}" />
+                            <TextBox x:Name="AiPromptText" Text="{Binding AiPrompt, Mode=OneWay}" Style="{StaticResource DiagnosticText}"
+                                     AutomationProperties.Name="复制提示词" FontFamily="Microsoft YaHei UI" Padding="0,12" />
+                            <Border Style="{StaticResource SettingsGroupDivider}" />
+                            <TextBlock Text="② 发送给你的 AI 助手" Style="{StaticResource SettingsLabel}" Margin="0,12" />
+                            <Border Style="{StaticResource SettingsGroupDivider}" />
+                            <TextBlock Text="③ AI 处理文件前会先列出预览，确认后才执行" Style="{StaticResource SettingsLabel}" Margin="0,12" TextWrapping="Wrap" />
+                        </StackPanel>
                     </Border>
-                    <TextBlock Text="② 发送给你的 AI 助手" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsGroupHeadingGap}" />
-                    <TextBlock Text="③ AI 处理文件前会先列出预览，确认后才执行" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsGroupHeadingGap}" TextWrapping="Wrap" />
-                    <TextBlock Text="需使用能读取本机文件并运行命令的 AI 助手，如 Claude Code、Codex" Style="{StaticResource SettingsDescription}" Margin="{StaticResource SettingsGroupHeadingGap}" />
+                    <TextBlock Text="需使用能读取本机文件并运行命令的 AI 助手，如 Claude Code、Codex" Style="{StaticResource SettingsDescription}" />
                 </StackPanel>
                 <StackPanel x:Name="AboutContent" IsVisibleChanged="AboutContent_IsVisibleChanged"
                             Visibility="{Binding IsAboutSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
