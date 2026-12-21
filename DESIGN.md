@@ -1,10 +1,17 @@
 # 设计令牌与组件
 
-界面上用到的颜色、字号、间距、圆角，都在这里有名字。写 XAML 时**只用这里的名字**，不直接写色值和随手的数字。
+界面上用到的颜色、字号、间距、圆角，都在这里有名字。
 
 - 这份管「用什么值」。页面怎么布局、为什么这样设计，见 [UI 设计风格规范](docs/design/UI设计风格规范-v1.md)。
 - 令牌名就是 XAML 资源的 `x:Key`。
 - 标了「**待迁移**」的令牌，代码里还没有对应资源，页面里仍是写死的值；迁移时把写死的值换成令牌，见文末「迁移」。
+
+## 什么写进这里
+
+- **颜色**只用下面的令牌，不在页面里直接写 `#` 色值（`RepositoryGuardTests.B3_XamlColorsUseTokens` 检查）。确实需要新颜色，先加进颜色表。
+- **字号、间距、圆角**从下面几档里选。
+- **某个页面自己的尺寸**（某个弹窗多宽、某行留白多少、某个按钮内边距）写在那个页面的 XAML 里，用局部资源或直接写值都行，**不记进这份文件**。这里只收全程序共用的令牌和组件。
+- 新增共用组件（多个页面都会用的样式）时，在「组件」表里加一行：名字、用在哪。不写它内部的尺寸。
 
 ## 颜色
 
@@ -83,8 +90,6 @@
 
 现在代码里还零星用了 13、17、19、23、26，迁移时就近并到上面的档位。
 
-设置页右侧分类标题共用 `SettingsTitleTextStyle`，字号使用 `FontSizeLarge`，使用随程序提供的 Noto Sans SC 600 字重标题字形（单字面字体，样式里字重写 Normal）。
-
 字体和字重见 [UI 设计风格规范第 5 节](docs/design/UI设计风格规范-v1.md#5-字体与信息层级)，以已有的文字样式为准：`DisplayTextStyle`、`SectionTitleTextStyle`、`BodyTextStyle`、`DataTextStyle`、`FileNameTextStyle`、`BrandTextStyle`。
 
 ## 间距
@@ -103,29 +108,7 @@
 | `Space2XL` | 24 | 页面里大区块之间 |
 | `Space3XL` | 28 | 页面左右边距、缩进一级 |
 
-现在代码里的 Margin / Padding 用了二十多种数字（用得最多的是 8、4、10、12、20、6、18、28、26）。**现有页面的间距大多是 用户逐个看过、调过的，不能为了凑尺子自动改。** 这把尺子只约束新写的界面；老页面的间距要改，先列出位置和建议值给 用户过一遍，她点头的才改，改的 PR 附前后截图。
-
-警告弹窗局部资源 `WarningDialogBodyMinWidth` 为 300 DIP，`WarningDialogIconSize` 为 32 DIP，`WarningDialogIconGap` 为 8 DIP。正文和次级文字分别使用 `WarningDialogBodyFontSize`（14 DIP）和 `WarningDialogSecondaryFontSize`（12 DIP）。
-
-文件操作结果弹窗用 `FileActionWarningWidth`（526 DIP）、`FileActionWarningSingleHeight`（172 DIP）和 `FileActionWarningBatchHeight`（276 DIP）。`FileActionWarningFirstRowInset` 和 `FileActionWarningRowInset` 为右侧留 8 DIP，后续条目额外在上方留 12 DIP。`FileActionWarningReasonGap` 为路径与原因之间的 2 DIP。
-
-常规设置的「扫描性能」卡片沿用 `SettingsGroup`，缓存行使用 `SettingsButton` 和上下留白对应 `SpaceL` 的 `SettingsGroupRowInset`。`SettingsGroupDivider` 共用于游戏文件夹和扫描性能卡片，颜色为 `#ECE9E5`，高 1 DIP。
-
-「AI 排查」页的内容区最大宽度为 `AiContentMaxWidth`（796 DIP），页边距为 `AiContentInset`（36,26,36,12），标题下留白为 `AiTitleGap`（14 DIP）。流程图直接画在页面白底上，不加外框。三幅图按中间高、两侧低的弧线排列，线条和图中文字使用 `MutedBrush`（`#706C67`），在 1100 × 256 的画布中等比缩放。
-
-步骤行与操作行上下留白分别为 `AiStepInset`（10 DIP）和 `AiActionInset`（8 DIP）。提示词用 `FontSizeBodyLarge`、`AiPromptLineHeight`（19 DIP）和 `AiPromptPadding`（横向 14、纵向 10 DIP），下方留白为 `AiPromptGap`（10 DIP）。复制按钮使用 `PrimaryButtonStyle` 和 `AiCopyPadding`（横向 12、纵向 8 DIP），宽度随内容变化，反馈右侧留白为 `AiFeedbackGap`（12 DIP）。
-
-「游戏本体」沿用 `SettingsGroup`、`SettingsGroupRowInset`、`SettingsGroupDivider`、`SettingsPath` 和 `SettingsButton`。`SettingsGroupHeadingGap` 为标题下方 15 DIP，`SettingsRowActionGap` 为操作之间 8 DIP。Sims 4 安装目录路径使用 `GameInstallPathMaxWidth`（232 DIP）限制显示宽度。快照状态沿用扫描并发的 info 图标和热区。开关使用 `GameInfoSwitchWidth`（36 DIP）、`GameInfoSwitchHeight`（20 DIP）、`GameInfoSwitchThumbSize`（14 DIP）、`GameInfoSwitchInset`（3 DIP）、`GameInfoSwitchRadius`（10 DIP）和 `GameInfoSwitchFocusStroke`（1 DIP），打开用 `AccentBrush`，关闭用 `SurfaceSunkenBrush` 与 `BorderBrush`，获得焦点不显示黑边。
-
-基础排查使用 `ConflictResultsListPadding`（左 20、上 6、右 8、下 12 DIP）。健康性检查使用 `HealthResultsListPadding`（左 20、上 6、下 8 DIP），右侧为滚动条保留 12 DIP。卡片标题、组号、计数和圆点使用 `ConflictCardHeaderMargin`、`ConflictCardTitleMargin`、`ConflictCardGroupLabelMargin`、`ConflictCardCountMargin` 和 `ConflictCardDotStyle`。卡尾使用 `ConflictCardDividerStyle`，展开的文件区使用 `ConflictFileSurfaceStyle` 和 `SurfaceSunkenBrush`。
-
-健康板块标题用 `HealthSectionTitleMargin`（上 12、下 8），段间虚线用 `HealthSectionDividerStyle`、`DividerBrush` 和 `HealthSectionDividerMargin`（上 20、下 8）。文件行直接使用共用 `CheckFileRow`，保留基础排查的底色、悬停、等线 14 字体及靠上排列的三个图标。文件名旁的小提示通过 `AnnotationForeground` 使用评级圆点同色系的深色文字，路径颜色保持不变。健康页的 `AnnotationMargin` 使用 `CheckThickness12_0_0_0`，其他页面沿用 `CheckThickness10_0_0_0`。文件名与 Tray 条目名共用 `CheckFileNameTextStyle`。
-
-未分析文件的原因行共用 `ConflictProblemHeaderMargin`、`ConflictProblemGroupLabelStyle` 和 `ConflictProblemReasonStyle`。下方文件区使用 `ConflictProblemFilePadding`。
-
-`ClearCacheButtonStyle` 沿用设置按钮的底色、文字色、`RadiusM` 和悬停色 `SettingsButtonHoverBrush`（`#ECEAE7`）。进度和成功图标使用 `CacheClearIconSize`（12 DIP），与文字的间距使用 `CacheClearIconGap`（4 DIP）。成功勾号使用 `CacheClearCheckBrush`（`#39734F`）。
-
-「检查更新」沿用设置按钮和清除缓存的图标令牌。失败提示使用 `UpdateFailureToastInset`（左右 16、上 32 DIP）和 `UpdateFailureToastPadding`（横向 12、纵向 8 DIP）。关于页更新弹窗使用 `AboutUpdatePopupGap`（距按钮 6 DIP）、`AboutUpdatePopupPadding`（横向 18、纵向 14 DIP）、`AboutUpdatePopupVersionMargin`（上 8、下 16 DIP）、`AboutUpdatePopupRowMargin`（下 8 DIP）、`AboutUpdatePopupBorderThickness`（1 DIP）、`AboutUpdatePopupMaxWidth`（320 DIP）和 `AboutUpdatePopupProgressHeight`（4 DIP）。
+现在代码里的 Margin / Padding 用了二十多种数字（用得最多的是 8、4、10、12、20、6、18、28、26）。**现有页面的间距大多是 Stella 逐个看过、调过的，不能为了凑尺子自动改。** 这把尺子只约束新写的界面；老页面的间距要改，先列出位置和建议值给 Stella 过一遍，她点头的才改，改的 PR 附前后截图。
 
 ## 圆角
 
@@ -138,22 +121,7 @@
 
 代码里的 3 并入 4。
 
-## 扫描并发说明图标
-
-设置页局部资源：`ScanConcurrencyInfoSize` = 11（矢量图标），`ScanConcurrencyInfoTargetSize` = 24（键盘和鼠标宿主），`ScanConcurrencyInfoGap` = 左侧 2。颜色使用 `MutedBrush`，图标上沿与标题文字对齐。
-
-「外部禁用」标签用 `AccentSoftBrush` 浅紫底、`AccentBrush` 文字和 `RadiusS`。`ExternalDisabledLabelSize` 为 11，`ExternalDisabledLabelGap` 为左侧 6，`ExternalDisabledLabelPadding` 为左右各 6。
-
-## 结果搜索
-
-- `ResultPathSearch` 收起宽 30 DIP。展开时重复检测高 30、宽 164–260 DIP，冲突检测高 24、宽 144–236 DIP。两端圆角为高度的一半，右侧间距分别为 8 和 4 DIP。
-- `SearchIconSize` 为 16 DIP，`SearchIconOffset` 向右、向下各 1 DIP，`SearchClearTarget` 为 24 DIP。放大镜列宽 30 DIP（冲突页 28）。`SearchInputFontSize` 为 12 DIP。输入及清空按钮间距见控件的 `SearchInputMargin`、`SearchClearMargin`，紧凑时右侧输入留白从 4 改为 2 DIP，清空按钮不留上下边距。
-- `SearchShadow` 模糊半径 6 DIP、向下偏移 1 DIP、不透明度 0.13。结果计数使用 `SearchResultCountStyle`，字体 11 DIP，`SearchResultCountHeight` 固定为 16 DIP。搜索框展开时，计数行沿用列表缩进，与首组相隔 6 DIP。搜索框收起时取消计数行占位。零组时外边距为左 20、上 5、右 8、下 0 DIP。
-- `SearchFileNameHighlightBrush` 为 `#FFE550`，`SearchPathHighlightBrush` 为 `#FFEA85`，路径高亮仅填原行高的 23%–92% 区间。
-
 ## 组件
-
-「删除与忽略」标题提示用 `ManagementFeedbackInset`（左 24、右 12 DIP）。骨架条按文件行实际列宽排列，文件名、路径分别占首列约六成、九成。条高 `ManagementSkeletonHeight` 为 8 DIP，两行间隔 `ManagementSkeletonGap` 为 9 DIP。使用 `ComboBoxActiveFillBrush` 和 `RadiusM`，扫光经过时保留底色。
 
 现有的样式就是我们的组件库，都在 `App.xaml`。新页面先找这里有没有，没有再加，加了要写进这张表。
 
@@ -181,94 +149,10 @@
 1. 新建 `src/Sims4ModSieve.Desktop/Themes/Tokens.xaml`（颜色、字号、间距、圆角）和 `Themes/Controls.xaml`（组件样式），`App.xaml` 合并这两个文件，原有 `x:Key` 不变。
 2. 颜色：按上表替换，值不变的直接换；并入近似值的会有细微色差，附截图。
 3. 字号、圆角：按档位替换。
-4. 间距：不在迁移范围里。见「间距」一节，要改先给用户过一遍。
+4. 间距：不在迁移范围里。见「间距」一节，要改先给 Stella 过一遍。
 
 迁移完后，页面 XAML 里不应再出现 `#` 开头的色值。
-
-健康性检查整页使用 `HealthPageMargin`（28,18,28,28）、`HealthToolbarMargin`（下 16）、`HealthItemGap`（左 8）、`HealthPopupPadding`（12）、`HealthChoiceMargin`（上下 4）、`HealthBorderThickness`（1）、`HealthZeroInset`（0）、`HealthToolbarPathWidth`（216）、`HealthIconSize`（16）和 `HealthIconStroke`（1.3）。范围小窗采用白底（`SurfaceBrush`）标准标题栏弹窗，固定项 Mods / Tray 沿用基础排查当前 Mods 块的浅暖灰无框圆角块（`CheckBrushEAE7E2`、`CheckCornerRadius4`），新添加的其他文件夹直接排布在白底上，路径使用 `MutedBrush`；尺寸使用 `HealthScopeWidth`（660）、`HealthScopeHeight`（500）、`HealthScopePadding`（16）、`HealthScopeRowMargin`（下 12，用于标题下边距）、`HealthScopeItemPadding`（12,9）、`HealthScopeFixedItemMargin`（下 6）、`HealthScopeCustomItemPadding`（2,7）、`HealthScopeCustomItemMargin`（上 2）、`HealthScopeCheckMargin`（右 10）、`HealthScopeInfoMargin`（右 10）、`HealthScopePathMargin`（上 2）、`HealthScopeFooterMargin`（上 12）、`HealthScopeActionMinWidth`（72）、`HealthScopeActionPadding`（16,7）、`HealthScopeActionGap`（右 8），及 `HealthScopeCardStyle`、`HealthScopeAddButtonStyle`、`HealthScopeSecondaryActionStyle`、`HealthScopePrimaryActionStyle`、`HealthScopeChangeButtonStyle`、`HealthScopeRemoveButtonStyle`。结果和文件菜单样式由 App 共享；原样式颜色提为 `ConflictSelectionBorderBrush`（#8F8982）、`ConflictSelectionPartialBrush`（#8B847C）、`FileMenuHoverBrush`（#EEEAE4）、`FileMenuDividerBrush`（#E9E5DF），阴影色用 `FileMenuShadowColor`（#2B2927），保持基础排查原外观。
-
-健康检查扫描时，进度条本身位于结果区正中心。状态和计数在进度条上方同一行居中，底部间距用 `HealthProgressStatusInset`（16 DIP），取消文字按钮在进度条下方居中。进度条高度 `HealthProgressHeight` 为 7 DIP，宽度 `HealthProgressWidth` 为 320 DIP。
-
-健康页白底侧栏使用 `HealthSidebarColumn`（56 DIP），右侧用 `HealthSidebarDividerThickness`（1 DIP）和 `BorderBrush` 分隔。侧栏顶部用 `HealthSidebarPadding`（9 DIP）对齐首个板块标题，底部放置与 `HealthSelectionBarHeight`（38 DIP）同高居中的基础排查同款「一键展开／收起」纯图标按钮（`BareIconButtonStyle`，宽 `HealthBulkToggleWidth` 26 DIP、高 `CheckSize24` 24 DIP，图标 `Viewbox` 24×`HealthBulkToggleIconHeight` 20 DIP，描边 `HealthBulkToggleStroke` 1.35 DIP，使用 `CheckExpandAllIcon` 与 `CheckCollapseAllIcon`）。多选复用 `ConflictMultiSelectToggleStyle`，使用 `HealthMultiSelectPadding`（0,3），放置在结果大卡底部操作栏左下角。健康页底栏使用 `HealthSelectionBarStyle`、`HealthSelectionBarHeight`（固定 38 DIP，普通与多选模式不变高）、`HealthSelectionBarPadding`（左 20、上下 5、右 17 DIP）、`HealthSelectionActionHeight`（26 DIP）和 `HealthSelectionActionPadding`（14,3）；基础排查底栏保留原默认样式。健康页筛选弹层设置 `ExpandRight="True"` 向右下展开，选项列宽使用 `HealthFilterMinColumnWidth`（72 DIP）和 `HealthFilterChoiceMargin`（0,4,14,4）。健康页组头的展开箭头用 `HealthGroupChevronInset`（左 4 DIP）调整图形位置，点击区域沿用共用样式。文件行的复选框间距由 `CheckFileRow` 提供。「重新检查」按钮的底色距卡片右边缘 2 DIP。
 
 ## 检查页共用组件
 
 基础排查与健康性检查共用 `Themes/CheckResults.xaml` 中的 `CheckFileRow`（文件行）、`CheckGroupHeader`（组头）、`CheckScopeCard`（检查范围卡）、`CheckSelectionBar`（多选底栏）和 `CheckFilterPopup`／`CheckFilterSurfaceStyle`（筛选弹层）。页面只提供内容、命令和事件，基础排查的原始布局值保持不变。
-
-抽取时保留的间距、尺寸和颜色令牌：
-
-| 令牌 | 值 |
-|---|---|
-| `CheckThickness0_0_11_0` | `0,0,11,0` |
-| `CheckThickness0_0_10_0` | `0,0,10,0` |
-| `CheckThickness8_1_0_0` | `8,1,0,0` |
-| `CheckThickness10_3_0_0` | `10,3,0,0` |
-| `CheckThickness8_0_0_0` | `8,0,0,0` |
-| `CheckThickness18_0_0_0` | `18,0,0,0` |
-| `CheckThickness0` | `0` |
-| `CheckThickness20_0_0_12` | `20,0,0,12` |
-| `CheckThickness5_1` | `5,1` |
-| `CheckThickness12_10_10_10` | `12,10,10,10` |
-| `CheckThickness12_4_10_10` | `12,4,10,10` |
-| `CheckSize14` | `14` |
-| `CheckSize10` | `10` |
-| `CheckSize11` | `11` |
-| `CheckSize16` | `16` |
-| `CheckSize1_2` | `1.2` |
-| `CheckCornerRadius2` | `2` |
-| `CheckBrush8B769F` | `#8B769F` |
-| `CheckBrushA892C5` | `#A892C5` |
-| `CheckBrushDED8D0` | `#DED8D0` |
-| `CheckBrushE4DFD7` | `#E4DFD7` |
-| `CheckBrushE5E0D9` | `#E5E0D9` |
-| `CheckBrushE8E4DE` | `#E8E4DE` |
-| `CheckBrushEEE9F3` | `#EEE9F3` |
-| `CheckThickness0_0_8_0` | `0,0,8,0` |
-| `CheckSize24` | `24` |
-| `CheckThickness0_16_0_12` | `0,16,0,12` |
-| `CheckThickness0_0_0_10` | `0,0,0,10` |
-| `CheckThickness0_3_10_0` | `0,3,10,0` |
-| `CheckThickness18` | `18` |
-| `CheckThickness12_7` | `12,7` |
-| `CheckThickness12` | `12` |
-| `CheckThickness6_2` | `6,2` |
-| `CheckThickness8_2` | `8,2` |
-| `CheckSize18` | `18` |
-| `CheckSize12` | `12` |
-| `CheckCornerRadius4` | `4` |
-| `CheckBrush9A6A32` | `#9A6A32` |
-| `CheckBrushEAE7E2` | `#EAE7E2` |
-| `CheckThickness12_0_0_0` | `12,0,0,0` |
-| `CheckThickness20_10_20_10` | `20,10,20,10` |
-| `CheckThickness16_8` | `16,8` |
-| `CheckThickness0_1_0_0` | `0,1,0,0` |
-| `CheckSize32` | `32` |
-| `CheckSize48` | `48` |
-| `CheckSize54` | `54` |
-| `CheckThickness12_10_16_10` | `12,10,16,10` |
-| `CheckThickness1` | `1` |
-| `CheckColumn14` | `14` |
-| `CheckColumn10` | `10` |
-| `CheckColumn11` | `11` |
-| `CheckColumn16` | `16` |
-| `CheckColumn1_2` | `1.2` |
-| `CheckColumn24` | `24` |
-| `CheckColumn18` | `18` |
-| `CheckColumn12` | `12` |
-| `CheckColumn32` | `32` |
-| `CheckColumn48` | `48` |
-| `CheckColumn54` | `54` |
-
-`CheckNoticeInset`（47,6,0,6）使说明与组标题对齐，`CheckFilterColumn`（72）与 `CheckFilterSeparatorMargin`（0,8,0,4）沿用基础排查筛选间距。`CheckSelectionTextStyle` 沿用基础排查小号灰字和 `CheckThickness10_0_0_0`（10,0,0,0）。
-
-Tray 条目使用 `ConflictFileSurfaceStyle` 的外边距，与组下的文件行共用左边界，行内沿用检查组的箭头、标题间距和文件名样式。`HealthTrayTypeIconTemplate` 使用 `CheckSize16`、`CheckSize1_2` 和 `MutedBrush`，房间图标的地面用 `SurfaceSunkenBrush`。`HealthTrayTypeLabelStyle` 用 `CheckBrushEAE7E2` 浅灰底、`CheckCornerRadius2` 和 `CheckThickness5_1`，文字用 `CheckSize10` 和 `MutedBrush`。缺件行的浅灰底色用 `HealthTrayReferenceRowMargin`（46,0,0,2），左边缘距展开箭头的点击区右沿 2 DIP。`CheckThickness12_10_10_10` 使缺件文字与文件名对齐。地块说明沿用文件行缩进，底色用 `SurfaceBrush`。复制编号沿用健康页文字链接样式及 `AccentLightBrush`。
-
-健康页顶栏与大卡共用 `HealthSidebarColumn`（56 DIP），标题使用 `HealthTitleInset`（左 13 DIP）。路径、「更改」与「重新检查」成组靠右，`HealthPathInset`（右 12 DIP）和 `HealthRescanInset`（左 12 DIP）控制组内间距，`HealthRescanPadding` 为左右 16、上下 10 DIP，`HealthStartInset` 为 0,16,0,0。路径用 `TailPathText` 的共用主题模板，标签用 `CheckToolbarPathLabelStyle`。范围弹窗使用白底标准标题栏弹窗与 `CheckScopeCard` 的 `HealthScopeCardStyle`，内容区顶部固定展示「检查范围」标题（`FontSizeSectionTitle`），列表启用 `VirtualizingPanel.ScrollUnit="Pixel"` 按像素滚动；固定项 Mods 与 Tray 以 `CheckBrushEAE7E2` 浅暖灰圆角块贴靠顶部（仅提供「更改」，不显示勾选框与移除按钮），新添加的其他文件夹直接显示在白底上，名称取目录最后一层并保留勾选框、更改与移除按钮，下方留出空白，左下角提供「＋ 添加」，右下角提供「取消」「确定」；基础排查保持原默认 `CheckScopeCard` 样式且不显示逐行更改按钮。空文件夹单行使用 `HealthEmptyDirSurfacePadding`（12,6,10,6）；一行式状态说明动作与 Tray「去设置」链接分别使用 `HealthStatusActionStyle` 与 `HealthInlineLinkStyle`。`CheckFileRow` 在 `Metadata` 为空时折叠该行占位，避免无元数据文件行之间出现额外空白。
-
-板块侧栏使用 `CheckSectionNavigationButtonStyle` 和 `CheckNavigationTargetSize`（40 DIP）、`CheckNavigationGap`（上下 4 DIP）；图标外层用 `CheckNavigationIconBoxStyle`（`Viewbox`，尺寸 `CheckNavigationIconSize` = 20 DIP）等比放大内部 `CheckLineIconStyle`（16 DIP、1.2 DIP 描边）。选中为 `AccentSoftBrush` 底与 `AccentBrush` 图形，无问题板块保留并置灰。
-
-冲突总览已开放卡片的入口统一由共享的 `ConflictOverviewActionStyle`（位于 `Themes/CheckResults.xaml`）固定文案为「进入排查 →」，并配合 `ConflictOverviewActionInset`（-9,0,0,0）抵消按钮左内边距，使入口文字与各自卡片标题对齐。
-
-共用文字动作保留 `CheckEntranceActionPadding`（9,5），文件名关系按钮保留 `CheckFileNameTargetInset`（-10,-5,0,-5）；原始值不变。冲突总览入口文字使用 `AccentHoverBrush`，保留既有色值。
-
-文件行的勾选热区和忙碌锁分开传入：`IsSelectable` 控制文件类型是否可选，`IsSelectionEnabled` 沿用各页现有编辑锁；基础排查的不可选文件仍显示禁用的复选框，健康页排除的目标不显示复选框。
