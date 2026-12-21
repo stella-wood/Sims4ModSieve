@@ -99,7 +99,7 @@ public static class HealthGameSettings
                 if (folders.IsEmpty) deepest = Math.Max(deepest, level);
             }
         }
-        if (deepest >= 0) depth = deepest;
+        if (deepest >= 0) depth = Math.Min(deepest, HealthCheckService.PackageDepthUpperBound);
         return found ? ResourceConfig.NoFinding : ResourceConfig.NoPackageRule;
     }
 

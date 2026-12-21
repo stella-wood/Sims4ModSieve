@@ -8,6 +8,7 @@ namespace Sims4ModSieve.Core.Health;
 public sealed class HealthCheckService
 {
     public const int MaxPackageDepth = 5;
+    public const int PackageDepthUpperBound = 10;
     public const int MaxScriptDepth = 1;
 
     public HealthCheckReport Analyze(PackageConflictScanReport packages, ScriptModuleScanReport scripts,

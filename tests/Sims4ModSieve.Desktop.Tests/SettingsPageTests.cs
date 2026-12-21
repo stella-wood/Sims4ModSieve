@@ -69,6 +69,15 @@ public sealed class SettingsPageTests
             down.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await model.PendingSettingChange;
             Assert.AreEqual(7, files.Model().PackageDepth);
+            input.SetCurrentValue(TextBox.TextProperty, "11");
+            Press(Key.Enter);
+            await model.PendingSettingChange;
+            Assert.AreEqual("10", input.Text);
+            up.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Press(Key.Up);
+            await model.PendingSettingChange;
+            Assert.AreEqual(10, files.Model().PackageDepth);
+            SaveReview(window, "package-depth-max.png");
             input.SetCurrentValue(TextBox.TextProperty, "0");
             down.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await model.PendingSettingChange;

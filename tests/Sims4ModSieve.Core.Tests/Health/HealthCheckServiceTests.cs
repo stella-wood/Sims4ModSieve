@@ -17,6 +17,7 @@ public sealed class HealthCheckServiceTests
     [DataRow(null, 5)]
     [DataRow("PackedFile custom/*/*.package", 5)]
     [DataRow("PackedFile *.package", 0)]
+    [DataRow("PackedFile */*/*/*/*/*/*/*/*/*/*/*.package", 10)]
     [DataRow("PackedFile */*/*.package\nPackedFile *.package\nPackedFile custom/*/*/*.package", 2)]
     [DataRow("packedFILE \"*\\*\\*\\*.PACKAGE\" ; test\n# PackedFile */*/*/*/*.package", 3)]
     public void PackageDepthUsesDeepestGeneralRuleOrDefault(string? rules, int expected)

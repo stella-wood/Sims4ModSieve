@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Desktop.ViewModels;
 
 namespace Sims4ModSieve.Desktop;
@@ -29,7 +30,7 @@ public partial class SettingsPage : UserControl
     {
         if (DataContext is not MainWindowViewModel model) return;
         if (!int.TryParse(PackageDepthInput.Text, out var value) || value < 0) value = model.PackageDepth;
-        model.PackageDepth = (int)Math.Clamp((long)value + step, 0, int.MaxValue);
+        model.PackageDepth = Math.Min(value, HealthCheckService.PackageDepthUpperBound) + step;
         PackageDepthInput.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
     }
 

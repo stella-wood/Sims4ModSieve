@@ -118,7 +118,8 @@ public sealed partial class MainWindowViewModel
         get => pendingPackageDepth ?? packageDepthOverride ?? detectedPackageDepth;
         set
         {
-            if (IsBusy || value < 0 || value == PackageDepth) return;
+            value = Math.Clamp(value, 0, HealthCheckService.PackageDepthUpperBound);
+            if (IsBusy || value == PackageDepth) return;
             pendingPackageDepth = value;
             OnPropertyChanged();
             PendingSettingChange = ObserveSettingChangeAsync(SavePackageDepthAsync(value, ++depthChange));

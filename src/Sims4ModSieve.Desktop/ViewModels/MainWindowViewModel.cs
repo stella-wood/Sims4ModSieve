@@ -399,7 +399,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SetProperty(ref duplicateHashConcurrency, concurrency, nameof(DuplicateHashConcurrency));
         var previousRoot = ModsRoot;
         ModsRoot = NormalizePathOrNull(settings?.ModsRoot) ?? settingsSupport.FindDefaultFolder("Mods");
-        packageDepthOverride = settings?.PackageDepthOverride is >= 0 ? settings.PackageDepthOverride : null;
+        packageDepthOverride = settings?.PackageDepthOverride is int limit && limit >= 0
+            ? Math.Min(limit, Sims4ModSieve.Core.Health.HealthCheckService.PackageDepthUpperBound) : null;
         if (previousRoot != ModsRoot && IsSettingsVisible) RefreshPackageDepth();
         TrayRoot = NormalizePathOrNull(settings?.TrayRoot);
         ApplyGameIndexSettings(settings);
