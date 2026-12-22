@@ -35,6 +35,7 @@
         <SolidColorBrush x:Key="InkBrush" Color="#2B2927" />
         <SolidColorBrush x:Key="MutedBrush" Color="#706C67" />
         <SolidColorBrush x:Key="SubtleBrush" Color="#948C84" />
+        <SolidColorBrush x:Key="IdenticalVersionBrush" Color="#A39E98" />
         <SolidColorBrush x:Key="WarningTextBrush" Color="#9A6A32" />
         <!-- 文件行里的完整路径：比 MutedBrush 淡一档，正文改常规字重后跟文件名拉开 -->
         <SolidColorBrush x:Key="FilePathBrush" Color="#948F8A" />

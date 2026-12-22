@@ -142,7 +142,7 @@
                 <DataTrigger Binding="{Binding IsFile}" Value="True"><Setter TargetName="CellContent" Property="Margin" Value="6,0,6,0" /><Setter TargetName="FileName" Property="TextAlignment" Value="Center" /><Setter TargetName="Version" Property="TextAlignment" Value="Center" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsType}" Value="True"><Setter TargetName="Cell" Property="Width" Value="80" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsRelated}" Value="True"><Setter TargetName="Cell" Property="Width" Value="224" /><Setter TargetName="RelatedContent" Property="Content" Value="{Binding RelatedGroups}" /><Setter TargetName="RelatedContent" Property="ContentTemplate" Value="{StaticResource ConflictTechnicalRelatedGroupsTemplate}" /></DataTrigger>
-                <DataTrigger Binding="{Binding IsIdenticalVersion}" Value="True"><Setter TargetName="CellContent" Property="TextBlock.Foreground" Value="{StaticResource SubtleBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsIdenticalVersion}" Value="True"><Setter TargetName="CellContent" Property="TextBlock.Foreground" Value="{StaticResource IdenticalVersionBrush}" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictTechnicalTableTemplate">
@@ -181,7 +181,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding TechnicalEntry.Cells[0].Version}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource TechnicalListEvidenceTextStyle}" />
             </Grid>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding TechnicalEntry.HasIdenticalVersions}" Value="True"><Setter TargetName="ListFile" Property="TextBlock.Foreground" Value="{StaticResource SubtleBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding TechnicalEntry.HasIdenticalVersions}" Value="True"><Setter TargetName="ListFile" Property="TextBlock.Foreground" Value="{StaticResource IdenticalVersionBrush}" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <Style x:Key="ConflictTechnicalScrollBarStyle" TargetType="ScrollBar">
