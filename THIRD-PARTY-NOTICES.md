@@ -20,6 +20,9 @@
   （Packages 用于有界流式 zlib 解压；Core 用于脚本 ZIP 的有界 DEFLATE 解压、结束状态及 CRC 校验。
   原本也由 LlamaLogic 传递引入，版本未变，第三方类型不暴露在公开扫描接口中。）
 
+- `YamlDotNet` 18.1.2 — MIT — https://github.com/aaubry/YamlDotNet
+  （由 LlamaLogic 传递引入 16.3.0，本项目不直接调用。直接引用只为覆盖有漏洞的旧版，见 GHSA-r5w3-c3gf-w53h。）
+
 ### 传递依赖
 
 `LlamaLogic.Packages` 自身带入以下包（版本取自
@@ -40,7 +43,6 @@
 | `Nito.Disposables` | 2.2.1 | MIT |
 | `StbImageSharp` | 2.30.16 | Unlicense OR MIT；上游声明 Public Domain or MIT |
 | `StbImageWriteSharp` | 1.16.7 | 上游声明 Public Domain |
-| `YamlDotNet` | 16.3.0 | MIT |
 
 各包按实际分发版本随附完整授权文本于 `licenses/`；`Nito.AsyncEx` 的六个拆分包共用该仓库同版本许可证。
 `BCnEncoder.Net` 的两个许可文本均取自 nuspec 指定提交。StbImageSharp 的 Unlicense 与上游 README 授权声明、StbImageWriteSharp 的上游 Public Domain 声明一并提供。
