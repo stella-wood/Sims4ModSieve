@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Common_Change" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="Common_ClearSelection" xml:space="preserve">
+    <value>清空勾选</value>
+  </data>
+  <data name="Common_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Common_Copied" xml:space="preserve">
+    <value>复制成功</value>
+  </data>
+  <data name="Common_Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Common_Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Common_OpenFolder" xml:space="preserve">
+    <value>打开文件夹</value>
+  </data>
+  <data name="Common_Refresh" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="Common_SelectAll" xml:space="preserve">
+    <value>全选</value>
+  </data>
+  <data name="Settings_About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Settings_AboutDescription" xml:space="preserve">
+    <value>《模拟人生 4》Mod 整理工具</value>
+  </data>
+  <data name="Settings_AddIgnored" xml:space="preserve">
+    <value>＋添加</value>
+  </data>
+  <data name="Settings_AiHelp" xml:space="preserve">
+    <value>AI 排查</value>
+  </data>
+  <data name="Settings_AiStepCopy" xml:space="preserve">
+    <value>① 复制下列提示词</value>
+  </data>
+  <data name="Settings_AiStepCopyHint" xml:space="preserve">
+    <value>（可自行修改）</value>
+  </data>
+  <data name="Settings_AiStepReview" xml:space="preserve">
+    <value>③ 先核对 AI 列出的文件，确认后再让它处理</value>
+  </data>
+  <data name="Settings_AiStepSend" xml:space="preserve">
+    <value>② 发送给你的 AI 助手</value>
+  </data>
+  <data name="Settings_AiStepSendHint" xml:space="preserve">
+    <value>*需使用能读取本机文件并运行命令的 AI 助手，如 Claude Code、Codex</value>
+  </data>
+  <data name="Settings_AiTitle" xml:space="preserve">
+    <value>如何使用 AI 帮助排查？</value>
+  </data>
+  <data name="Settings_BaseGame" xml:space="preserve">
+    <value>游戏本体</value>
+  </data>
+  <data name="Settings_BaseGameSnapshotStatus" xml:space="preserve">
+    <value>游戏本体快照状态</value>
+  </data>
+  <data name="Settings_CacheCleared" xml:space="preserve">
+    <value>缓存已清除</value>
+  </data>
+  <data name="Settings_CacheSize" xml:space="preserve">
+    <value>缓存（{0}）</value>
+    <comment>{0} 为缓存大小，含单位</comment>
+  </data>
+  <data name="Settings_CancelDownload" xml:space="preserve">
+    <value>取消下载</value>
+  </data>
+  <data name="Settings_CheckUpdate" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="Settings_CheckingUpdate" xml:space="preserve">
+    <value>检查中</value>
+  </data>
+  <data name="Settings_ChooseGameInstallFolder" xml:space="preserve">
+    <value>选择 Sims 4 安装目录</value>
+  </data>
+  <data name="Settings_ClearCache" xml:space="preserve">
+    <value>清除缓存</value>
+  </data>
+  <data name="Settings_ClearingCache" xml:space="preserve">
+    <value>正在清除缓存</value>
+  </data>
+  <data name="Settings_ClearingCacheShort" xml:space="preserve">
+    <value>正在清除</value>
+  </data>
+  <data name="Settings_ColumnAction" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Settings_ColumnFile" xml:space="preserve">
+    <value>文件</value>
+  </data>
+  <data name="Settings_ColumnSize" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="Settings_ConcurrencyAuto" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="Settings_CopyAiPrompt" xml:space="preserve">
+    <value>复制提示词</value>
+  </data>
+  <data name="Settings_CopyDiagnostics" xml:space="preserve">
+    <value>复制诊断信息</value>
+  </data>
+  <data name="Settings_CopyScanTiming" xml:space="preserve">
+    <value>复制扫描计时</value>
+  </data>
+  <data name="Settings_Credits" xml:space="preserve">
+    <value>感谢名单</value>
+  </data>
+  <data name="Settings_DecreasePackageDepth" xml:space="preserve">
+    <value>减少一层</value>
+  </data>
+  <data name="Settings_DefaultModsFolder" xml:space="preserve">
+    <value>默认 Mods 文件夹</value>
+  </data>
+  <data name="Settings_Diagnostics" xml:space="preserve">
+    <value>诊断与反馈</value>
+  </data>
+  <data name="Settings_DownloadUpdate" xml:space="preserve">
+    <value>下载更新</value>
+  </data>
+  <data name="Settings_ErrorLogs" xml:space="preserve">
+    <value>错误记录</value>
+  </data>
+  <data name="Settings_ExternallyDisabled" xml:space="preserve">
+    <value>外部禁用</value>
+  </data>
+  <data name="Settings_ExternallyDisabledHelp" xml:space="preserve">
+    <value>此文件在 Sieve 之外禁用。这里的时间是首次发现时间。如果是其他 Mod 管理器禁用的，在这里启用后，那个工具的记录可能对不上。</value>
+  </data>
+  <data name="Settings_Feedback" xml:space="preserve">
+    <value>反馈问题</value>
+  </data>
+  <data name="Settings_FeedbackHint" xml:space="preserve">
+    <value>可附上诊断信息，帮助定位问题</value>
+  </data>
+  <data name="Settings_FileManagement" xml:space="preserve">
+    <value>删除与忽略</value>
+  </data>
+  <data name="Settings_FolderUnavailable" xml:space="preserve">
+    <value>文件夹不可访问</value>
+  </data>
+  <data name="Settings_GameFolders" xml:space="preserve">
+    <value>游戏文件夹</value>
+  </data>
+  <data name="Settings_GameInstallFolder" xml:space="preserve">
+    <value>Sims 4 安装目录</value>
+  </data>
+  <data name="Settings_General" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="Settings_HealthCheck" xml:space="preserve">
+    <value>健康性检查</value>
+  </data>
+  <data name="Settings_IncreasePackageDepth" xml:space="preserve">
+    <value>增加一层</value>
+  </data>
+  <data name="Settings_LastScanTiming" xml:space="preserve">
+    <value>最近一次扫描计时</value>
+  </data>
+  <data name="Settings_License" xml:space="preserve">
+    <value>MIT 许可证</value>
+  </data>
+  <data name="Settings_OpenErrorLogFolder" xml:space="preserve">
+    <value>打开错误日志文件夹</value>
+  </data>
+  <data name="Settings_OpenFeedback" xml:space="preserve">
+    <value>前往 GitHub 反馈</value>
+  </data>
+  <data name="Settings_OpenGameFolder" xml:space="preserve">
+    <value>打开游戏文件夹</value>
+  </data>
+  <data name="Settings_OpenGitHub" xml:space="preserve">
+    <value>前往 GitHub</value>
+  </data>
+  <data name="Settings_OpenNamedFolder" xml:space="preserve">
+    <value>打开{0}</value>
+    <comment>{0} 为日志名称</comment>
+  </data>
+  <data name="Settings_OpenReleasePage" xml:space="preserve">
+    <value>打开发布页</value>
+  </data>
+  <data name="Settings_OpenScanTimingFolder" xml:space="preserve">
+    <value>打开扫描计时日志文件夹</value>
+  </data>
+  <data name="Settings_PackageDepth" xml:space="preserve">
+    <value>package 检测层数</value>
+  </data>
+  <data name="Settings_PackageDepthUnit" xml:space="preserve">
+    <value>层</value>
+    <comment>跟在层数后面的单位</comment>
+  </data>
+  <data name="Settings_ProjectHome" xml:space="preserve">
+    <value>项目主页</value>
+  </data>
+  <data name="Settings_RefreshErrorLogs" xml:space="preserve">
+    <value>刷新错误记录</value>
+  </data>
+  <data name="Settings_RefreshFileManagement" xml:space="preserve">
+    <value>刷新删除与忽略</value>
+  </data>
+  <data name="Settings_RefreshScanTiming" xml:space="preserve">
+    <value>刷新扫描计时</value>
+  </data>
+  <data name="Settings_RestartToUpdate" xml:space="preserve">
+    <value>重启并更新</value>
+  </data>
+  <data name="Settings_ScanConcurrency" xml:space="preserve">
+    <value>扫描并发</value>
+  </data>
+  <data name="Settings_ScanConcurrencyHelp" xml:space="preserve">
+    <value>固态硬盘默认4（package 索引和资源比较最高 8），机械硬盘默认1，未知默认2</value>
+  </data>
+  <data name="Settings_ScanConcurrencyInfo" xml:space="preserve">
+    <value>扫描并发说明</value>
+  </data>
+  <data name="Settings_ScanPerformance" xml:space="preserve">
+    <value>扫描性能</value>
+  </data>
+  <data name="Settings_StopIgnoring" xml:space="preserve">
+    <value>取消忽略</value>
+  </data>
+  <data name="Settings_ThirdPartyNotices" xml:space="preserve">
+    <value>第三方声明</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Settings_TrayFolder" xml:space="preserve">
+    <value>Tray 文件夹</value>
+  </data>
+  <data name="Settings_UpToDate" xml:space="preserve">
+    <value>已是最新版本</value>
+  </data>
+  <data name="Settings_UseBaseGameInfo" xml:space="preserve">
+    <value>使用游戏本体信息</value>
+  </data>
+  <data name="Settings_Version" xml:space="preserve">
+    <value>版本 {0}</value>
+    <comment>{0} 为版本号</comment>
+  </data>
+  <data name="Settings_ViewLicense" xml:space="preserve">
+    <value>查看许可证</value>
+  </data>
+  <data name="Settings_ViewNotices" xml:space="preserve">
+    <value>查看声明</value>
+  </data>
+</root>

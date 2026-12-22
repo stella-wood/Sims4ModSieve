@@ -27,7 +27,6 @@
         <Thickness x:Key="ExternalDisabledLabelPadding">6,0</Thickness>
         <CornerRadius x:Key="RadiusS">2</CornerRadius>
         <sys:Double x:Key="ExternalDisabledLabelSize">11</sys:Double>
-        <sys:String x:Key="ExternalDisabledHelp">此文件在 Sieve 之外禁用。这里的时间是首次发现时间。如果是其他 Mod 管理器禁用的，在这里启用后，那个工具的记录可能对不上。</sys:String>
         <sys:Double x:Key="CacheClearIconSize">12</sys:Double>
         <Thickness x:Key="CacheClearIconGap">0,0,4,0</Thickness>
         <SolidColorBrush x:Key="CacheClearCheckBrush" Color="#39734F" />
@@ -119,14 +118,14 @@
             </Setter>
         </Style>
         <Style x:Key="CheckUpdateButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
-            <Setter Property="AutomationProperties.Name" Value="检查更新" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_CheckUpdate}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Host" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                                 CornerRadius="{StaticResource RadiusM}">
                             <Grid IsHitTestVisible="False">
-                                <TextBlock x:Name="CheckUpdateLabel" Text="检查更新" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="CheckUpdateLabel" Text="{x:Static local:UiText.Settings_CheckUpdate}" HorizontalAlignment="Center" />
                                 <StackPanel x:Name="CheckingUpdateLabel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
                                     <Grid x:Name="CheckUpdateSpinner" Width="{StaticResource CacheClearIconSize}" Height="{StaticResource CacheClearIconSize}"
                                           Margin="{StaticResource CacheClearIconGap}" VerticalAlignment="Center"
@@ -135,7 +134,7 @@
                                         <Path Data="M 6,1 A 5,5 0 1 1 1,6" Stroke="{TemplateBinding Foreground}"
                                               StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                     </Grid>
-                                    <TextBlock Text="检查中" Foreground="{StaticResource MutedBrush}" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_CheckingUpdate}" Foreground="{StaticResource MutedBrush}" />
                                 </StackPanel>
                                 <StackPanel x:Name="CurrentUpdateLabel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
                                     <Grid Width="{StaticResource CacheClearIconSize}" Height="{StaticResource CacheClearIconSize}"
@@ -143,7 +142,7 @@
                                         <Path Data="M 1.5,6 L 4.5,9 L 10.5,3" Stroke="{StaticResource CacheClearCheckBrush}"
                                               StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                                     </Grid>
-                                    <TextBlock Text="已是最新版本" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_UpToDate}" />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -172,15 +171,15 @@
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsManualUpdateChecking}" Value="True">
-                    <Setter Property="AutomationProperties.Name" Value="检查中" />
+                    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_CheckingUpdate}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsManualUpdateCurrent}" Value="True">
-                    <Setter Property="AutomationProperties.Name" Value="已是最新版本" />
+                    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_UpToDate}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="ClearCacheButtonStyle" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
-            <Setter Property="AutomationProperties.Name" Value="清除缓存" />
+            <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_ClearCache}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -188,7 +187,7 @@
                             <Border x:Name="Host" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                                     CornerRadius="{StaticResource RadiusM}">
                                 <Grid IsHitTestVisible="False">
-                                    <TextBlock x:Name="IdleLabel" Text="清除缓存" HorizontalAlignment="Center"
+                                    <TextBlock x:Name="IdleLabel" Text="{x:Static local:UiText.Settings_ClearCache}" HorizontalAlignment="Center"
                                                VerticalAlignment="Center" IsVisibleChanged="CacheClearContent_IsVisibleChanged" />
                                     <StackPanel x:Name="ClearingLabel" Orientation="Horizontal" HorizontalAlignment="Center"
                                                 VerticalAlignment="Center" Visibility="Hidden">
@@ -199,7 +198,7 @@
                                             <Path Data="M 6,1 A 5,5 0 1 1 1,6" Stroke="{TemplateBinding Foreground}"
                                                   StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                         </Grid>
-                                        <TextBlock Text="正在清除" />
+                                        <TextBlock Text="{x:Static local:UiText.Settings_ClearingCacheShort}" />
                                     </StackPanel>
                                     <StackPanel x:Name="ClearedLabel" Orientation="Horizontal" HorizontalAlignment="Center"
                                                 VerticalAlignment="Center" Visibility="Hidden"
@@ -209,7 +208,7 @@
                                             <Path Data="M 1.5,6 L 4.5,9 L 10.5,3" Stroke="{StaticResource CacheClearCheckBrush}"
                                                   StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                                         </Grid>
-                                        <TextBlock Text="缓存已清除" />
+                                        <TextBlock Text="{x:Static local:UiText.Settings_CacheCleared}" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -237,10 +236,10 @@
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding CacheClearStatus}" Value="Clearing">
-                    <Setter Property="AutomationProperties.Name" Value="正在清除缓存" />
+                    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_ClearingCache}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding CacheClearStatus}" Value="Cleared">
-                    <Setter Property="AutomationProperties.Name" Value="缓存已清除" />
+                    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Settings_CacheCleared}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -402,11 +401,11 @@
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
                                 <Border Grid.Column="1" Background="{StaticResource AccentSoftBrush}"
                                     CornerRadius="{StaticResource RadiusS}" Padding="{StaticResource ExternalDisabledLabelPadding}"
-                                    ToolTip="{StaticResource ExternalDisabledHelp}" VerticalAlignment="Center"
+                                    ToolTip="{x:Static local:UiText.Settings_ExternallyDisabledHelp}" VerticalAlignment="Center"
                                     Margin="{StaticResource ExternalDisabledLabelGap}"
                                     Visibility="{Binding IsExternalDisabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <TextBlock Text="外部禁用" AutomationProperties.Name="外部禁用"
-                                        AutomationProperties.HelpText="{StaticResource ExternalDisabledHelp}"
+                                    <TextBlock Text="{x:Static local:UiText.Settings_ExternallyDisabled}" AutomationProperties.Name="{x:Static local:UiText.Settings_ExternallyDisabled}"
+                                        AutomationProperties.HelpText="{x:Static local:UiText.Settings_ExternallyDisabledHelp}"
                                         Foreground="{StaticResource AccentBrush}" FontSize="{StaticResource ExternalDisabledLabelSize}" />
                                 </Border>
                             </Grid>
@@ -423,7 +422,7 @@
                                 <DataTrigger Binding="{Binding CanRestore}" Value="True"><Setter Property="Margin" Value="8,0,0,0" /></DataTrigger>
                             </Style.Triggers></Style></Button.Style>
                         </Button>
-                        <Button Opacity="1" Content="删除" Style="{StaticResource ManagedFileAction}" Command="{Binding DeleteCommand}" ToolTip="{Binding Path}" Margin="8,0,0,0"
+                        <Button Opacity="1" Content="{x:Static local:UiText.Common_Delete}" Style="{StaticResource ManagedFileAction}" Command="{Binding DeleteCommand}" ToolTip="{Binding Path}" Margin="8,0,0,0"
                             Visibility="{Binding CanDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                 </Grid>
@@ -468,8 +467,8 @@
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Title}" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
-                    <Button Opacity="1" Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenFolderCommand}" ToolTip="打开文件夹"
-                        AutomationProperties.Name="{Binding Title, StringFormat=打开{0}}" Visibility="{Binding HasFolder, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button Opacity="1" Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenFolderCommand}" ToolTip="{x:Static local:UiText.Common_OpenFolder}"
+                        AutomationProperties.Name="{Binding Title, StringFormat={x:Static local:UiText.Settings_OpenNamedFolder}}" Visibility="{Binding HasFolder, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" StrokeLineJoin="Round" IsHitTestVisible="False"
                             Data="M 2,18 L 2,5 L 7,5 L 9,7 L 18,7 L 18,10 M 2,18 L 5.5,10 L 21,10 L 17.5,18 Z" />
                     </Button>
@@ -496,12 +495,12 @@
                     </TextBlock>
                     <StackPanel Grid.Column="3" Orientation="Horizontal">
                         <StackPanel Orientation="Horizontal" Visibility="{Binding IsMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <Button Opacity="1" Content="全选" Command="{Binding SelectAllCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
-                            <Button Opacity="1" Content="清空勾选" Command="{Binding ClearSelectionCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
+                            <Button Opacity="1" Content="{x:Static local:UiText.Common_SelectAll}" Command="{Binding SelectAllCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
+                            <Button Opacity="1" Content="{x:Static local:UiText.Common_ClearSelection}" Command="{Binding ClearSelectionCommand}" Style="{StaticResource ManagedFileAction}" Margin="0,0,20,0" />
                         </StackPanel>
                         <Button Opacity="1" Content="{Binding MultiSelectText}" Command="{Binding ToggleMultiSelectCommand}" Style="{StaticResource SettingsButton}"
                             Visibility="{Binding HasMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <Button Opacity="1" Content="＋添加" Command="{Binding AddCommand}" Margin="20,0,0,0">
+                        <Button Opacity="1" Content="{x:Static local:UiText.Settings_AddIgnored}" Command="{Binding AddCommand}" Margin="20,0,0,0">
                             <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SettingsButton}">
                                 <Setter Property="Visibility" Value="{Binding HasAdd, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Style.Triggers><DataTrigger Binding="{Binding IsMultiSelect}" Value="True">
@@ -521,14 +520,14 @@
                                     <ColumnDefinition Width="17*" /><ColumnDefinition Width="18" />
                                     <ColumnDefinition Width="19*" MinWidth="100" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="文件" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Static local:UiText.Settings_ColumnFile}" VerticalAlignment="Center">
                                     <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
                                         <DataTrigger Binding="{Binding IsMultiSelect}" Value="True"><Setter Property="Margin" Value="30,0,0,0" /></DataTrigger>
                                     </Style.Triggers></Style></TextBlock.Style>
                                 </TextBlock>
-                                <TextBlock Grid.Column="2" Text="大小" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{x:Static local:UiText.Settings_ColumnSize}" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                 <TextBlock Grid.Column="4" Text="{Binding TimeHeader}" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                                <TextBlock Grid.Column="6" Text="操作" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="6" Text="{x:Static local:UiText.Settings_ColumnAction}" VerticalAlignment="Center" HorizontalAlignment="Right" />
                             </Grid>
                         </Border>
                         <ListBox x:Name="ManagementFileList" ItemsSource="{Binding Files}" ItemTemplate="{StaticResource ManagedFileTemplate}"
@@ -549,8 +548,8 @@
                 <DockPanel Margin="0,12,0,0" Visibility="{Binding IsMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Content="{Binding BulkActionText}" Command="{Binding BulkRestoreCommand}" IsEnabled="{Binding HasSelection}" Style="{StaticResource ManagedBulkRestoreButton}" Visibility="{Binding HasRestore, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <Button Content="取消忽略" Command="{Binding BulkRemoveCommand}" IsEnabled="{Binding HasSelection}" Style="{StaticResource SettingsButton}" Visibility="{Binding IsIgnored, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <Button Content="删除" Command="{Binding BulkDeleteCommand}" IsEnabled="{Binding HasSelection}" Style="{StaticResource SettingsButton}" Margin="12,0,0,0" Visibility="{Binding HasDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Button Content="{x:Static local:UiText.Settings_StopIgnoring}" Command="{Binding BulkRemoveCommand}" IsEnabled="{Binding HasSelection}" Style="{StaticResource SettingsButton}" Visibility="{Binding IsIgnored, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <Button Content="{x:Static local:UiText.Common_Delete}" Command="{Binding BulkDeleteCommand}" IsEnabled="{Binding HasSelection}" Style="{StaticResource SettingsButton}" Margin="12,0,0,0" Visibility="{Binding HasDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                     <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
                 </DockPanel>
@@ -593,7 +592,7 @@
                     </Path>
                     <Path Data="M108,138 h6 v8 h-6 Z M111,136 h6 v8" />
                     <Path><Path.Data><RectangleGeometry Rect="98,130,66,26" RadiusX="13" RadiusY="13" /></Path.Data></Path>
-                    <TextBlock Canvas.Left="119" Canvas.Top="131" Width="40" Text="复制" />
+                    <TextBlock Canvas.Left="119" Canvas.Top="131" Width="40" Text="{x:Static local:UiText.Common_Copy}" />
                     <Path Canvas.Left="160" Canvas.Top="148" Data="{StaticResource AiPointer}" Fill="{StaticResource SurfaceBrush}" />
                 </Canvas>
                 <Path Data="M289,125 Q340,76 414,67 M646,67 Q720,76 771,125" StrokeDashArray="3 4" />
@@ -620,7 +619,7 @@
                     <Path><Path.Data><EllipseGeometry Center="150,93" RadiusX="21" RadiusY="21" /></Path.Data></Path>
                     <Path Data="M165,108 L178,121" StrokeThickness="3" />
                     <Path><Path.Data><RectangleGeometry Rect="58,124,64,26" RadiusX="13" RadiusY="13" /></Path.Data></Path>
-                    <TextBlock Canvas.Left="58" Canvas.Top="125" Width="64" Text="确认" />
+                    <TextBlock Canvas.Left="58" Canvas.Top="125" Width="64" Text="{x:Static local:UiText.Common_Confirm}" />
                     <Path Canvas.Left="116" Canvas.Top="142" Data="{StaticResource AiPointer}" Fill="{StaticResource SurfaceBrush}" />
                 </Canvas>
             </Canvas>
@@ -630,49 +629,49 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="208" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <Border Background="#F8F7F5" BorderBrush="#E7E4E0" BorderThickness="0,0,1,0">
             <StackPanel Margin="12,26,12,0" KeyboardNavigation.TabNavigation="Continue">
-                <TextBlock Text="设置" FontSize="19" FontWeight="Normal" Margin="10,0,0,28" />
-                <RadioButton x:Name="FoldersSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="常规"
+                <TextBlock Text="{x:Static local:UiText.Settings_Title}" FontSize="19" FontWeight="Normal" Margin="10,0,0,28" />
+                <RadioButton x:Name="FoldersSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_General}"
                              IsChecked="{Binding IsFoldersSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="folders">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}" Data="M 9.92,2.22 L 14.08,2.22 L 14.53,5.05 L 16.76,6.33 L 19.43,5.31 L 21.51,8.91 L 19.29,10.72 L 19.29,13.28 L 21.51,15.09 L 19.43,18.69 L 16.76,17.67 L 14.53,18.95 L 14.08,21.78 L 9.92,21.78 L 9.47,18.95 L 7.24,17.67 L 4.57,18.69 L 2.49,15.09 L 4.71,13.28 L 4.71,10.72 L 2.49,8.91 L 4.57,5.31 L 7.24,6.33 L 9.47,5.05 Z M 15.3,12 A 3.3,3.3 0 1 1 8.7,12 A 3.3,3.3 0 1 1 15.3,12 Z" />
-                        <TextBlock Text="常规" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_General}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="FileManagementSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="删除与忽略"
+                <RadioButton x:Name="FileManagementSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_FileManagement}"
                              IsChecked="{Binding IsFileManagementSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="files">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}" Data="M 3,6 L 9,6 L 11,8 L 21,8 L 21,20 L 3,20 Z M 3,6 L 3,4 L 9,4 L 11,6 L 19,6 L 19,8" />
-                        <TextBlock Text="删除与忽略" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_FileManagement}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="DiagnosticsSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="诊断与反馈"
+                <RadioButton x:Name="DiagnosticsSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_Diagnostics}"
                              IsChecked="{Binding IsDiagnosticsSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="diagnostics">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}" Data="M 3,3 L 19,3 L 19,15 L 10,15 L 5,19 L 5,15 L 3,15 Z M 7,7 L 15,7 M 7,11 L 12,11" />
-                        <TextBlock Text="诊断与反馈" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_Diagnostics}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="AiSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="AI 排查"
+                <RadioButton x:Name="AiSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_AiHelp}"
                              IsChecked="{Binding IsAiSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="ai">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}"
                               Data="M7,7 H17 Q20,7 20,10 V18 Q20,21 17,21 H7 Q4,21 4,18 V10 Q4,7 7,7 Z M12,7 V3 M11,3 H13 M4,12 H1 V16 H4 M20,12 H23 V16 H20 M10,14 A1,1 0 1 1 8,14 A1,1 0 1 1 10,14 M16,14 A1,1 0 1 1 14,14 A1,1 0 1 1 16,14" />
-                        <TextBlock Text="AI 排查" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_AiHelp}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="CreditsSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="感谢名单"
+                <RadioButton x:Name="CreditsSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_Credits}"
                              IsChecked="{Binding IsCreditsSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="credits">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}" Fill="{x:Null}"
                               Data="M 12,21 C 10,19 2,13 2,7.5 C 2,1.5 9,0.5 12,6 C 15,0.5 22,1.5 22,7.5 C 22,13 14,19 12,21 Z" />
-                        <TextBlock Text="感谢名单" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_Credits}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="AboutSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="关于"
+                <RadioButton x:Name="AboutSectionButton" Style="{StaticResource SettingsNav}" AutomationProperties.Name="{x:Static local:UiText.Settings_About}"
                              IsChecked="{Binding IsAboutSettings, Mode=TwoWay}" Command="{Binding SelectSettingsSectionCommand}" CommandParameter="about">
                     <StackPanel Orientation="Horizontal">
                         <Path Style="{StaticResource SettingsNavIcon}" Data="M 11,2 A 9,9 0 1 1 10.99,2 M 11,6 L 11,7 M 11,10 L 11,16" />
-                        <TextBlock Text="关于" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_About}" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
             </StackPanel>
@@ -702,33 +701,33 @@
                 <StackPanel x:Name="FileManagementPanel" Visibility="{Binding IsFileManagementSettings, Converter={StaticResource BooleanToVisibilityConverter}}" IsEnabled="{Binding CanEditFileManagement}">
                     <Grid Margin="0,0,0,38">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock x:Name="FileManagementTitle" Text="删除与忽略" Style="{StaticResource SettingsTitle}" Margin="0" />
-                        <Button Opacity="1" x:Name="FileManagementRefreshButton" Grid.Column="1" Content="刷新" Command="{Binding RefreshFileManagementCommand}"
-                            Style="{StaticResource DiagnosticRefreshButton}" VerticalAlignment="Center" AutomationProperties.Name="刷新删除与忽略" />
+                        <TextBlock x:Name="FileManagementTitle" Text="{x:Static local:UiText.Settings_FileManagement}" Style="{StaticResource SettingsTitle}" Margin="0" />
+                        <Button Opacity="1" x:Name="FileManagementRefreshButton" Grid.Column="1" Content="{x:Static local:UiText.Common_Refresh}" Command="{Binding RefreshFileManagementCommand}"
+                            Style="{StaticResource DiagnosticRefreshButton}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static local:UiText.Settings_RefreshFileManagement}" />
                     </Grid>
                     <ContentControl Content="{Binding DisabledFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" />
                     <ContentControl Content="{Binding RecentDeletedFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" Margin="{StaticResource SettingsSectionGap}" />
                     <ContentControl Content="{Binding IgnoredFiles}" ContentTemplate="{StaticResource FileManagementSectionTemplate}" HorizontalContentAlignment="Stretch" Margin="0,80,0,0" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsFoldersSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="常规" Style="{StaticResource SettingsTitle}" />
-                    <TextBlock Text="游戏文件夹" Style="{StaticResource SettingsGroupTitle}" Margin="0,0,0,15" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_General}" Style="{StaticResource SettingsTitle}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_GameFolders}" Style="{StaticResource SettingsGroupTitle}" Margin="0,0,0,15" />
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel>
                             <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <TextBlock Text="默认 Mods 文件夹" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_DefaultModsFolder}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding ModsRootDisplay}" ToolTip="{Binding ModsRoot}" Style="{StaticResource SettingsPath}" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="OpenModsButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenModsFolderCommand}" />
-                                        <Button x:Name="ChangeDefaultModsButton" Content="更改" Style="{StaticResource SettingsButton}" Command="{Binding ChangeDefaultModsRootCommand}" />
+                                        <Button x:Name="OpenModsButton" Content="{x:Static local:UiText.Common_OpenFolder}" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenModsFolderCommand}" />
+                                        <Button x:Name="ChangeDefaultModsButton" Content="{x:Static local:UiText.Common_Change}" Style="{StaticResource SettingsButton}" Command="{Binding ChangeDefaultModsRootCommand}" />
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Grid.Row="1" Grid.Column="1">
-                                    <TextBlock Text="文件夹不可访问" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasModsRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_FolderUnavailable}" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasModsRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <TextBlock Text="{Binding ModsFolderFeedback}" Style="{StaticResource SettingsFeedback}" />
                                 </StackPanel>
                             </Grid>
@@ -736,33 +735,33 @@
                             <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <TextBlock Text="Tray 文件夹" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_TrayFolder}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding TrayRootDisplay}" ToolTip="{Binding TrayRoot}" Style="{StaticResource SettingsPath}" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="OpenTrayButton" Content="打开文件夹" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenTrayFolderCommand}" Visibility="{Binding HasTrayRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Button x:Name="OpenTrayButton" Content="{x:Static local:UiText.Common_OpenFolder}" Style="{StaticResource SettingsButton}" Margin="0,0,10,0" Command="{Binding OpenTrayFolderCommand}" Visibility="{Binding HasTrayRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <Button x:Name="ChangeTrayButton" Content="{Binding TrayRootActionText}" Style="{StaticResource SettingsButton}" Command="{Binding ChangeTrayRootCommand}" />
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Grid.Row="1" Grid.Column="1">
-                                    <TextBlock Text="文件夹不可访问" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasTrayRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_FolderUnavailable}" Style="{StaticResource SettingsFeedback}" HorizontalAlignment="Right" Visibility="{Binding HasTrayRootAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <TextBlock Text="{Binding TrayFolderFeedback}" Style="{StaticResource SettingsFeedback}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="游戏本体" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_BaseGame}" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
                     <Border x:Name="GameIndexGroup" Style="{StaticResource SettingsGroup}" Margin="{StaticResource SettingsGroupHeadingGap}">
                         <StackPanel>
                             <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="使用游戏本体信息" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_UseBaseGameInfo}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
                                     <Button x:Name="GameSnapshotInfo" Style="{StaticResource BareIconButtonStyle}"
                                             Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}"
                                             Margin="{StaticResource ScanConcurrencyInfoGap}" Background="Transparent"
-                                            AutomationProperties.Name="游戏本体快照状态" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
+                                            AutomationProperties.Name="{x:Static local:UiText.Settings_BaseGameSnapshotStatus}" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
                                             ToolTip="{Binding GameIndexStatusText}">
                                         <Path Data="{StaticResource SettingsInfoGlyph}" Width="{StaticResource ScanConcurrencyInfoSize}"
                                               Height="{StaticResource ScanConcurrencyInfoSize}" Fill="{StaticResource MutedBrush}" Stretch="Uniform"
@@ -770,24 +769,24 @@
                                     </Button>
                                 </StackPanel>
                                 <ToggleButton Grid.Column="1" x:Name="UseGameInfoSwitch" Style="{StaticResource GameInfoSwitch}"
-                                              AutomationProperties.Name="使用游戏本体信息" IsEnabled="{Binding CanEditGameIndexSettings}"
+                                              AutomationProperties.Name="{x:Static local:UiText.Settings_UseBaseGameInfo}" IsEnabled="{Binding CanEditGameIndexSettings}"
                                               IsChecked="{Binding UseGameBaseInfo, Mode=TwoWay}" />
                             </Grid>
                             <Border Style="{StaticResource SettingsGroupDivider}" />
                             <Grid Margin="{StaticResource SettingsGroupRowInset}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="1.25*" /></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <TextBlock Text="Sims 4 安装目录" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_GameInstallFolder}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" Margin="0,0,18,0" />
                                 <Grid Grid.Column="1">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <TextBlock x:Name="GameInstallPath" Text="{Binding GameInstallRootDisplay}" ToolTip="{Binding GameInstallRoot}"
                                                Style="{StaticResource SettingsPath}" MaxWidth="{StaticResource GameInstallPathMaxWidth}" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="OpenGameLocationButton" Content="打开文件夹" Style="{StaticResource SettingsButton}"
-                                                AutomationProperties.Name="打开游戏文件夹" Command="{Binding OpenGameFolderCommand}"
+                                        <Button x:Name="OpenGameLocationButton" Content="{x:Static local:UiText.Common_OpenFolder}" Style="{StaticResource SettingsButton}"
+                                                AutomationProperties.Name="{x:Static local:UiText.Settings_OpenGameFolder}" Command="{Binding OpenGameFolderCommand}"
                                                 Visibility="{Binding HasGameInstallRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <Button x:Name="ChooseGameLocationButton" Content="{Binding ChooseGameRootText}" Style="{StaticResource SettingsButton}"
-                                                Margin="{StaticResource SettingsRowActionGap}" AutomationProperties.Name="选择 Sims 4 安装目录"
+                                                Margin="{StaticResource SettingsRowActionGap}" AutomationProperties.Name="{x:Static local:UiText.Settings_ChooseGameInstallFolder}"
                                                 Command="{Binding ChooseGameRootCommand}" />
                                     </StackPanel>
                                 </Grid>
@@ -795,15 +794,15 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="健康性检查" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_HealthCheck}" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
                     <Border Style="{StaticResource SettingsGroup}" Margin="{StaticResource SettingsGroupHeadingGap}">
                         <Grid Margin="{StaticResource SettingsGroupRowInset}" IsEnabled="{Binding CanEditSources}">
-                            <TextBlock Text="package 检测层数" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static local:UiText.Settings_PackageDepth}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Border Background="{StaticResource ComboBoxFillBrush}" Padding="1" CornerRadius="{StaticResource RadiusM}">
                                     <DockPanel>
                                         <TextBox x:Name="PackageDepthInput" Width="38" BorderThickness="0" Background="Transparent"
-                                                 TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="package 检测层数"
+                                                 TextAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static local:UiText.Settings_PackageDepth}"
                                                  Text="{Binding PackageDepth, Mode=OneWay}" LostKeyboardFocus="CommitPackageDepth"
                                                  PreviewKeyDown="PackageDepthKeyDown" />
                                         <StackPanel>
@@ -821,33 +820,33 @@
                                                     <Setter Property="IsHitTestVisible" Value="False" />
                                                 </Style>
                                             </StackPanel.Resources>
-                                            <Button x:Name="IncreasePackageDepth" AutomationProperties.Name="增加一层">
+                                            <Button x:Name="IncreasePackageDepth" AutomationProperties.Name="{x:Static local:UiText.Settings_IncreasePackageDepth}">
                                                 <Path Data="M 0,4 L 4,0 8,4" />
                                             </Button>
-                                            <Button x:Name="DecreasePackageDepth" AutomationProperties.Name="减少一层">
+                                            <Button x:Name="DecreasePackageDepth" AutomationProperties.Name="{x:Static local:UiText.Settings_DecreasePackageDepth}">
                                                 <Path Data="M 0,0 L 4,4 8,0" />
                                             </Button>
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
-                                <TextBlock Text="层" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_PackageDepthUnit}" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <TextBlock Text="扫描性能" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_ScanPerformance}" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
                     <Border x:Name="ScanPerformanceGroup" Style="{StaticResource SettingsGroup}" Margin="0,15,0,0">
                         <StackPanel>
                             <Grid Margin="0,16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Top">
-                                    <TextBlock x:Name="HashConcurrencyLabel" Text="扫描并发" Style="{StaticResource SettingsLabel}"
+                                    <TextBlock x:Name="HashConcurrencyLabel" Text="{x:Static local:UiText.Settings_ScanConcurrency}" Style="{StaticResource SettingsLabel}"
                                                VerticalAlignment="Center" />
                                     <Button x:Name="ScanConcurrencyInfo" Style="{StaticResource BareIconButtonStyle}"
                                             Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}"
                                             Margin="{StaticResource ScanConcurrencyInfoGap}" VerticalAlignment="Center"
                                             Background="Transparent" Foreground="{StaticResource MutedBrush}"
-                                            AutomationProperties.Name="扫描并发说明" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
-                                            ToolTip="固态硬盘默认4（package 索引和资源比较最高 8），机械硬盘默认1，未知默认2">
+                                            AutomationProperties.Name="{x:Static local:UiText.Settings_ScanConcurrencyInfo}" ToolTipService.ShowsToolTipOnKeyboardFocus="True"
+                                            ToolTip="{x:Static local:UiText.Settings_ScanConcurrencyHelp}">
                                         <Grid Width="{StaticResource ScanConcurrencyInfoTargetSize}" Height="{StaticResource ScanConcurrencyInfoTargetSize}">
                                             <Path Width="{StaticResource ScanConcurrencyInfoSize}" Height="{StaticResource ScanConcurrencyInfoSize}"
                                                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0"
@@ -868,7 +867,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </ComboBox.Style>
-                                    <ComboBoxItem Content="自动" Tag="{x:Static duplicates:DuplicateHashConcurrency.Auto}" />
+                                    <ComboBoxItem Content="{x:Static local:UiText.Settings_ConcurrencyAuto}" Tag="{x:Static duplicates:DuplicateHashConcurrency.Auto}" />
                                     <ComboBoxItem Content="1" Tag="{x:Static duplicates:DuplicateHashConcurrency.One}" />
                                     <ComboBoxItem Content="2" Tag="{x:Static duplicates:DuplicateHashConcurrency.Two}" />
                                     <ComboBoxItem Content="4" Tag="{x:Static duplicates:DuplicateHashConcurrency.Four}" />
@@ -879,7 +878,7 @@
                             <DockPanel Margin="{StaticResource SettingsGroupRowInset}">
                                 <Button x:Name="ClearCacheButton" DockPanel.Dock="Right" Style="{StaticResource ClearCacheButtonStyle}"
                                         Command="{Binding ClearCacheCommand}" VerticalAlignment="Center" />
-                                <TextBlock x:Name="CacheSizeText" Text="{Binding CacheSize, StringFormat='缓存（{0}）'}"
+                                <TextBlock x:Name="CacheSizeText" Text="{Binding CacheSize, StringFormat={x:Static local:UiText.Settings_CacheSize}}"
                                            Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
                             </DockPanel>
                         </StackPanel>
@@ -888,18 +887,18 @@
                     <TextBlock Text="{Binding CacheFeedback}" Style="{StaticResource SettingsFeedback}" />
                 </StackPanel>
                 <StackPanel Visibility="{Binding IsDiagnosticsSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="诊断与反馈" Style="{StaticResource SettingsTitle}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_Diagnostics}" Style="{StaticResource SettingsTitle}" />
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="最近一次扫描计时" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_LastScanTiming}" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
                         <Button x:Name="OpenScanTimingFolderButton" Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenLogFolderCommand}"
-                                AutomationProperties.Name="打开扫描计时日志文件夹" ToolTip="打开扫描计时日志文件夹">
+                                AutomationProperties.Name="{x:Static local:UiText.Settings_OpenScanTimingFolder}" ToolTip="{x:Static local:UiText.Settings_OpenScanTimingFolder}">
                             <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"
                                   Data="M 2,18 L 2,5 L 7,5 L 9,7 L 18,7 L 18,10 M 2,18 L 5.5,10 L 21,10 L 17.5,18 Z" />
                         </Button>
-                        <Button x:Name="RefreshScanTimingButton" Grid.Column="2" Content="刷新" Style="{StaticResource DiagnosticRefreshButton}"
-                                HorizontalAlignment="Right" Command="{Binding RefreshDiagnosticsCommand}" AutomationProperties.Name="刷新扫描计时" />
+                        <Button x:Name="RefreshScanTimingButton" Grid.Column="2" Content="{x:Static local:UiText.Common_Refresh}" Style="{StaticResource DiagnosticRefreshButton}"
+                                HorizontalAlignment="Right" Command="{Binding RefreshDiagnosticsCommand}" AutomationProperties.Name="{x:Static local:UiText.Settings_RefreshScanTiming}" />
                     </Grid>
                     <Border x:Name="ScanTimingFrame">
                         <Border.Style>
@@ -914,7 +913,7 @@
                         <Grid>
                             <TextBox x:Name="ScanTimingSummary" Text="{Binding ScanTimingText, Mode=OneWay}" Style="{StaticResource DiagnosticText}" />
                             <Button x:Name="CopyScanTimingButton" Style="{StaticResource DiagnosticCopyButton}" Command="{Binding CopyScanTimingCommand}"
-                                    AutomationProperties.Name="复制扫描计时" ToolTip="复制扫描计时">
+                                    AutomationProperties.Name="{x:Static local:UiText.Settings_CopyScanTiming}" ToolTip="{x:Static local:UiText.Settings_CopyScanTiming}">
                                 <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                       StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"
                                       Data="M 5.5,5.5 L 13.5,5.5 L 13.5,14.5 L 5.5,14.5 Z M 10.5,3.5 L 10.5,1.5 L 1.5,1.5 L 1.5,10.5 L 3.5,10.5" />
@@ -923,15 +922,15 @@
                     </Border>
                     <Grid Margin="{StaticResource SettingsSectionGap}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="错误记录" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_ErrorLogs}" Style="{StaticResource SettingsGroupTitle}" VerticalAlignment="Center" />
                         <Button x:Name="OpenDiagnosticLogFolderButton" Grid.Column="1" Style="{StaticResource DiagnosticFolderButton}" Command="{Binding OpenLogFolderCommand}"
-                                AutomationProperties.Name="打开错误日志文件夹" ToolTip="打开错误日志文件夹">
+                                AutomationProperties.Name="{x:Static local:UiText.Settings_OpenErrorLogFolder}" ToolTip="{x:Static local:UiText.Settings_OpenErrorLogFolder}">
                             <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                   StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"
                                   Data="M 2,18 L 2,5 L 7,5 L 9,7 L 18,7 L 18,10 M 2,18 L 5.5,10 L 21,10 L 17.5,18 Z" />
                         </Button>
-                        <Button x:Name="RefreshDiagnosticLogsButton" Grid.Column="2" Content="刷新" Style="{StaticResource DiagnosticRefreshButton}"
-                                HorizontalAlignment="Right" Command="{Binding RefreshDiagnosticsCommand}" AutomationProperties.Name="刷新错误记录" />
+                        <Button x:Name="RefreshDiagnosticLogsButton" Grid.Column="2" Content="{x:Static local:UiText.Common_Refresh}" Style="{StaticResource DiagnosticRefreshButton}"
+                                HorizontalAlignment="Right" Command="{Binding RefreshDiagnosticsCommand}" AutomationProperties.Name="{x:Static local:UiText.Settings_RefreshErrorLogs}" />
                     </Grid>
                     <Border x:Name="DiagnosticLogFrame" Margin="0,12,0,0">
                         <Border.Style>
@@ -946,7 +945,7 @@
                         <Grid>
                             <TextBox x:Name="DiagnosticLogSummary" Text="{Binding DiagnosticText, Mode=OneWay}" Style="{StaticResource DiagnosticText}" />
                             <Button x:Name="CopyDiagnosticsButton" Style="{StaticResource DiagnosticCopyButton}" Command="{Binding CopyDiagnosticsCommand}"
-                                    AutomationProperties.Name="复制诊断信息" ToolTip="复制诊断信息">
+                                    AutomationProperties.Name="{x:Static local:UiText.Settings_CopyDiagnostics}" ToolTip="{x:Static local:UiText.Settings_CopyDiagnostics}">
                                 <Path Width="16" Height="16" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                       StrokeThickness="1.25" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"
                                       Data="M 5.5,5.5 L 13.5,5.5 L 13.5,14.5 L 5.5,14.5 Z M 10.5,3.5 L 10.5,1.5 L 1.5,1.5 L 1.5,10.5 L 3.5,10.5" />
@@ -954,16 +953,16 @@
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding DiagnosticsFeedback}" Style="{StaticResource SettingsFeedback}" />
-                    <TextBlock Text="反馈问题" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
-                    <TextBlock Text="可附上诊断信息，帮助定位问题" Style="{StaticResource SettingsDescription}" />
-                    <Button Content="前往 GitHub 反馈" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding OpenFeedbackCommand}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_Feedback}" Style="{StaticResource SettingsGroupTitle}" Margin="{StaticResource SettingsSectionGap}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_FeedbackHint}" Style="{StaticResource SettingsDescription}" />
+                    <Button Content="{x:Static local:UiText.Settings_OpenFeedback}" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding OpenFeedbackCommand}" />
                 </StackPanel>
                 <StackPanel x:Name="AiContent" MaxWidth="{StaticResource AiContentMaxWidth}" Visibility="{Binding IsAiSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="如何使用 AI 帮助排查？" Style="{StaticResource SettingsTitle}" Margin="{StaticResource AiTitleGap}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_AiTitle}" Style="{StaticResource SettingsTitle}" Margin="{StaticResource AiTitleGap}" />
                     <Border Style="{StaticResource SettingsGroup}">
                         <DockPanel Margin="{StaticResource AiActionInset}">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource SettingsTextButton}" Command="{Binding OpenAiFolderCommand}" AutomationProperties.Name="打开文件夹">
-                                <TextBlock Text="打开文件夹" TextDecorations="{x:Null}" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SettingsTextButton}" Command="{Binding OpenAiFolderCommand}" AutomationProperties.Name="{x:Static local:UiText.Common_OpenFolder}">
+                                <TextBlock Text="{x:Static local:UiText.Common_OpenFolder}" TextDecorations="{x:Null}" />
                             </Button>
                             <Path Style="{StaticResource SettingsNavIcon}" Data="M4,2 H14 L20,8 V22 H4 Z M14,2 V8 H20" />
                             <TextBlock Text="AI-GUIDE.md" Style="{StaticResource SettingsLabel}" Margin="{StaticResource SettingsRowActionGap}" VerticalAlignment="Center" />
@@ -979,10 +978,10 @@
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
                                             <Setter Property="Padding" Value="{StaticResource AiCopyPadding}" />
-                                            <Setter Property="AutomationProperties.Name" Value="复制" />
+                                            <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Common_Copy}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsAiPromptCopied}" Value="True">
-                                                    <Setter Property="AutomationProperties.Name" Value="复制成功" />
+                                                    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.Common_Copied}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -1005,28 +1004,28 @@
                                 </Button>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding AiFeedback}" Style="{StaticResource SettingsFeedback}" Margin="{StaticResource AiFeedbackGap}" VerticalAlignment="Center" />
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="① 复制下列提示词" Style="{StaticResource SettingsLabel}" />
-                                    <TextBlock Text="（可自行修改）" Style="{StaticResource SettingsDescription}" Margin="0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_AiStepCopy}" Style="{StaticResource SettingsLabel}" />
+                                    <TextBlock Text="{x:Static local:UiText.Settings_AiStepCopyHint}" Style="{StaticResource SettingsDescription}" Margin="0" VerticalAlignment="Center" />
                                 </StackPanel>
                             </DockPanel>
                             <Border Style="{StaticResource DiagnosticFrame}" Height="Auto" Background="{StaticResource WindowBrush}" CornerRadius="{StaticResource RadiusM}">
                                 <TextBox x:Name="AiPromptText" Text="{Binding AiPrompt, Mode=OneWay}" Style="{StaticResource DiagnosticText}" Background="Transparent"
-                                         AutomationProperties.Name="复制提示词" FontFamily="Microsoft YaHei UI" FontSize="{StaticResource FontSizeBodyLarge}" TextBlock.LineHeight="{StaticResource AiPromptLineHeight}"
+                                         AutomationProperties.Name="{x:Static local:UiText.Settings_CopyAiPrompt}" FontFamily="Microsoft YaHei UI" FontSize="{StaticResource FontSizeBodyLarge}" TextBlock.LineHeight="{StaticResource AiPromptLineHeight}"
                                          TextBlock.LineStackingStrategy="BlockLineHeight" Padding="{StaticResource AiPromptPadding}" />
                             </Border>
                             <Border Style="{StaticResource SettingsGroupDivider}" Margin="{StaticResource AiPromptGap}" />
                             <StackPanel Margin="{StaticResource AiStepInset}">
-                                <TextBlock Text="② 发送给你的 AI 助手" Style="{StaticResource SettingsLabel}" />
-                                <TextBlock Text="*需使用能读取本机文件并运行命令的 AI 助手，如 Claude Code、Codex" Style="{StaticResource SettingsDescription}" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_AiStepSend}" Style="{StaticResource SettingsLabel}" />
+                                <TextBlock Text="{x:Static local:UiText.Settings_AiStepSendHint}" Style="{StaticResource SettingsDescription}" />
                             </StackPanel>
                             <Border Style="{StaticResource SettingsGroupDivider}" />
-                            <TextBlock Text="③ 先核对 AI 列出的文件，确认后再让它处理" Style="{StaticResource SettingsLabel}" Margin="{StaticResource AiStepInset}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Static local:UiText.Settings_AiStepReview}" Style="{StaticResource SettingsLabel}" Margin="{StaticResource AiStepInset}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
                 <StackPanel x:Name="AboutContent" IsVisibleChanged="AboutContent_IsVisibleChanged"
                             Visibility="{Binding IsAboutSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <TextBlock Text="关于" Style="{StaticResource SettingsTitle}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_About}" Style="{StaticResource SettingsTitle}" />
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                             <Button x:Name="CheckUpdateButton" Command="{Binding CheckUpdateCommand}"
@@ -1047,14 +1046,14 @@
                                                      Visibility="{Binding IsUpdateDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <TextBlock Text="{Binding UpdateStatusText}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
                                                    Margin="{StaticResource AboutUpdatePopupRowMargin}" />
-                                        <Button x:Name="AboutUpdateDownloadButton" Content="下载更新" HorizontalAlignment="Left"
+                                        <Button x:Name="AboutUpdateDownloadButton" Content="{x:Static local:UiText.Settings_DownloadUpdate}" HorizontalAlignment="Left"
                                                 Foreground="{StaticResource HoverTextBrush}" Background="Transparent" Cursor="Hand"
                                                 Style="{StaticResource BareIconButtonStyle}" Command="{Binding DownloadUpdateCommand}"
                                                 Visibility="{Binding ShowUpdateDownload, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                        <Button x:Name="AboutUpdateRestartButton" Content="重启并更新" HorizontalAlignment="Left"
+                                        <Button x:Name="AboutUpdateRestartButton" Content="{x:Static local:UiText.Settings_RestartToUpdate}" HorizontalAlignment="Left"
                                                 Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestartUpdateCommand}"
                                                 Visibility="{Binding ShowUpdateRestart, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                        <Button x:Name="AboutUpdateCancelButton" Content="取消下载" HorizontalAlignment="Left"
+                                        <Button x:Name="AboutUpdateCancelButton" Content="{x:Static local:UiText.Settings_CancelDownload}" HorizontalAlignment="Left"
                                                 Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelUpdateDownloadCommand}"
                                                 Visibility="{Binding IsUpdateDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     </StackPanel>
@@ -1062,8 +1061,8 @@
                             </Popup>
                             <Canvas>
                                 <Button x:Name="OpenUpdateReleasePageButton" Width="{Binding ActualWidth, ElementName=CheckUpdateButton}"
-                                        Content="打开发布页"
-                                        AutomationProperties.Name="打开发布页" Command="{Binding OpenUpdateReleasePageCommand}"
+                                        Content="{x:Static local:UiText.Settings_OpenReleasePage}"
+                                        AutomationProperties.Name="{x:Static local:UiText.Settings_OpenReleasePage}" Command="{Binding OpenUpdateReleasePageCommand}"
                                         Visibility="{Binding ShowUpdateReleasePage, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource SettingsTextButton}">
@@ -1077,23 +1076,23 @@
                             <Image Source="{StaticResource BrandMarkImage}" Width="38" Height="48" Margin="0,0,18,0" IsHitTestVisible="False" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Sims 4 Mod Sieve" Style="{StaticResource BrandTextStyle}" FontSize="22" />
-                                <TextBlock Text="{Binding ProductVersion, StringFormat=版本 {0}}" Style="{StaticResource SettingsDescription}" />
+                                <TextBlock Text="{Binding ProductVersion, StringFormat={x:Static local:UiText.Settings_Version}}" Style="{StaticResource SettingsDescription}" />
                             </StackPanel>
                         </StackPanel>
                     </DockPanel>
-                    <TextBlock Text="《模拟人生 4》Mod 整理工具" TextWrapping="Wrap" Style="{StaticResource SettingsDescription}" Margin="0,20,0,26" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_AboutDescription}" TextWrapping="Wrap" Style="{StaticResource SettingsDescription}" Margin="0,20,0,26" />
                     <Grid Margin="0,0,0,12">
-                        <TextBlock Text="项目主页" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
-                        <Button Content="前往 GitHub" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenProjectCommand}"
+                        <TextBlock Text="{x:Static local:UiText.Settings_ProjectHome}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        <Button Content="{x:Static local:UiText.Settings_OpenGitHub}" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenProjectCommand}"
                                 ToolTip="{x:Static services:SettingsSupportService.ProjectUrl}" />
                     </Grid>
                     <Grid Margin="0,0,0,12">
-                        <TextBlock Text="MIT 许可证" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
-                        <Button x:Name="LicenseButton" Content="查看许可证" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenLicenseCommand}" CommandParameter="LICENSE" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_License}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        <Button x:Name="LicenseButton" Content="{x:Static local:UiText.Settings_ViewLicense}" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenLicenseCommand}" CommandParameter="LICENSE" />
                     </Grid>
                     <Grid>
-                        <TextBlock Text="第三方声明" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
-                        <Button x:Name="ThirdPartyNoticesButton" Content="查看声明" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenLicenseCommand}" CommandParameter="THIRD-PARTY-NOTICES.md" />
+                        <TextBlock Text="{x:Static local:UiText.Settings_ThirdPartyNotices}" Style="{StaticResource SettingsLabel}" VerticalAlignment="Center" />
+                        <Button x:Name="ThirdPartyNoticesButton" Content="{x:Static local:UiText.Settings_ViewNotices}" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Right" Command="{Binding OpenLicenseCommand}" CommandParameter="THIRD-PARTY-NOTICES.md" />
                     </Grid>
                     <TextBlock Text="{Binding AboutFeedback}" Style="{StaticResource SettingsFeedback}" />
                     <Border x:Name="LicenseFrame" Style="{StaticResource DiagnosticFrame}" Margin="0,20,0,0"

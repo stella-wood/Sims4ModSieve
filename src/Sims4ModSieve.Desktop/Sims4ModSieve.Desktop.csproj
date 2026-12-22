@@ -14,6 +14,9 @@
   <ItemGroup>
     <SplashScreen Include="Assets\splash.png" />
     <EmbeddedResource Include="Assets\supporters.json" LogicalName="Sims4ModSieve.Desktop.Assets.supporters.json" />
+    <!-- 界面文字的唯一来源；构建时生成 UiText 类，XAML 用 {x:Static local:UiText.键名} 取。 -->
+    <EmbeddedResource Update="UiText.resx" StronglyTypedLanguage="C#" StronglyTypedNamespace="Sims4ModSieve.Desktop" StronglyTypedClassName="UiText" StronglyTypedFileName="obj\UiText.g.cs" PublicClass="true" />
+    <Compile Include="obj\UiText.g.cs" />
     <InternalsVisibleTo Include="Sims4ModSieve.Desktop.Tests" />
     <Resource Include="Assets\Fonts\SourceHanSansCN-Light.otf" />
     <Content Include="Assets\Fonts\source-han-sans-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -31,4 +34,11 @@
     <Using Include="Sims4ModSieve.FileOperations" />
     <ProjectReference Include="..\Sims4ModSieve.FileOperations\Sims4ModSieve.FileOperations.csproj" />
   </ItemGroup>
+  <!-- XAML 编译要先看到 UiText 类，所以把资源生成提到它前面。 -->
+  <Target Name="GenerateUiText" BeforeTargets="MarkupCompilePass1" DependsOnTargets="PrepareResourceNames;ResGen">
+    <ItemGroup>
+      <Compile Remove="obj\UiText.g.cs" />
+      <Compile Include="obj\UiText.g.cs" />
+    </ItemGroup>
+  </Target>
 </Project>
