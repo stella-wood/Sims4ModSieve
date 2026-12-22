@@ -117,8 +117,8 @@ public static class InstallerChecks
         {
             entries.Add($"{name}：{path}。解析失败，{exception.Message}。" +
                 (full is null ? "无可用的完整路径" : $"使用完整路径 {full}"));
-            var detail = exception is UnauthorizedAccessException ? "Windows 拒绝了访问" : exception.Message.TrimEnd('。', '.');
-            return (full, null, $"无法解析所选安装位置。{detail}。");
+            var detail = exception is UnauthorizedAccessException ? UiText.Installer_AccessDenied : exception.Message.TrimEnd('。', '.');
+            return (full, null, string.Format(UiText.Installer_CannotResolveLocation, detail));
         }
     }
 
@@ -180,12 +180,12 @@ public static class InstallerChecks
 
     private static string NormalizePath(string path)
     {
-        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("路径必须为绝对路径");
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException(UiText.Installer_PathNotAbsolute);
         var full = Path.GetFullPath(path);
         if (full.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) full = @"\\" + full[8..];
         else if (full.StartsWith(@"\\?\", StringComparison.Ordinal)) full = full[4..];
-        if (full.StartsWith(@"\\.\", StringComparison.Ordinal)) throw new ArgumentException("不支持设备路径");
-        if (!Path.IsPathFullyQualified(full)) throw new ArgumentException("不支持此类路径");
+        if (full.StartsWith(@"\\.\", StringComparison.Ordinal)) throw new ArgumentException(UiText.Installer_DevicePathUnsupported);
+        if (!Path.IsPathFullyQualified(full)) throw new ArgumentException(UiText.Installer_PathKindUnsupported);
         return Path.TrimEndingDirectorySeparator(full);
     }
 
@@ -193,7 +193,7 @@ public static class InstallerChecks
     {
         var current = Path.GetPathRoot(full)!;
         if (current.Length == 3 && current[1] == ':' && !new DriveInfo(current).IsReady)
-            throw new IOException("所在的盘当前无法访问");
+            throw new IOException(UiText.Installer_DriveUnavailable);
         foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
             current = Path.Combine(current, part);
@@ -201,17 +201,17 @@ public static class InstallerChecks
             FileAttributes attributes;
             try { attributes = File.GetAttributes(current); }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { continue; }
-            if ((attributes & FileAttributes.Directory) == 0) throw new IOException("目标路径包含文件");
+            if ((attributes & FileAttributes.Directory) == 0) throw new IOException(UiText.Installer_PathContainsFile);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
                 current = info.ResolveLinkTarget(returnFinalTarget: true)?.FullName
-                    ?? throw new IOException("目录链接无法解析，无法确认它指向哪里");
-                if (!Directory.Exists(current)) throw new IOException($"目录链接指向的位置当前无法访问：{current}");
+                    ?? throw new IOException(UiText.Installer_LinkUnresolved);
+                if (!Directory.Exists(current)) throw new IOException(string.Format(UiText.Installer_LinkTargetUnavailable, current));
             }
             var longPath = new StringBuilder(32768);
             var count = GetLongPathName(current, longPath, (uint)longPath.Capacity);
-            if (count == 0) throw new IOException($"无法读取完整目录名（Windows 错误 {Marshal.GetLastPInvokeError()}）");
-            if (count >= longPath.Capacity) throw new IOException("完整目录名过长");
+            if (count == 0) throw new IOException(string.Format(UiText.Installer_CannotReadFullName, Marshal.GetLastPInvokeError()));
+            if (count >= longPath.Capacity) throw new IOException(UiText.Installer_FullNameTooLong);
             current = longPath.ToString();
         }
         return Path.TrimEndingDirectorySeparator(current);

@@ -20,8 +20,8 @@ public sealed class ManagedFileRow : ObservableObject
     public bool CanRestore { get; init; }
     public bool CanRemove { get; init; }
     public bool CanDelete { get; init; }
-    public string RestoreText { get; init; } = "恢复";
-    public string RemoveText { get; init; } = "取消忽略";
+    public string RestoreText { get; init; } = UiText.Settings_Restore;
+    public string RemoveText { get; init; } = UiText.Settings_StopIgnoring;
     public AsyncRelayCommand? RestoreCommand { get; init; }
     public AsyncRelayCommand? RemoveCommand { get; init; }
     public AsyncRelayCommand? DeleteCommand { get; init; }
@@ -58,17 +58,17 @@ public sealed class FileManagementSectionViewModel : ObservableObject
 
     internal void Report(string action, int completed, int failed, string detail = "", bool nameTaken = false)
     {
-        var result = $"已{action} {completed} 个文件";
+        var result = string.Format(UiText.Settings_FilesActionDone, action, completed);
         if (failed > 0 || detail.Length > 0 || IsError)
         {
             var previous = Feedback;
             if (completed == 0)
-                result = nameTaken ? "原位置已有同名文件，无法启用" :
-                    failed > 1 ? $"有 {failed} 个文件无法{action}" : $"无法{action}文件";
+                result = nameTaken ? UiText.Settings_EnableNameTaken :
+                    failed > 1 ? string.Format(UiText.Settings_FilesActionFailed, failed, action) : string.Format(UiText.Settings_FileActionFailed, action);
             else if (failed > 0)
-                result += $"，失败 {failed} 个";
+                result += string.Format(UiText.Settings_FailedCountSuffix, failed);
             else
-                result += "，文件记录未更新";
+                result += UiText.Settings_RecordNotUpdatedSuffix;
             Error(result);
             FeedbackTooltip = string.Join("\n", new[] { result, detail, previous }.Where(text => text.Length > 0).Distinct());
             return;
@@ -113,21 +113,21 @@ public sealed class FileManagementSectionViewModel : ObservableObject
     private bool isMultiSelect;
     public required string Title { get; init; }
     public required string TimeHeader { get; init; }
-    public string EmptyText { get; init; } = "暂无文件";
+    public string EmptyText { get; init; } = UiText.Settings_NoFiles;
     public bool HasFolder { get; init; }
     public bool HasAdd { get; init; }
     public bool IsIgnored { get; init; }
     public bool IsDisabled { get; init; }
     public bool HasRestore => !IsIgnored;
     public bool HasDelete => IsDisabled || IsIgnored;
-    public string BulkActionText => IsDisabled ? "启用所选" : IsIgnored ? "取消忽略" : "恢复所选";
+    public string BulkActionText => IsDisabled ? UiText.Settings_EnableSelected : IsIgnored ? UiText.Settings_StopIgnoring : UiText.Settings_RestoreSelected;
     public ObservableCollection<ManagedFileRow> Files { get; } = [];
     public bool HasFiles => Files.Count > 0;
     public bool HasMultiSelect => HasFiles;
     public bool IsEmpty => !HasFiles;
     public bool HasSelection => Files.Any(row => row.IsSelected);
-    public string SelectionText => $"已选择 {Files.Count(row => row.IsSelected)} 项";
-    public string MultiSelectText => IsMultiSelect ? "取消多选" : "多选";
+    public string SelectionText => string.Format(UiText.Settings_SelectedCount, Files.Count(row => row.IsSelected));
+    public string MultiSelectText => IsMultiSelect ? UiText.Settings_ExitMultiSelect : UiText.Settings_MultiSelect;
     public bool IsMultiSelect
     {
         get => isMultiSelect;

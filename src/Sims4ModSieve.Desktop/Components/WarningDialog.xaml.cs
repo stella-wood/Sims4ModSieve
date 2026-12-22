@@ -23,7 +23,7 @@ public partial class WarningDialog : Window
     }
 
     internal WarningDialog(string title, IReadOnlyList<FileActionFailure> failures)
-        : this(title, string.Empty, closeLabel: "确定")
+        : this(title, string.Empty, closeLabel: UiText.Dialog_Ok)
     {
         Width = (double)FindResource("FileActionWarningWidth");
         Height = (double)FindResource(failures.Count == 1 ? "FileActionWarningSingleHeight" : "FileActionWarningBatchHeight");

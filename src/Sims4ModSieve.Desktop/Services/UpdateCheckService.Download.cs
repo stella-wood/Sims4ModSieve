@@ -21,11 +21,11 @@ public sealed partial class UpdateCheckService
     public async Task<DownloadedUpdate> DownloadAsync(AvailableUpdate update, IProgress<double>? progress = null,
         CancellationToken cancellationToken = default, string? temporaryRoot = null)
     {
-        var installer = update.Installer ?? throw new InvalidDataException("此版本缺少安装包或校验信息，请稍后重试");
+        var installer = update.Installer ?? throw new InvalidDataException(UiText.Update_InstallerInfoMissing);
         var name = GetInstallerName(update.Version);
         if (GetReleaseTag(update.ReleaseUrl) is not { } tag || !SemVersionPattern().IsMatch(tag) || tag.TrimStart('v') != update.Version
             || !IsAssetUrl(installer.DownloadUrl, tag, name) || !IsAssetUrl(installer.ChecksumUrl, tag, name + ".sha256"))
-            throw new InvalidDataException("更新下载来源无效");
+            throw new InvalidDataException(UiText.Update_InvalidSource);
 
         var directory = Path.Combine(temporaryRoot ?? Path.GetTempPath(), DownloadDirectoryPrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -41,13 +41,13 @@ public sealed partial class UpdateCheckService
                 cancellationToken: timeout.Token).ConfigureAwait(false);
             var hash = Encoding.ASCII.GetString(checksumBytes, 0, checksumCount).Trim();
             if (checksumCount == checksumBytes.Length || hash.Length != 64 || !hash.All(Uri.IsHexDigit))
-                throw new InvalidDataException("更新校验信息无效，请稍后重试");
+                throw new InvalidDataException(UiText.Update_InvalidChecksum);
 
             using var response = await GetAssetAsync(installer.DownloadUrl, timeout.Token).ConfigureAwait(false);
             var contentLength = response.Content.Headers.ContentLength;
             var expectedSize = installer.Size ?? contentLength;
             if (expectedSize is <= 0 or > MaximumInstallerBytes || contentLength is long length && length != expectedSize)
-                throw new InvalidDataException("更新包大小不匹配，请重新下载");
+                throw new InvalidDataException(UiText.Update_SizeMismatch);
             var maximumSize = expectedSize ?? MaximumInstallerBytes;
             await using (var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false))
             await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
@@ -59,14 +59,14 @@ public sealed partial class UpdateCheckService
                 while ((count = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) != 0)
                 {
                     received += count;
-                    if (received > maximumSize) throw new InvalidDataException("更新包大小不匹配，请重新下载");
+                    if (received > maximumSize) throw new InvalidDataException(UiText.Update_SizeMismatch);
                     sha256.AppendData(buffer, 0, count);
                     await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
                     if (expectedSize is long total) progress?.Report(100d * received / total);
                 }
                 if (received == 0 || expectedSize is long expected && received != expected
                     || !Convert.ToHexString(sha256.GetHashAndReset()).Equals(hash, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("更新包校验失败，请重新下载");
+                    throw new InvalidDataException(UiText.Update_VerificationFailed);
             }
             timeout.Token.ThrowIfCancellationRequested();
             return new(update.Version, path, hash);
@@ -82,7 +82,7 @@ public sealed partial class UpdateCheckService
     {
         var uri = new Uri(url);
         if (!uri.AbsoluteUri.StartsWith(ReleasePrefix + "download/", StringComparison.Ordinal))
-            throw new InvalidDataException("更新下载来源无效");
+            throw new InvalidDataException(UiText.Update_InvalidSource);
         for (var i = 0; i < 6; i++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -94,7 +94,7 @@ public sealed partial class UpdateCheckService
                 response.Dispose();
                 if (next.Scheme != "https" || !next.IsDefaultPort || next.UserInfo.Length != 0
                     || next.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                    throw new InvalidDataException("更新下载跳转来源无效");
+                    throw new InvalidDataException(UiText.Update_InvalidRedirect);
                 uri = next;
                 continue;
             }
@@ -123,13 +123,13 @@ public sealed partial class UpdateCheckService
     {
         if (installed is null || !Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed))
             .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(applicationDirectory)), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("请先通过安装包安装工具，再使用应用内更新");
+            throw new InvalidOperationException(UiText.Update_RequiresInstalledCopy);
         // 保持下载文件不可写到安装器完成交接，避免校验后被替换。
         await using var file = new FileStream(download.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var hash = await SHA256.HashDataAsync(file, token);
         if (!Convert.ToHexString(hash).Equals(download.Sha256, StringComparison.OrdinalIgnoreCase)
             || FileVersionInfo.GetVersionInfo(download.Path).ProductVersion?.Trim() != download.Version)
-            throw new InvalidDataException("更新包已发生变化，请重新下载");
+            throw new InvalidDataException(UiText.Update_PackageChanged);
         var handoff = Path.Combine(Path.GetDirectoryName(download.Path)!, "handoff-" + Guid.NewGuid().ToString("N"));
         var start = new ProcessStartInfo(download.Path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(download.Path)! };
         foreach (var argument in new[] { "/SILENT", "/SP-", "/NORESTART", "/SIEVEHANDOFF=" + handoff,
@@ -143,7 +143,7 @@ public sealed partial class UpdateCheckService
             if (watch.Elapsed > TimeSpan.FromSeconds(60)) throw new IOException("更新安装包未能及时启动，请重试");
             await Task.Delay(100, token);
         }
-        if (await File.ReadAllTextAsync(handoff, token) != download.Version) throw new InvalidDataException("更新交接信息无效");
+        if (await File.ReadAllTextAsync(handoff, token) != download.Version) throw new InvalidDataException(UiText.Update_InvalidHandoff);
         await WriteHandoffAcceptanceAsync(handoff, download.Version, token);
         File.Delete(handoff);
     }

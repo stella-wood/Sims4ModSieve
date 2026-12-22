@@ -8,12 +8,12 @@ public sealed partial class MainWindowViewModel
 {
     private static readonly CultureInfo TimingCulture = CultureInfo.GetCultureInfo("zh-CN");
 
-    public string ScanTimingText { get; private set; } = "尚无扫描计时";
-    public bool IsScanTimingEmpty => string.IsNullOrWhiteSpace(LatestScanTiming) || LatestScanTiming == "尚无扫描计时";
+    public string ScanTimingText { get; private set; } = UiText.ScanTiming_None;
+    public bool IsScanTimingEmpty => string.IsNullOrWhiteSpace(LatestScanTiming) || LatestScanTiming == UiText.ScanTiming_None;
 
     private void UpdateScanTimingPresentation(string summary)
     {
-        ScanTimingText = IsScanTimingEmpty ? "尚无扫描计时" : FormatScanTiming(summary);
+        ScanTimingText = IsScanTimingEmpty ? UiText.ScanTiming_None : FormatScanTiming(summary);
         OnPropertyChanged(nameof(ScanTimingText));
         OnPropertyChanged(nameof(IsScanTimingEmpty));
     }
@@ -40,7 +40,7 @@ public sealed partial class MainWindowViewModel
             }
             if (line.StartsWith("阶段外调度/收尾：", StringComparison.Ordinal))
             {
-                overhead = line.Replace("阶段外调度/收尾：", "调度与收尾：", StringComparison.Ordinal);
+                overhead = line.Replace("阶段外调度/收尾：", UiText.ScanTiming_Overhead, StringComparison.Ordinal);
                 continue;
             }
             var stage = Regex.Match(line, @"^(?<name>.+)：(?<ms>\d+(?:\.\d+)?) ms（(?<percent>\d+(?:\.\d+)?)%）；(?<counts>.*)$");
@@ -55,51 +55,51 @@ public sealed partial class MainWindowViewModel
 
         var text = new StringBuilder();
         var title = header.Groups["title"].Value.Split(" · ", 2, StringSplitOptions.TrimEntries);
-        text.AppendLine("[扫描摘要]");
-        text.AppendLine(title.Length == 2 ? $"类型：{title[0]}    状态：{title[1]}" : title[0]);
+        text.AppendLine(UiText.ScanTiming_SummaryHeader);
+        text.AppendLine(title.Length == 2 ? string.Format(UiText.ScanTiming_KindAndStatus, title[0], title[1]) : title[0]);
         var dateText = header.Groups["date"].Value;
         if (DateTimeOffset.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             dateText = date.ToString("yyyy-MM-dd HH:mm:ss zzz", TimingCulture);
-        text.AppendLine($"开始：{dateText}");
-        text.AppendLine($"总耗时：{(totalMs / 1000).ToString("F3", TimingCulture)} s（{totalMs.ToString("N3", TimingCulture)} ms）");
-        text.AppendLine($"文件：{TimingCount(scope, "文件")} 个 / {FormatTimingBytes(scope.GetValueOrDefault("总字节"))}；索引资源：{TimingCount(scope, "索引资源条目")} 条");
+        text.AppendLine(string.Format(UiText.ScanTiming_StartedAt, dateText));
+        text.AppendLine(string.Format(UiText.ScanTiming_Total, (totalMs / 1000).ToString("F3", TimingCulture), totalMs.ToString("N3", TimingCulture)));
+        text.AppendLine(string.Format(UiText.ScanTiming_Scope, TimingCount(scope, "文件"), FormatTimingBytes(scope.GetValueOrDefault("总字节")), TimingCount(scope, "索引资源条目")));
         if (stages.Count > 0)
         {
             var slowest = stages.MaxBy(stage => stage.Milliseconds);
-            text.AppendLine($"主要耗时：{slowest.Name}，{FormatTimingDuration(slowest.Milliseconds)}，占 {slowest.Percent}%");
+            text.AppendLine(string.Format(UiText.ScanTiming_SlowestStage, slowest.Name, FormatTimingDuration(slowest.Milliseconds), slowest.Percent));
         }
         text.AppendLine();
-        text.AppendLine("[阶段计时：按执行顺序]");
+        text.AppendLine(UiText.ScanTiming_StagesHeader);
         for (var index = 0; index < stages.Count; index++)
         {
             var stage = stages[index];
             var values = stage.Counts;
             text.AppendLine($"{index + 1:D2}. {stage.Name}");
-            text.AppendLine($"    耗时：{FormatTimingDuration(stage.Milliseconds)}（{stage.Percent}%）；并发上限：{TimingCount(values, "并发上限")}");
-            var size = $"文件 {TimingCount(values, "文件")} 个；文件总大小 {FormatTimingBytes(values.GetValueOrDefault("输入字节"))}";
-            if (values.GetValueOrDefault("资源/模块条目") > 0) size += $"；条目 {TimingCount(values, "资源/模块条目")} 条";
-            text.AppendLine($"    规模：{size}");
+            text.AppendLine(string.Format(UiText.ScanTiming_StageDuration, FormatTimingDuration(stage.Milliseconds), stage.Percent, TimingCount(values, "并发上限")));
+            var size = string.Format(UiText.ScanTiming_StageFiles, TimingCount(values, "文件"), FormatTimingBytes(values.GetValueOrDefault("输入字节")));
+            if (values.GetValueOrDefault("资源/模块条目") > 0) size += string.Format(UiText.ScanTiming_StageEntriesSuffix, TimingCount(values, "资源/模块条目"));
+            text.AppendLine(string.Format(UiText.ScanTiming_StageScale, size));
             if (values.GetValueOrDefault("读取条目") > 0 || values.GetValueOrDefault("解压尝试") > 0
                 || values.GetValueOrDefault("未完成条目") > 0)
             {
-                text.AppendLine($"    读取 {TimingCount(values, "读取条目")} 条；解压尝试 {TimingCount(values, "解压尝试")} 条；解压成功 {TimingCount(values, "解压成功")} 条");
-                text.AppendLine($"    未进入解压 {TimingCount(values, "未进入解压")} 条；未完成比较 {TimingCount(values, "未完成条目")} 条");
+                text.AppendLine(string.Format(UiText.ScanTiming_StageReads, TimingCount(values, "读取条目"), TimingCount(values, "解压尝试"), TimingCount(values, "解压成功")));
+                text.AppendLine(string.Format(UiText.ScanTiming_StageNotDecompressed, TimingCount(values, "未进入解压"), TimingCount(values, "未完成条目")));
             }
             if (values.GetValueOrDefault("处理字节") > 0)
             {
-                var basis = stage.Name.Contains("整文件 SHA-256", StringComparison.Ordinal) ? "成功哈希字节" : "原有预算消耗";
-                text.AppendLine($"    处理量：{TimingCount(values, "处理字节")} bytes（{basis}）");
+                var basis = stage.Name.Contains("整文件 SHA-256", StringComparison.Ordinal) ? UiText.ScanTiming_BasisHashedBytes : UiText.ScanTiming_BasisBudget;
+                text.AppendLine(string.Format(UiText.ScanTiming_StageProcessed, TimingCount(values, "处理字节"), basis));
             }
-            if (values.GetValueOrDefault("跳过文件") > 0) text.AppendLine($"    跳过文件：{TimingCount(values, "跳过文件")} 个");
-            if (values.GetValueOrDefault("结果项") > 0) text.AppendLine($"    结果项：{TimingCount(values, "结果项")}");
+            if (values.GetValueOrDefault("跳过文件") > 0) text.AppendLine(string.Format(UiText.ScanTiming_StageSkippedFiles, TimingCount(values, "跳过文件")));
+            if (values.GetValueOrDefault("结果项") > 0) text.AppendLine(string.Format(UiText.ScanTiming_StageResults, TimingCount(values, "结果项")));
         }
         if (overhead is not null) text.AppendLine(overhead);
         text.AppendLine();
-        text.AppendLine("[机器与统计口径]");
+        text.AppendLine(UiText.ScanTiming_MachineHeader);
         foreach (var line in additional) text.AppendLine(line);
         if (scope.ContainsKey("候选比较条目"))
-            text.AppendLine($"资源内容候选：{TimingCount(scope, "候选比较条目")} 条；未进入候选比较：{TimingCount(scope, "未进入候选比较")} 条");
-        text.AppendLine("未进入解压包含未压缩条目与提前跳过的条目，不等于比较失败。");
+            text.AppendLine(string.Format(UiText.ScanTiming_Candidates, TimingCount(scope, "候选比较条目"), TimingCount(scope, "未进入候选比较")));
+        text.AppendLine(UiText.ScanTiming_NotDecompressedNote);
         return text.ToString();
     }
 

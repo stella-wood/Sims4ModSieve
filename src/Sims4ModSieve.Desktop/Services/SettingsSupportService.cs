@@ -57,7 +57,7 @@ public sealed partial class SettingsSupportService
             .Concat(scanRoots ?? []))
         {
             if (root is not null && guard.IsLocatedWithin(root))
-                return "建议把 Sims4ModSieve 放进单独的文件夹，避免与 Mod 混放";
+                return UiText.Settings_ApplicationLocationWarning;
         }
         return string.Empty;
     }
@@ -76,16 +76,16 @@ public sealed partial class SettingsSupportService
                 var count = await reader.ReadBlockAsync(buffer.AsMemory());
                 var truncated = count > MaximumLogCharacters;
                 var content = RedactDiagnosticPaths(new string(buffer, 0, Math.Min(count, MaximumLogCharacters)));
-                if (truncated) content += "\n（日志过长，仅显示／复制前 65536 个字符）";
+                if (truncated) content += UiText.Settings_LogTruncated;
                 logs.Add(new DiagnosticLog(name, content, !string.IsNullOrWhiteSpace(content), truncated, false));
             }
             catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                logs.Add(new DiagnosticLog(name, "日志不存在", false, false, false));
+                logs.Add(new DiagnosticLog(name, UiText.Settings_LogMissing, false, false, false));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                logs.Add(new DiagnosticLog(name, "无法读取此日志", false, false, true));
+                logs.Add(new DiagnosticLog(name, UiText.Settings_LogReadFailed, false, false, true));
             }
         }
         return logs;
@@ -107,16 +107,16 @@ public sealed partial class SettingsSupportService
     }
 
     public string BuildDiagnosticText(IReadOnlyList<DiagnosticLog> logs) => RedactDiagnosticPaths(
-        $"Sims 4 Mod Sieve {ProductVersion}\n系统：{SystemVersion}\n\n" +
+        string.Format(UiText.Settings_DiagnosticHeader, ProductVersion, SystemVersion) +
         string.Join("\n\n", logs.Select(log =>
         {
             var kind = log.Name switch
             {
-                "application-error.log" => " · 运行错误",
-                "startup-error.log" => " · 启动错误",
+                "application-error.log" => UiText.Settings_LogKindRuntime,
+                "startup-error.log" => UiText.Settings_LogKindStartup,
                 _ => string.Empty,
             };
-            var content = log.HasContent || log.ReadFailed ? log.Content : "暂时没有错误记录（" + log.Content + "）";
+            var content = log.HasContent || log.ReadFailed ? log.Content : string.Format(UiText.Settings_NoErrorsWithReason, log.Content);
             return $"[{log.Name}{kind}]\n{content}";
         })));
 

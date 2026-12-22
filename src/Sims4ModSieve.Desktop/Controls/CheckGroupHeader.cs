@@ -59,7 +59,7 @@ public class CheckGroupHeader : Control
         nameof(FolderAction), typeof(bool), typeof(CheckGroupHeader), new PropertyMetadata(false));
     public bool FolderAction { get => (bool)GetValue(FolderActionProperty); set => SetValue(FolderActionProperty, value); }
     public static readonly DependencyProperty ActionTooltipProperty = DependencyProperty.Register(
-        nameof(ActionTooltip), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata("忽略／取消忽略本组"));
+        nameof(ActionTooltip), typeof(string), typeof(CheckGroupHeader), new PropertyMetadata(UiText.CheckResults_ToggleIgnoreGroup));
     public string ActionTooltip { get => (string)GetValue(ActionTooltipProperty); set => SetValue(ActionTooltipProperty, value); }
 
     public event RoutedEventHandler? ExpandClick;

@@ -19,11 +19,11 @@
             <StackPanel>
                 <Grid Margin="0,0,0,38">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="感谢名单" Style="{StaticResource SettingsTitleTextStyle}" />
+                    <TextBlock Text="{x:Static local:UiText.Settings_Credits}" Style="{StaticResource SettingsTitleTextStyle}" />
                     <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="24,0,0,0">
                         <StackPanel.RenderTransform><TranslateTransform Y="26" /></StackPanel.RenderTransform>
                         <TextBlock TextTrimming="CharacterEllipsis" Foreground="{StaticResource AccentBrush}" FontSize="13">
-                            <Run Text="爱发电：" /><Hyperlink x:Name="AfdianLink" Command="{Binding OpenAfdianCommand}" Foreground="{StaticResource AccentBrush}"
+                            <Run Text="{x:Static local:UiText.Credits_Afdian}" /><Hyperlink x:Name="AfdianLink" Command="{Binding OpenAfdianCommand}" Foreground="{StaticResource AccentBrush}"
                                 TextDecorations="Underline" ToolTip="{x:Static services:SettingsSupportService.AfdianUrl}">ifdian.net/a/stella063</Hyperlink>
                         </TextBlock>
                         <TextBlock Text="{Binding CreditsFeedback}" Foreground="{StaticResource AccentBrush}" FontSize="12" />
@@ -47,7 +47,7 @@
         <Grid Grid.Row="1" Margin="0,26,0,24">
             <Button x:Name="ConfettiButton" HorizontalAlignment="Center" Width="48" Height="48"
                     Background="Transparent" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}"
-                    ToolTip="撒一点礼花" AutomationProperties.Name="撒一点礼花" Click="ConfettiButton_Click">
+                    ToolTip="{x:Static local:UiText.Credits_ThrowConfetti}" AutomationProperties.Name="{x:Static local:UiText.Credits_ThrowConfetti}" Click="ConfettiButton_Click">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Grid Background="Transparent">
@@ -103,7 +103,7 @@
                 VerticalAlignment="Center" Margin="88,0,88,0" Background="Transparent" Padding="20,18">
             <Border.RenderTransform><TranslateTransform X="-16" Y="-48" /></Border.RenderTransform>
             <StackPanel>
-                <TextBlock x:Name="SecretIntro" Text="感谢每一位开发者、&#10;贡献者、请我吃过薯片的朋友们&#10;以及亲爱的agent们"
+                <TextBlock x:Name="SecretIntro" Text="{x:Static local:UiText.Credits_SecretIntro}"
                            TextWrapping="Wrap" TextAlignment="Center" FontSize="16" LineHeight="22" Foreground="{StaticResource AccentBrush}" />
                 <Grid Margin="0,16,0,0">
                     <Canvas Width="0" Height="0" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -117,7 +117,7 @@
                             </Ellipse.Fill>
                         </Ellipse>
                     </Canvas>
-                    <TextBlock x:Name="SecretThanks" Text="谢谢你还在使用它" TextWrapping="Wrap" TextAlignment="Center" FontSize="28"
+                    <TextBlock x:Name="SecretThanks" Text="{x:Static local:UiText.Credits_SecretThanks}" TextWrapping="Wrap" TextAlignment="Center" FontSize="28"
                                FontWeight="Medium" Foreground="{StaticResource AccentBrush}" />
                 </Grid>
             </StackPanel>

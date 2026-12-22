@@ -106,8 +106,8 @@ public partial class App : Application
             splashScreen?.Close(TimeSpan.Zero);
             TryWriteStartupFailure(exception);
             MessageBox.Show(
-                $"Sims 4 Mod Sieve 启动失败。\n\n{exception.Message}",
-                "无法启动",
+                string.Format(UiText.Dialog_StartupFailed, exception.Message),
+                UiText.Dialog_StartupFailedTitle,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);

@@ -13,10 +13,10 @@ public sealed record ConflictFile(string Path, FileStamp? Stamp)
     public bool HasStamp => Stamp is not null;
     public string Metadata => Stamp is { } stamp
         ? $"{stamp.LastWriteTimeUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {DuplicateGroupViewModel.FormatBytes(stamp.Length)}"
-        : "修改时间未知 · 大小未知";
+        : UiText.Conflict_MetadataUnknown;
     public string TechnicalMetadata => Stamp is { } stamp
-        ? $"修改时间：{stamp.LastWriteTimeUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss} · 文件大小：{stamp.Length:N0} 字节"
-        : "修改时间未知 · 文件大小未知";
+        ? string.Format(UiText.Conflict_TechnicalMetadata, stamp.LastWriteTimeUtc.ToLocalTime(), stamp.Length)
+        : UiText.Conflict_TechnicalMetadataUnknown;
 }
 
 public sealed record ConflictCard(string Key, string Type, string Title, ConflictPairPriority Priority,
@@ -91,16 +91,16 @@ public sealed class ConflictTechnicalTableState(int fileCount, bool hasRelatedGr
 
 public sealed record ConflictGroupLink(string Key, int GroupIndex)
 {
-    public string TechnicalLabel => $"第 {GroupIndex} 组";
-    public string Label => $"查看第 {GroupIndex} 组 →";
-    public string CopyLabel => $"去第{GroupIndex}组 →";
+    public string TechnicalLabel => string.Format(UiText.Conflict_GroupNumber, GroupIndex);
+    public string Label => string.Format(UiText.Conflict_ViewGroup, GroupIndex);
+    public string CopyLabel => string.Format(UiText.Conflict_GoToGroup, GroupIndex);
 }
 
 public sealed record ConflictRelationship(string Label, string Detail, ConflictGroupLink Link,
     bool ContainsMain = false, bool ContainedByMain = false)
 {
     public bool IsContainment => ContainsMain || ContainedByMain;
-    public string AccessibleLabel => ContainsMain ? "包含主文件" : ContainedByMain ? "被主文件包含" : Label;
+    public string AccessibleLabel => ContainsMain ? UiText.Conflict_ContainsMainFile : ContainedByMain ? UiText.Conflict_ContainedByMainFile : Label;
 }
 
 public sealed record ConflictRelationshipRow(ConflictFile File, ConflictPairPriority Priority,
@@ -109,7 +109,7 @@ public sealed record ConflictRelationshipRow(ConflictFile File, ConflictPairPrio
 {
     public IReadOnlyList<ConflictRelationship> Annotations => Relationships.GroupBy(item => (item.Label, item.ContainsMain, item.ContainedByMain))
         .Select(group => group.First() with { Detail = string.Join("\n", group.Select(item => item.Detail).Where(detail => detail.Length > 0).Distinct()) }).ToArray();
-    public string CopiesLabel => $"另有{Copies.Count}份副本";
+    public string CopiesLabel => string.Format(UiText.Conflict_OtherCopies, Copies.Count);
     public bool HasCopies => Copies.Count > 0;
 }
 
@@ -119,11 +119,11 @@ public sealed class ConflictRelationshipsViewModel(ConflictFile file, int cardCo
 {
     public ConflictFile File { get; } = file;
     public int CardCount { get; } = cardCount;
-    public string Footer => $"共出现在 {CardCount} 张卡里";
+    public string Footer => string.Format(UiText.Conflict_AppearsInCards, CardCount);
     public bool HasContainment { get; } = hasContainment;
     public IReadOnlyList<ConflictRelationshipRow> Related { get; } = related;
     public IReadOnlyList<ConflictFile> Copies { get; } = copies;
     public bool HasCopies => Copies.Count > 0;
-    public string CopiesLabel => $"存在{Copies.Count}份副本，完全相同";
+    public string CopiesLabel => string.Format(UiText.Conflict_IdenticalCopies, Copies.Count);
     public ConflictGroupLink? DuplicateLink { get; } = duplicateLink;
 }

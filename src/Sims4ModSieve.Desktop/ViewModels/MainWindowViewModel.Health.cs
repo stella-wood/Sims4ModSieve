@@ -73,29 +73,29 @@ public sealed partial class MainWindowViewModel
     public bool IncludeHealthNoEffect { get => healthSession.HasSeverity(HealthIssueSeverity.NoEffect); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.NoEffect, value)); }
     public bool IncludeHealthIncomplete { get => healthSession.HasSeverity(HealthIssueSeverity.Incomplete); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Incomplete, value)); }
     public bool IncludeAllHealthSections { get => healthSession.IncludeAllSections; set => ApplyHealthFilterChange(healthSession.SetAllSections(value)); }
-    public bool IncludeHealthStructureSection { get => healthSession.HasSection("文件结构"); set => ApplyHealthFilterChange(healthSession.SetSection("文件结构", value)); }
-    public bool IncludeHealthUnreadableSection { get => healthSession.HasSection("无法读取"); set => ApplyHealthFilterChange(healthSession.SetSection("无法读取", value)); }
-    public bool IncludeHealthArchiveSection { get => healthSession.HasSection("下载与压缩包"); set => ApplyHealthFilterChange(healthSession.SetSection("下载与压缩包", value)); }
-    public bool IncludeHealthCacheSection { get => healthSession.HasSection("游戏缓存"); set => ApplyHealthFilterChange(healthSession.SetSection("游戏缓存", value)); }
-    public bool IncludeHealthEnvironmentSection { get => healthSession.HasSection("环境"); set => ApplyHealthFilterChange(healthSession.SetSection("环境", value)); }
-    public bool IncludeHealthTraySection { get => healthSession.HasSection("Tray 检测"); set => ApplyHealthFilterChange(healthSession.SetSection("Tray 检测", value)); }
+    public bool IncludeHealthStructureSection { get => healthSession.HasSection(UiText.Health_SectionStructure); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionStructure, value)); }
+    public bool IncludeHealthUnreadableSection { get => healthSession.HasSection(UiText.Health_SectionUnreadable); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionUnreadable, value)); }
+    public bool IncludeHealthArchiveSection { get => healthSession.HasSection(UiText.Health_SectionArchive); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionArchive, value)); }
+    public bool IncludeHealthCacheSection { get => healthSession.HasSection(UiText.Health_SectionCache); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionCache, value)); }
+    public bool IncludeHealthEnvironmentSection { get => healthSession.HasSection(UiText.Health_SectionEnvironment); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionEnvironment, value)); }
+    public bool IncludeHealthTraySection { get => healthSession.HasSection(UiText.Health_SectionTray); set => ApplyHealthFilterChange(healthSession.SetSection(UiText.Health_SectionTray, value)); }
     public bool HasActiveHealthFilter => !IncludeAllHealthSeverities || !IncludeAllHealthSections || ShowIgnoredHealth;
     public bool ShowCollapseAllHealthIcon => healthSession.AreAllVisibleGroupsExpanded;
     public bool ShowExpandAllHealthIcon => !ShowCollapseAllHealthIcon;
-    public string HealthExpandCollapseToolTip => ShowCollapseAllHealthIcon ? "一键收起" : "一键展开";
+    public string HealthExpandCollapseToolTip => ShowCollapseAllHealthIcon ? UiText.Health_CollapseAll : UiText.Health_ExpandAll;
     public bool ShowHealthPlaceholder => HealthRows.Count == 0;
     private bool IsTrayCheckPending => IsHealthComplete && CheckTrayInHealth && HasTrayRoot && HealthReport is { Tray: null };
     public string HealthPlaceholderText
     {
         get
         {
-            if (IsTrayCheckPending) return "尚未检查Tray，点击开始扫描可检查Tray";
-            if (IsHealthComplete && HealthReport?.HasNoProblems == true) return "没有发现问题";
+            if (IsTrayCheckPending) return UiText.Health_TrayNotCheckedHint;
+            if (IsHealthComplete && HealthReport?.HasNoProblems == true) return UiText.Health_NoProblems;
             return HealthReport is { } report && (report.Issues.Count > 0 || report.Tray is not null) && ShowHealthPlaceholder
-                ? "当前没有可显示的结果，可在筛选里切换评级、板块或显示已忽略" : healthSession.Status;
+                ? UiText.Health_NoVisibleResults : healthSession.Status;
         }
     }
-    public string HealthStatus => IsTrayCheckPending ? "尚未检查Tray" : healthSession.Status;
+    public string HealthStatus => IsTrayCheckPending ? UiText.Health_TrayNotChecked : healthSession.Status;
     public AsyncRelayCommand StartConflictWorkScanCommand => IsConflictHealth ? StartHealthScanCommand : StartConflictScanCommand;
     public RelayCommand CancelConflictWorkScanCommand => IsConflictHealth ? CancelHealthScanCommand : CancelConflictScanCommand;
     public bool IsConflictWorkScanning => IsConflictHealth ? IsHealthScanning : IsConflictScanning;
@@ -106,7 +106,7 @@ public sealed partial class MainWindowViewModel
 
     public string ConflictWorkStatus => IsConflictHealth ? (healthTotal > 0 ? HealthStatus.TrimEnd('…') : HealthStatus) : ConflictStatus;
     public string ConflictWorkProgressText => !IsConflictHealth ? ConflictProgressText :
-        healthTotal > 0 ? $"（{healthCompleted}/{healthTotal}）…" : "";
+        healthTotal > 0 ? string.Format(UiText.Health_ProgressCount, healthCompleted, healthTotal) : "";
     public string ConflictWorkPhase => IsConflictHealth ? healthPhase : ConflictPhase;
     public bool ConflictWorkIndeterminate => IsConflictHealth ? healthTotal == 0 : ConflictIndeterminate;
     public int ConflictWorkCompleted => IsConflictHealth ? healthCompleted : ConflictCompleted;
@@ -127,7 +127,7 @@ public sealed partial class MainWindowViewModel
             new HealthScopeSource("Mods", ModsRoot, ConflictSources.FirstOrDefault(source => PathRulesEqual(source.Path, ModsRoot ?? ""))?.IsEnabled ?? false),
             new HealthScopeSource("Tray", TrayRoot, CheckTrayInHealth),
         }.Concat(ConflictSources.Where(source => !PathRulesEqual(source.Path, ModsRoot ?? ""))
-            .Select(source => new HealthScopeSource("其他文件夹", source.Path, source.IsEnabled))), folderPicker);
+            .Select(source => new HealthScopeSource(UiText.Health_OtherFolder, source.Path, source.IsEnabled))), folderPicker);
 
     internal async Task<bool> ApplyHealthScopeAsync(HealthScopeDraft draft)
     {
@@ -137,7 +137,7 @@ public sealed partial class MainWindowViewModel
         var normalizedMods = NormalizePathOrNull(mods.Path);
         var normalizedTray = NormalizePathOrNull(tray.Path);
         if (draft.Sources.Any(source => source.Path is not null && NormalizePathOrNull(source.Path) is null))
-        { ShowHealthActionError("文件夹路径无效"); return false; }
+        { ShowHealthActionError(UiText.Health_InvalidFolderPath); return false; }
         var changedMods = !PathRulesEqual(ModsRoot ?? "", normalizedMods ?? "");
         if ((changedMods || !PathRulesEqual(TrayRoot ?? "", normalizedTray ?? ""))
             && !await TryUpdateSettingsAsync(settings => settings with { ModsRoot = normalizedMods, TrayRoot = normalizedTray,
@@ -191,20 +191,20 @@ public sealed partial class MainWindowViewModel
             try { settingsSupport.OpenFolder(tray.TrayRoot); }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
                 or UnauthorizedAccessException or ArgumentException)
-            { ShowHealthActionError("无法打开Tray文件夹，请确认该位置仍然存在"); }
+            { ShowHealthActionError(UiText.Health_OpenTrayFolderFailed); }
         });
         CancelHealthScanCommand = new RelayCommand(_ => healthCancellation?.Cancel(), _ => IsHealthScanning && healthCancellation is not null);
         CopyHealthPathCommand = new RelayCommand(value =>
         {
             if (TryHealthAction(value, out var issue))
-                TryCopyText(healthSession.CurrentPath(issue), () => ShowHealthActionError("无法复制路径，请重试"));
+                TryCopyText(healthSession.CurrentPath(issue), () => ShowHealthActionError(UiText.Health_CopyPathFailed));
         });
         CopyHealthTrayReferenceCommand = new RelayCommand(value =>
         {
             if (value is not HealthTrayReferenceRow reference) return;
-            TryCopyText(reference.Id, () => ShowHealthActionError("无法复制编号，请重试"), () =>
+            TryCopyText(reference.Id, () => ShowHealthActionError(UiText.Health_CopyIdFailed), () =>
             {
-                healthSession.ActionStatus = "编号已复制";
+                healthSession.ActionStatus = UiText.Health_IdCopied;
                 OnPropertyChanged(nameof(HealthFileActionStatusText));
             });
         });
@@ -231,16 +231,16 @@ public sealed partial class MainWindowViewModel
             }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException
                 or UnauthorizedAccessException or ArgumentException)
-            { ShowHealthActionError("无法打开文件夹，请确认该位置仍然存在"); }
+            { ShowHealthActionError(UiText.Health_OpenFolderFailed); }
         });
     }
 
     private bool TryHealthAction(object? value, out HealthIssue issue)
     {
         issue = (value as HealthFindingRow)?.Issue ?? (value as HealthStatusRow)?.Issue ?? value as HealthIssue ?? null!;
-        if (IsBusy) { ShowHealthActionError("正在处理其他任务，请稍后再试"); return false; }
+        if (IsBusy) { ShowHealthActionError(UiText.Health_Busy); return false; }
         if (issue is null || issue.Path.Length == 0 || !healthSession.Contains(issue))
-        { ShowHealthActionError("这条结果已过期，请重新检查后再操作"); return false; }
+        { ShowHealthActionError(UiText.Health_ResultExpired); return false; }
         return true;
     }
 
@@ -273,8 +273,8 @@ public sealed partial class MainWindowViewModel
         RefreshHealthDisabledFiles();
         session.HasCompletedScan = true;
         session.State = HealthRunState.Complete;
-        session.Status = report.HasNoProblems ? "没有发现问题"
-            : report.IsComplete ? "检查完成" : "检查完成，部分项目未完成检查";
+        session.Status = report.HasNoProblems ? UiText.Health_NoProblems
+            : report.IsComplete ? UiText.Health_CheckComplete : UiText.Health_CheckPartlyComplete;
         healthResultRevision++;
         RefreshHealthResults();
     }
@@ -350,7 +350,7 @@ public sealed partial class MainWindowViewModel
     {
         if (!ReferenceEquals(session, healthSession)) return;
         session.State = HealthRunState.Failed;
-        session.Status = "健康检查没有完成，请重试";
+        session.Status = UiText.Health_CheckFailed;
         healthResultRevision++;
         RefreshHealthResults();
     }
@@ -369,7 +369,7 @@ public sealed partial class MainWindowViewModel
         using var cancellation = new CancellationTokenSource();
         healthCancellation = cancellation;
         session.State = HealthRunState.Scanning;
-        session.Status = "正在检查文件结构与读取状态…";
+        session.Status = UiText.Health_CheckingFiles;
         IsBusy = true;
         RefreshHealthResults();
         try
@@ -379,7 +379,7 @@ public sealed partial class MainWindowViewModel
             // Game index data is only used by the Tray check; skip reading it when Tray is not checked.
             var gameSnapshot = trayRoot is null ? null : await ReadGameIndexAsync(session, token);
             token.ThrowIfCancellationRequested();
-            session.Status = "正在检查文件结构与读取状态…";
+            session.Status = UiText.Health_CheckingFiles;
             OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus));
             var stage = -1;
             void Report(int next, string phase, int completed, int? total)
@@ -391,16 +391,16 @@ public sealed partial class MainWindowViewModel
                 SetHealthProgress(phase, completed, total);
             }
 
-            SetHealthProgress(trayRoot is null ? "正在查找资源文件…" : "正在读取 Tray 文件…");
+            SetHealthProgress(trayRoot is null ? UiText.Health_FindingResources : UiText.Health_ReadingTray);
             var packagesProgress = new Progress<PackageConflictScanProgress>(p =>
             {
-                if (p.Phase < PackageConflictScanPhase.ReadingIndexes) Report(0, "正在查找资源文件…", 0, null);
-                else Report(1, "正在读取资源索引…", p.CompletedItems, p.TotalItems);
+                if (p.Phase < PackageConflictScanPhase.ReadingIndexes) Report(0, UiText.Health_FindingResources, 0, null);
+                else Report(1, UiText.Health_ReadingIndexes, p.CompletedItems, p.TotalItems);
             });
             var scriptsProgress = new Progress<ScriptModuleScanProgress>(p =>
             {
-                if (p.Phase < ScriptModuleScanPhase.ReadingArchives) Report(2, "正在查找脚本文件…", 0, null);
-                else Report(3, "正在读取脚本文件…", p.CompletedItems, p.TotalItems);
+                if (p.Phase < ScriptModuleScanPhase.ReadingArchives) Report(2, UiText.Health_FindingScripts, 0, null);
+                else Report(3, UiText.Health_ReadingScripts, p.CompletedItems, p.TotalItems);
             });
             IProgress<string> finalProgress = new Progress<string>(phase => Report(4, phase, 0, null));
             var report = await Task.Run(async () =>
@@ -424,7 +424,7 @@ public sealed partial class MainWindowViewModel
                 token.ThrowIfCancellationRequested();
                 var scripts = await scriptModuleScanner.ScanAsync(new(sources), scriptsProgress, token);
                 token.ThrowIfCancellationRequested();
-                finalProgress.Report(trayRoot is null ? "正在整理检查结果…" : "正在检查 Tray 引用…");
+                finalProgress.Report(trayRoot is null ? UiText.Health_OrganizingResults : UiText.Health_CheckingTrayReferences);
                 var health = CreateHealthReport(packages, scripts, sources, modsRoot, token);
                 if (trayRoot is null) return health;
 
@@ -446,7 +446,7 @@ public sealed partial class MainWindowViewModel
         {
             if (!ReferenceEquals(session, healthSession)) return;
             session.State = HealthRunState.Cancelled;
-            session.Status = "检查已取消，本次检查未完成";
+            session.Status = UiText.Health_CheckCancelled;
             healthResultRevision++;
             RefreshHealthResults();
         }
@@ -544,10 +544,10 @@ public sealed partial class MainWindowViewModel
 
     private void ToggleHealthIgnored(object? value)
     {
-        if (IsBusy) { ShowHealthActionError("正在处理其他任务，请稍后再试"); return; }
+        if (IsBusy) { ShowHealthActionError(UiText.Health_Busy); return; }
         if (value is HealthGroupHeader header)
         {
-            if (!HealthRows.Any(row => ReferenceEquals(row, header))) { ShowHealthActionError("这组结果已过期，请重新检查后再操作"); return; }
+            if (!HealthRows.Any(row => ReferenceEquals(row, header))) { ShowHealthActionError(UiText.Health_GroupExpired); return; }
             healthSession.ToggleIgnored(header);
             RefreshHealthResults();
             return;
@@ -563,10 +563,10 @@ public sealed partial class MainWindowViewModel
                 if (!ChangeManagementData(data => data with { Ignored = ignored
                     ? data.Ignored.Where(record => !PathRulesEqual(record.Path, path)).ToArray()
                     : data.Ignored.Append(new IgnoredFileRecord(path, issue.Stamp?.Length ?? issue.Size ?? 0, DateTime.UtcNow)).ToArray() }))
-                    ShowHealthActionError("无法保存忽略名单，请检查工具数据目录是否可以写入");
+                    ShowHealthActionError(UiText.Health_SaveIgnoredFailed);
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-            { ShowHealthActionError("这个路径无法识别，不能加入忽略名单"); }
+            { ShowHealthActionError(UiText.Health_IgnorePathInvalid); }
         }
         RefreshHealthResults();
     }
@@ -582,9 +582,9 @@ public sealed partial class MainWindowViewModel
     {
         if (!TryHealthAction(value, out var issue)) return;
         if (issue.TargetKind != HealthTargetKind.File || Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script"))
-        { ShowHealthActionError("这种文件不能禁用，只有 package 和 ts4script 支持禁用"); return; }
+        { ShowHealthActionError(UiText.Health_DisableUnsupported); return; }
         if (issue.Stamp is not { Identity: not null } stamp)
-        { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全操作，请重新检查"); return; }
+        { ShowHealthActionError(UiText.Health_IdentityUnavailableForAction); return; }
         var session = healthSession;
         FileManagementFeedback = "";
         var record = FindSieveDisabledRecord(issue.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity);
@@ -605,9 +605,9 @@ public sealed partial class MainWindowViewModel
             return;
         }
         if (issue.TargetKind != HealthTargetKind.File)
-        { ShowHealthActionError("这个位置只提供提醒，不能在这里删除"); return; }
+        { ShowHealthActionError(UiText.Health_DeleteUnsupported); return; }
         if (issue.Stamp is not { Identity: not null } stamp)
-        { ShowHealthActionError("检查时未能取得可靠的文件身份，无法安全删除，请重新检查"); return; }
+        { ShowHealthActionError(UiText.Health_IdentityUnavailableForDelete); return; }
         var disabled = FindSieveDisabledRecord(issue.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity);
         await DeleteResultFileAsync(new(disabled?.DisabledPath ?? issue.Path, stamp.Length, stamp.LastWriteTimeUtc,
             "健康检查", disabled, stamp.Identity), conflictSession, "health", healthSession);

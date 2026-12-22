@@ -49,15 +49,15 @@ public sealed record ConflictResultRow(
     public bool IsDisabled { get; init; }
     public bool IsFileIgnored { get; init; }
     public string FilePath => File is null ? "" : File.Path + (IsDisabled ? ".off" : "");
-    public string DisableMenuText => IsDisabled ? "启用" : "禁用";
-    public string IgnoreMenuText => IsFileIgnored ? "取消忽略" : "忽略该文件";
-    public string DeleteMenuText => "删除";
-    public string DeleteTooltip => "移动到回收站";
+    public string DisableMenuText => IsDisabled ? UiText.Conflict_Enable : UiText.Conflict_Disable;
+    public string IgnoreMenuText => IsFileIgnored ? UiText.Settings_StopIgnoring : UiText.Conflict_IgnoreFile;
+    public string DeleteMenuText => UiText.Common_Delete;
+    public string DeleteTooltip => UiText.Conflict_MoveToRecycleBin;
     public string StateText => Priority switch
     {
-        ConflictPairPriority.NeedsReview => "异常",
-        ConflictPairPriority.CanOrganize => "有隐患",
-        ConflictPairPriority.Incomplete => "未分析",
+        ConflictPairPriority.NeedsReview => UiText.Conflict_StateAbnormal,
+        ConflictPairPriority.CanOrganize => UiText.Conflict_StateRisk,
+        ConflictPairPriority.Incomplete => UiText.Conflict_StateNotAnalyzed,
         _ => string.Empty,
     };
     public bool HasState => Priority is not null;
@@ -68,10 +68,10 @@ public sealed record ConflictResultRow(
     public bool HasAnnotation => Annotation.Length > 0;
     public bool HasTag => Tag.Length > 0;
     public bool HasCopies => CopyCount > 0;
-    public string CopiesLabel => $"另有 {CopyCount} 份重复 →";
+    public string CopiesLabel => string.Format(UiText.Conflict_OtherDuplicates, CopyCount);
     public bool IsDuplicateExplanation => Kind == ConflictRowKind.Explanation && DuplicateLink is not null;
-    public string GroupLabel => GroupIndex > 0 ? $"第 {GroupIndex} 组" : string.Empty;
-    public string ExpandName => (IsExpanded ? "收起 " : "展开 ") + Title;
+    public string GroupLabel => GroupIndex > 0 ? string.Format(UiText.Conflict_GroupNumber, GroupIndex) : string.Empty;
+    public string ExpandName => (IsExpanded ? UiText.Conflict_CollapsePrefix : UiText.Conflict_ExpandPrefix) + Title;
 }
 
 // 顺序也用于主要原因影响条目数相同时的稳定选择。
@@ -87,13 +87,13 @@ public sealed record ConflictProblemRow(
 {
     public FileStamp? Stamp { get; init; }
     public string Name => System.IO.Path.GetFileName(Path);
-    public string CountText => IncompleteCount is { } count ? $"未完成 {count} 项" : "数量未知";
+    public string CountText => IncompleteCount is { } count ? string.Format(UiText.Conflict_IncompleteCount, count) : UiText.Conflict_CountUnknown;
     public string EntryNamesText => EntryNames.Count <= 3
-        ? string.Join("、", EntryNames)
-        : string.Join("、", EntryNames.Take(3)) + $" 等 {EntryNames.Count} 项";
+        ? string.Join(UiText.Conflict_ListSeparator, EntryNames)
+        : string.Format(UiText.Conflict_EntryNamesAndMore, string.Join(UiText.Conflict_ListSeparator, EntryNames.Take(3)), EntryNames.Count);
     // 整个文件未分析也由已读取的条目触发时，数量未知仍要给出条目名。
     public string DetailText => IsWholeFile && WholeFileNeedsAttention
-        ? "整个文件未分析 · " + EntryNamesText : CountText + (EntryNamesText.Length > 0 ? " · " + EntryNamesText : "");
+        ? string.Format(UiText.Conflict_WholeFileNotAnalyzedEntries, EntryNamesText) : CountText + (EntryNamesText.Length > 0 ? " · " + EntryNamesText : "");
 }
 
 public sealed record ConflictRangeProblem(string Path, string Summary, string Code, string? Detail, bool IsScript = false)
@@ -106,7 +106,7 @@ public sealed partial class ConflictResultSession
 {
     internal static readonly string[] AllConflictTypes =
         ["override", "collection", "suspected", "duplicates", "script-conflict", "script-duplicate"];
-    private const string TechnicalDetailTitle = "技术详情";
+    private static string TechnicalDetailTitle => UiText.Conflict_TechnicalDetails;
     private readonly HashSet<string> expandedKeys = new(StringComparer.Ordinal);
     private Lazy<IReadOnlyList<PackageConflictPairSummary>>? resourcePairs;
     private Lazy<IReadOnlyList<ScriptConflictPairSummary>>? scriptPairs;
@@ -226,7 +226,7 @@ public sealed partial class ConflictResultSession
         }
         foreach (var file in stampMismatches)
             Add(file.Path, true, null, new("hash-scan-stamp-mismatch", null,
-                $"整文件哈希扫描：{file.Size} 字节 · {file.LastWriteTimeUtc:O}；与资源／脚本扫描文件戳不一致",
+                string.Format(UiText.Conflict_HashStampMismatch, file.Size, file.LastWriteTimeUtc),
                 ConflictProblemCategory.Changed));
 
         var mappedProblems = new List<ConflictProblemRow>(problems.Count);
@@ -294,7 +294,7 @@ public sealed partial class ConflictResultSession
             var fileIgnored = row.File is not null && IsFileIgnored(row.File.Path);
             if (fileIgnored && !showIgnored) return false;
             var open = row.IsExpandable && expanded.Contains(row.Key);
-            rows.Add(row with { IsExpanded = open, Title = row.IsTechnicalToggle && open ? "收起" : row.Title,
+            rows.Add(row with { IsExpanded = open, Title = row.IsTechnicalToggle && open ? UiText.Conflict_Collapse : row.Title,
                 OwnerKey = owner, IsFileIgnored = fileIgnored, IsIgnored = row.IsIgnored || fileIgnored || ignoredGroups.Contains(owner) || ignoredProblemKeys.Contains(owner) });
             return open;
         }
@@ -360,11 +360,11 @@ public sealed partial class ConflictResultSession
                 || problem.IsLink && view is "resources" or "scripts")
                 && includeUngroupedProblems && !search.IsActive, 0, () =>
             {
-                if (!Add(new(key, ConflictRowKind.RangeProblem, 0, "检查范围问题", Tooltip: problem.Path,
+                if (!Add(new(key, ConflictRowKind.RangeProblem, 0, UiText.Conflict_RangeProblem, Tooltip: problem.Path,
                     Priority: ConflictPairPriority.Incomplete, IsExpandable: true))) return;
                 Explanation(key, problem.Summary);
                 if (problem.LinkTarget is { } target)
-                    Add(new(key + "/target", ConflictRowKind.Explanation, 1, "真实位置：" + target, Tooltip: target)
+                    Add(new(key + "/target", ConflictRowKind.Explanation, 1, string.Format(UiText.Conflict_RealLocation, target), Tooltip: target)
                     { LinkTarget = target });
                 Detail(key, () => [problem.Path, problem.Code + " · " + problem.Detail]);
             });
@@ -415,19 +415,19 @@ public sealed partial class ConflictResultSession
 
     // 链接是故意不跟进去的，不是权限问题，单独说明，免得玩家以为文件夹坏了。
     private static string RangeSummary(string code) =>
-        code is "source-is-reparse-point" or "reparse-point-skipped" ? "链接没有跟进去检查" : "检查范围无法访问";
+        code is "source-is-reparse-point" or "reparse-point-skipped" ? UiText.Conflict_LinkNotFollowed : UiText.Conflict_RangeUnavailable;
 
     public static string GetProblemSummary(ConflictProblemCategory category) => category switch
     {
-        ConflictProblemCategory.Corrupt => "文件损坏，建议重新下载",
-        ConflictProblemCategory.Unsupported => "格式暂不支持",
-        ConflictProblemCategory.EntryTooLarge => "单条资源过大",
-        ConflictProblemCategory.Changed => "扫描期间文件被修改",
-        ConflictProblemCategory.Access => "无法访问",
-        ConflictProblemCategory.FileTooLarge => "文件过大",
-        ConflictProblemCategory.Budget => "分析额度用尽",
-        ConflictProblemCategory.Placeholder => "整个文件未分析",
-        _ => "未知读取失败",
+        ConflictProblemCategory.Corrupt => UiText.Conflict_ProblemCorrupt,
+        ConflictProblemCategory.Unsupported => UiText.Conflict_ProblemUnsupported,
+        ConflictProblemCategory.EntryTooLarge => UiText.Conflict_ProblemEntryTooLarge,
+        ConflictProblemCategory.Changed => UiText.Conflict_ProblemChanged,
+        ConflictProblemCategory.Access => UiText.Conflict_ProblemAccess,
+        ConflictProblemCategory.FileTooLarge => UiText.Conflict_ProblemFileTooLarge,
+        ConflictProblemCategory.Budget => UiText.Conflict_ProblemBudget,
+        ConflictProblemCategory.Placeholder => UiText.Conflict_ProblemWholeFile,
+        _ => UiText.Conflict_ProblemUnknown,
     };
 
     private static ConflictProblemCategory Classify(string? code, ResourceContentStage? resourceStage = null,
@@ -462,13 +462,13 @@ public sealed partial class ConflictResultSession
     public static string GetResourceTypeDisplayName(uint type) => type switch
     {
         // 未分析摘要按资源类别合并原因，使用简短的类别名称。
-        0x034AEECB => "捏人部件",
-        0x545AC67A => "数据表",
-        0xC0DB5AE7 => "物件定义",
-        0x319E4F1D => "物件目录",
-        0x00B2D882 or 0x2BC04EDF or 0x3453CF95 or 0xBA856C78 or 0x2F7D0004 or 0x2F7D0006 => "图像",
-        0x220557DA => "文本表",
-        _ when LlamaLogicPackageIndexReader.IsTuningType(type) => "调参",
-        _ => "未识别资源",
+        0x034AEECB => UiText.Conflict_ResourceCasPart,
+        0x545AC67A => UiText.Conflict_ResourceDataTable,
+        0xC0DB5AE7 => UiText.Conflict_ResourceObjectDefinition,
+        0x319E4F1D => UiText.Conflict_ResourceObjectCatalog,
+        0x00B2D882 or 0x2BC04EDF or 0x3453CF95 or 0xBA856C78 or 0x2F7D0004 or 0x2F7D0006 => UiText.Conflict_ResourceImage,
+        0x220557DA => UiText.Conflict_ResourceStringTable,
+        _ when LlamaLogicPackageIndexReader.IsTuningType(type) => UiText.Conflict_ResourceTuning,
+        _ => UiText.Conflict_UnknownResource,
     };
 }

@@ -47,7 +47,7 @@ public sealed partial class MainWindowViewModel
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // 刷新结果时操作可能已经完成，不能提示用户直接重复操作。
-            if (fromHealth) ShowHealthActionError("文件操作遇到异常，请重新检查文件状态");
+            if (fromHealth) ShowHealthActionError(UiText.Conflict_FileActionErrorRecheck);
             else unexpectedErrorHandler.Report("文件操作遇到异常，请核对文件状态", exception);
         }
     }
@@ -57,7 +57,7 @@ public sealed partial class MainWindowViewModel
         CopyConflictPathCommand = new RelayCommand(value =>
         {
             if (value is ConflictResultRow { File: not null } row)
-                TryCopyText(CurrentConflictPath(row), () => ConflictFileActionStatusText = "复制未完成");
+                TryCopyText(CurrentConflictPath(row), () => ConflictFileActionStatusText = UiText.Conflict_CopyFailed);
         });
         ToggleConflictFileEnabledCommand = new RelayCommand(value =>
         {
@@ -102,12 +102,12 @@ public sealed partial class MainWindowViewModel
                 Process.Start(start);
             }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException)
-            { fileActionDialogs.ShowProblems("无法打开文件夹", [new(path, exception.Message)]); }
+            { fileActionDialogs.ShowProblems(UiText.Conflict_CannotOpenFolder, [new(path, exception.Message)]); }
         });
         CopyConflictDetailsCommand = new RelayCommand(value =>
         {
             if (value is ConflictResultRow { CopyText.Length: > 0 } row)
-                TryCopyText(row.CopyText, () => ConflictFileActionStatusText = "复制未完成");
+                TryCopyText(row.CopyText, () => ConflictFileActionStatusText = UiText.Conflict_CopyFailed);
         });
         DeleteConflictFileCommand = new RelayCommand(value =>
         {
@@ -144,7 +144,7 @@ public sealed partial class MainWindowViewModel
                 MatchesDisabledRecord(item, row.File.Path, stamp.Length, stamp.LastWriteTimeUtc, stamp.Identity));
             if (disabledCount > 0)
             {
-                ConflictFileActionStatusText = $"已禁用 {disabledCount} 个文件，";
+                ConflictFileActionStatusText = string.Format(UiText.Conflict_DisabledFiles, disabledCount);
                 ShowConflictFileManagementLink = true;
             }
         }
@@ -204,7 +204,7 @@ public sealed partial class MainWindowViewModel
             if (!preflight.CanExecute)
             {
                 if (owner == "health") ShowHealthActionError(DistinctFailureMessages(preflight.Problems));
-                else fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
+                else fileActionDialogs.ShowProblems(UiText.Conflict_CannotDeleteNow, preflight.Problems);
                 return;
             }
             if (!fileActionDialogs.ConfirmDeletion(preflight)) return;
@@ -239,10 +239,10 @@ public sealed partial class MainWindowViewModel
                 if (owner == "health")
                 {
                     lastDeleteHealthSession = health;
-                    health!.ActionStatus = isDirectory ? $"本次删除 {result.CompletedPaths.Count} 个空文件夹，已移入回收站"
-                        : $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                    health!.ActionStatus = isDirectory ? string.Format(UiText.Conflict_DeletedEmptyFolders, result.CompletedPaths.Count)
+                        : string.Format(UiText.Conflict_DeletedFiles, result.CompletedPaths.Count);
                 }
-                else if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                else if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = string.Format(UiText.Conflict_DeletedFiles, result.CompletedPaths.Count);
             }
             if (owner == "health")
             {
@@ -254,7 +254,7 @@ public sealed partial class MainWindowViewModel
         }
         catch (Exception exception)
         {
-            if (owner == "health") ShowHealthActionError("删除没有完成，请确认文件仍存在且没有被其他程序占用");
+            if (owner == "health") ShowHealthActionError(UiText.Conflict_DeleteFailedCheckFile);
             else unexpectedErrorHandler.Report("删除没有完成", exception);
         }
         finally { IsBusy = false; RefreshResultProperties(); RefreshConflictResults(); RefreshHealthResults(); }

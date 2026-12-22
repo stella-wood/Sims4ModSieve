@@ -12,6 +12,57 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="CheckResults_AddFolder" xml:space="preserve">
+    <value>＋ 添加</value>
+  </data>
+  <data name="CheckResults_ChangePath" xml:space="preserve">
+    <value>更改路径</value>
+  </data>
+  <data name="CheckResults_CurrentModsFolder" xml:space="preserve">
+    <value>当前 Mods 文件夹</value>
+  </data>
+  <data name="CheckResults_DeleteToRecycleBin" xml:space="preserve">
+    <value>删除到回收站</value>
+  </data>
+  <data name="CheckResults_Disable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="CheckResults_Disabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="CheckResults_Ignore" xml:space="preserve">
+    <value>忽略</value>
+  </data>
+  <data name="CheckResults_IgnoreSelectedHealthFiles" xml:space="preserve">
+    <value>忽略所选健康文件</value>
+  </data>
+  <data name="CheckResults_Ignored" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
+  <data name="CheckResults_OpenInvestigation" xml:space="preserve">
+    <value>进入排查 →</value>
+  </data>
+  <data name="CheckResults_RelationshipSnapshotHint" xml:space="preserve">
+    <value>关系为本次扫描时的结果</value>
+  </data>
+  <data name="CheckResults_Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="CheckResults_RemoveScopeFolder" xml:space="preserve">
+    <value>移除检查文件夹</value>
+  </data>
+  <data name="CheckResults_ScopeTitle" xml:space="preserve">
+    <value>检查范围</value>
+  </data>
+  <data name="CheckResults_SelectGroupFiles" xml:space="preserve">
+    <value>选择本组文件</value>
+  </data>
+  <data name="CheckResults_ToggleIgnoreGroup" xml:space="preserve">
+    <value>忽略／取消忽略本组</value>
+  </data>
+  <data name="CheckResults_Unavailable" xml:space="preserve">
+    <value>不可访问</value>
+  </data>
   <data name="Common_Change" xml:space="preserve">
     <value>更改</value>
   </data>
@@ -39,17 +90,1665 @@
   <data name="Common_SelectAll" xml:space="preserve">
     <value>全选</value>
   </data>
+  <data name="Conflict_ActionDelete" xml:space="preserve">
+    <value>删除</value>
+    <comment>动作词，填进「确定{0}这 N 个文件？」</comment>
+  </data>
+  <data name="Conflict_ActionDisable" xml:space="preserve">
+    <value>禁用</value>
+    <comment>动作词，填进「确定{0}这 N 个文件？」</comment>
+  </data>
+  <data name="Conflict_ActionDone" xml:space="preserve">
+    <value>已{0} {1} 个文件</value>
+    <comment>{0} 为动作词，忽略或取消忽略；{1} 为文件数</comment>
+  </data>
+  <data name="Conflict_ActionIgnore" xml:space="preserve">
+    <value>忽略</value>
+    <comment>动作词，填进「确定{0}这 N 个文件？」和「已{0} N 个文件」</comment>
+  </data>
+  <data name="Conflict_ActionStopIgnoring" xml:space="preserve">
+    <value>取消忽略</value>
+    <comment>动作词，填进「确定{0}这 N 个文件？」和「已{0} N 个文件」</comment>
+  </data>
+  <data name="Conflict_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="Conflict_AllStates" xml:space="preserve">
+    <value>全部状态</value>
+  </data>
+  <data name="Conflict_AllTypes" xml:space="preserve">
+    <value>全部类型</value>
+  </data>
+  <data name="Conflict_AnalysisIncomplete" xml:space="preserve">
+    <value>本次分析未完成</value>
+  </data>
+  <data name="Conflict_AppearsInCards" xml:space="preserve">
+    <value>共出现在 {0} 张卡里</value>
+  </data>
+  <data name="Conflict_BackToConflicts" xml:space="preserve">
+    <value>← 返回冲突检测</value>
+  </data>
+  <data name="Conflict_BasicCheck" xml:space="preserve">
+    <value>基础排查</value>
+  </data>
+  <data name="Conflict_BasicCheckDescription" xml:space="preserve">
+    <value>比较资源覆盖与脚本模块，查看内容差异</value>
+  </data>
+  <data name="Conflict_BinarySearch" xml:space="preserve">
+    <value>二分排查</value>
+  </data>
+  <data name="Conflict_BinarySearchDescription" xml:space="preserve">
+    <value>分批试运行，根据反馈逐步缩小范围</value>
+  </data>
+  <data name="Conflict_CancelMultiSelect" xml:space="preserve">
+    <value>取消多选</value>
+  </data>
+  <data name="Conflict_CancelScan" xml:space="preserve">
+    <value>取消扫描</value>
+  </data>
+  <data name="Conflict_CannotDeleteNow" xml:space="preserve">
+    <value>暂时不能删除</value>
+  </data>
+  <data name="Conflict_CannotOpenFolder" xml:space="preserve">
+    <value>无法打开文件夹</value>
+  </data>
+  <data name="Conflict_CannotRead" xml:space="preserve">
+    <value>无法读取：{0}</value>
+    <comment>{0} 为系统给出的错误信息</comment>
+  </data>
+  <data name="Conflict_ClauseSeparator" xml:space="preserve">
+    <value>，</value>
+    <comment>「共有 N 组重复」后面接组链接时的停顿</comment>
+  </data>
+  <data name="Conflict_ClearSearch" xml:space="preserve">
+    <value>清空搜索</value>
+  </data>
+  <data name="Conflict_CloseFileRelationships" xml:space="preserve">
+    <value>关闭文件关系</value>
+  </data>
+  <data name="Conflict_Collapse" xml:space="preserve">
+    <value>收起</value>
+  </data>
+  <data name="Conflict_CollapseAll" xml:space="preserve">
+    <value>一键收起</value>
+  </data>
+  <data name="Conflict_CollapsePrefix" xml:space="preserve">
+    <value>收起 </value>
+    <comment>后面接卡片标题</comment>
+  </data>
+  <data name="Conflict_CollapseTechnicalDetails" xml:space="preserve">
+    <value>收起技术详情</value>
+  </data>
+  <data name="Conflict_CollectionExplanation" xml:space="preserve">
+    <value>合集里包含 {0} 个另外单独放着的文件，{1} 个已被包含，{2} 个存在不同。还有 {3} 样资源只在合集里有</value>
+  </data>
+  <data name="Conflict_ColumnFile" xml:space="preserve">
+    <value>文件</value>
+  </data>
+  <data name="Conflict_ColumnResourceVersion" xml:space="preserve">
+    <value>资源版本</value>
+  </data>
+  <data name="Conflict_ColumnType" xml:space="preserve">
+    <value>种类</value>
+  </data>
+  <data name="Conflict_ComparingResources" xml:space="preserve">
+    <value>正在比较资源…</value>
+  </data>
+  <data name="Conflict_ComparingScripts" xml:space="preserve">
+    <value>正在比较同名脚本…</value>
+  </data>
+  <data name="Conflict_ContainedAfterMark" xml:space="preserve">
+    <value>包含</value>
+    <comment>「被★包含」里星标后面的字，★ 是主文件图标</comment>
+  </data>
+  <data name="Conflict_ContainedBeforeMark" xml:space="preserve">
+    <value>被</value>
+    <comment>「被★包含」里星标前面的字，★ 是主文件图标</comment>
+  </data>
+  <data name="Conflict_ContainedByMainFile" xml:space="preserve">
+    <value>被主文件包含</value>
+  </data>
+  <data name="Conflict_ContainsBeforeMark" xml:space="preserve">
+    <value>包含</value>
+    <comment>「包含★」里星标前面的字，★ 是主文件图标</comment>
+  </data>
+  <data name="Conflict_ContainsMainFile" xml:space="preserve">
+    <value>包含主文件</value>
+  </data>
+  <data name="Conflict_ContentDifferent" xml:space="preserve">
+    <value>内容不同</value>
+  </data>
+  <data name="Conflict_ContentIdentical" xml:space="preserve">
+    <value>内容相同</value>
+  </data>
+  <data name="Conflict_CopyCount" xml:space="preserve">
+    <value>{0} 份重复</value>
+  </data>
+  <data name="Conflict_CopyDetails" xml:space="preserve">
+    <value>复制详情</value>
+  </data>
+  <data name="Conflict_CopyDetailsHeading" xml:space="preserve">
+    <value>{0} · 第 {1} 组
+</value>
+    <comment>{0} 为卡片标题；{1} 为组号</comment>
+  </data>
+  <data name="Conflict_CopyFailed" xml:space="preserve">
+    <value>复制未完成</value>
+  </data>
+  <data name="Conflict_CopyPath" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="Conflict_CountUnknown" xml:space="preserve">
+    <value>数量未知</value>
+  </data>
+  <data name="Conflict_DeleteFailedCheckFile" xml:space="preserve">
+    <value>删除没有完成，请确认文件仍存在且没有被其他程序占用</value>
+  </data>
+  <data name="Conflict_DeleteFiles" xml:space="preserve">
+    <value>删除文件</value>
+  </data>
+  <data name="Conflict_DeleteSelected" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="Conflict_DeletedEmptyFolders" xml:space="preserve">
+    <value>本次删除 {0} 个空文件夹，已移入回收站</value>
+  </data>
+  <data name="Conflict_DeletedFiles" xml:space="preserve">
+    <value>本次删除 {0} 个文件，已移入回收站</value>
+  </data>
+  <data name="Conflict_Disable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="Conflict_DisableFiles" xml:space="preserve">
+    <value>禁用文件</value>
+  </data>
+  <data name="Conflict_DisableSelected" xml:space="preserve">
+    <value>禁用所选</value>
+  </data>
+  <data name="Conflict_DisabledFiles" xml:space="preserve">
+    <value>已禁用 {0} 个文件，</value>
+    <comment>后面接「去设置处理 →」链接</comment>
+  </data>
+  <data name="Conflict_DuplicateGroupCount" xml:space="preserve">
+    <value>共有 {0} 组重复</value>
+  </data>
+  <data name="Conflict_Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Conflict_EntryNamesAndMore" xml:space="preserve">
+    <value>{0} 等 {1} 项</value>
+    <comment>{0} 为前三个条目名；{1} 为条目总数</comment>
+  </data>
+  <data name="Conflict_ExpandAll" xml:space="preserve">
+    <value>一键展开</value>
+  </data>
+  <data name="Conflict_ExpandPrefix" xml:space="preserve">
+    <value>展开 </value>
+    <comment>后面接卡片标题</comment>
+  </data>
+  <data name="Conflict_FileActionErrorRecheck" xml:space="preserve">
+    <value>文件操作遇到异常，请重新检查文件状态</value>
+  </data>
+  <data name="Conflict_FileAndDisabledCount" xml:space="preserve">
+    <value>{0} 文件 · {1} 禁用</value>
+  </data>
+  <data name="Conflict_FileCount" xml:space="preserve">
+    <value>{0} 文件</value>
+  </data>
+  <data name="Conflict_FileRelationships" xml:space="preserve">
+    <value>文件关系</value>
+  </data>
+  <data name="Conflict_FilterNoMatch" xml:space="preserve">
+    <value>没有符合筛选条件的结果</value>
+  </data>
+  <data name="Conflict_FilterResults" xml:space="preserve">
+    <value>筛选结果</value>
+  </data>
+  <data name="Conflict_FindingPackages" xml:space="preserve">
+    <value>正在查找 package 文件…</value>
+  </data>
+  <data name="Conflict_FindingResources" xml:space="preserve">
+    <value>正在查找资源文件…</value>
+  </data>
+  <data name="Conflict_FindingScripts" xml:space="preserve">
+    <value>正在查找脚本文件…</value>
+  </data>
+  <data name="Conflict_FoundGroups" xml:space="preserve">
+    <value>找到 {0} 组</value>
+  </data>
+  <data name="Conflict_GoToDuplicateCheck" xml:space="preserve">
+    <value>去重复检测一键处理 →</value>
+  </data>
+  <data name="Conflict_GoToGroup" xml:space="preserve">
+    <value>去第{0}组 →</value>
+  </data>
+  <data name="Conflict_GoToSettings" xml:space="preserve">
+    <value>去设置处理 →</value>
+  </data>
+  <data name="Conflict_GroupNumber" xml:space="preserve">
+    <value>第 {0} 组</value>
+  </data>
+  <data name="Conflict_HashStampMismatch" xml:space="preserve">
+    <value>整文件哈希扫描：{0} 字节 · {1:O}；与资源／脚本扫描文件戳不一致</value>
+    <comment>{0} 为文件大小；{1} 为修改时间</comment>
+  </data>
+  <data name="Conflict_HealthCheckCancelled" xml:space="preserve">
+    <value>检查已取消，本次检查未完成</value>
+  </data>
+  <data name="Conflict_HealthCheckDescription" xml:space="preserve">
+    <value>检查文件结构、读取状态与未完成项</value>
+  </data>
+  <data name="Conflict_HealthCheckFailed" xml:space="preserve">
+    <value>健康检查没有完成，请重试</value>
+  </data>
+  <data name="Conflict_HealthCheckingWithBasic" xml:space="preserve">
+    <value>随基础排查检查中…</value>
+  </data>
+  <data name="Conflict_IdenticalCopies" xml:space="preserve">
+    <value>存在{0}份副本，完全相同</value>
+  </data>
+  <data name="Conflict_IdentifierHeader" xml:space="preserve">
+    <value>TGI／模块</value>
+  </data>
+  <data name="Conflict_IgnoreFile" xml:space="preserve">
+    <value>忽略该文件</value>
+  </data>
+  <data name="Conflict_IgnoreFiles" xml:space="preserve">
+    <value>忽略文件</value>
+  </data>
+  <data name="Conflict_IgnoreSelected" xml:space="preserve">
+    <value>忽略所选</value>
+  </data>
+  <data name="Conflict_IgnoredCount" xml:space="preserve">
+    <value>{0} 已忽略</value>
+  </data>
+  <data name="Conflict_IgnoredCountSuffix" xml:space="preserve">
+    <value> · {0} 已忽略</value>
+  </data>
+  <data name="Conflict_IncludingCounts" xml:space="preserve">
+    <value> (含 {0})</value>
+    <comment>接在「这 N 份文件」后面；{0} 为「N 份重复、N 已忽略」</comment>
+  </data>
+  <data name="Conflict_Incomplete" xml:space="preserve">
+    <value>未完成</value>
+  </data>
+  <data name="Conflict_IncompleteCount" xml:space="preserve">
+    <value>未完成 {0} 项</value>
+  </data>
+  <data name="Conflict_IncompleteReason" xml:space="preserve">
+    <value>未完成：{0}</value>
+    <comment>{0} 为失败原因</comment>
+  </data>
+  <data name="Conflict_LinkNotFollowed" xml:space="preserve">
+    <value>链接没有跟进去检查</value>
+  </data>
+  <data name="Conflict_ListSeparator" xml:space="preserve">
+    <value>、</value>
+    <comment>列举时各项之间的分隔</comment>
+  </data>
+  <data name="Conflict_LogAnalysis" xml:space="preserve">
+    <value>报错日志分析</value>
+  </data>
+  <data name="Conflict_LogAnalysisDescription" xml:space="preserve">
+    <value>从报错日志中整理线索，缩小排查范围</value>
+  </data>
+  <data name="Conflict_MainFile" xml:space="preserve">
+    <value>主文件</value>
+  </data>
+  <data name="Conflict_MetadataUnknown" xml:space="preserve">
+    <value>修改时间未知 · 大小未知</value>
+  </data>
+  <data name="Conflict_Module" xml:space="preserve">
+    <value>模块</value>
+  </data>
+  <data name="Conflict_ModuleHashLine" xml:space="preserve">
+    <value>
+SHA256 {0} · 模块解压大小 {1} 字节</value>
+  </data>
+  <data name="Conflict_ModuleListIncomplete" xml:space="preserve">
+    <value>缺少完整模块清单，独有数量未知</value>
+  </data>
+  <data name="Conflict_ModuleOverlapDetail" xml:space="preserve">
+    <value>本组同名模块 {0} 个，其中 {1} 个内容相同、{2} 个未分析；</value>
+  </data>
+  <data name="Conflict_MoveToRecycleBin" xml:space="preserve">
+    <value>移动到回收站</value>
+  </data>
+  <data name="Conflict_MultiSelect" xml:space="preserve">
+    <value>多选</value>
+  </data>
+  <data name="Conflict_NoConflictFound" xml:space="preserve">
+    <value>已分析范围未发现冲突</value>
+  </data>
+  <data name="Conflict_NoConflictWarning" xml:space="preserve">
+    <value>没查出冲突不代表没有冲突</value>
+  </data>
+  <data name="Conflict_NoModFiles" xml:space="preserve">
+    <value>这个文件夹里没有找到 mod 文件</value>
+  </data>
+  <data name="Conflict_NotAvailableYet" xml:space="preserve">
+    <value>暂未开放</value>
+  </data>
+  <data name="Conflict_NotScanned" xml:space="preserve">
+    <value>尚未扫描</value>
+  </data>
+  <data name="Conflict_OpenHealthCheck" xml:space="preserve">
+    <value>进入健康性检查</value>
+  </data>
+  <data name="Conflict_OpenSearch" xml:space="preserve">
+    <value>打开搜索</value>
+  </data>
+  <data name="Conflict_OrganizingGroups" xml:space="preserve">
+    <value>正在整理文件组…</value>
+  </data>
+  <data name="Conflict_OtherCopies" xml:space="preserve">
+    <value>另有{0}份副本</value>
+  </data>
+  <data name="Conflict_OtherDuplicates" xml:space="preserve">
+    <value>另有 {0} 份重复 →</value>
+  </data>
+  <data name="Conflict_OverlapAndUniqueCount" xml:space="preserve">
+    <value>撞 {0} 样 · 独有 {1} 样</value>
+  </data>
+  <data name="Conflict_OverlapPrefix" xml:space="preserve">
+    <value>撞 {0} 样 · </value>
+    <comment>后面接「独有 N 样」或「独有数量未知」</comment>
+  </data>
+  <data name="Conflict_OverrideNote" xml:space="preserve">
+    <value>；游戏对每个编号只会使用一份资源</value>
+    <comment>接在「有 N 项资源编号相同…」后面</comment>
+  </data>
+  <data name="Conflict_ProblemAccess" xml:space="preserve">
+    <value>无法访问</value>
+  </data>
+  <data name="Conflict_ProblemBudget" xml:space="preserve">
+    <value>分析额度用尽</value>
+  </data>
+  <data name="Conflict_ProblemChanged" xml:space="preserve">
+    <value>扫描期间文件被修改</value>
+  </data>
+  <data name="Conflict_ProblemCorrupt" xml:space="preserve">
+    <value>文件损坏，建议重新下载</value>
+  </data>
+  <data name="Conflict_ProblemCounts" xml:space="preserve">
+    <value>{0} 个文件未完成分析 · {1} 项范围问题</value>
+  </data>
+  <data name="Conflict_ProblemEntryTooLarge" xml:space="preserve">
+    <value>单条资源过大</value>
+  </data>
+  <data name="Conflict_ProblemFileTooLarge" xml:space="preserve">
+    <value>文件过大</value>
+  </data>
+  <data name="Conflict_ProblemUnknown" xml:space="preserve">
+    <value>未知读取失败</value>
+  </data>
+  <data name="Conflict_ProblemUnsupported" xml:space="preserve">
+    <value>格式暂不支持</value>
+  </data>
+  <data name="Conflict_ProblemWholeFile" xml:space="preserve">
+    <value>整个文件未分析</value>
+  </data>
+  <data name="Conflict_ProgressCount" xml:space="preserve">
+    <value>（{0}/{1}）…</value>
+    <comment>{0} 为已完成数；{1} 为总数</comment>
+  </data>
+  <data name="Conflict_RangeProblem" xml:space="preserve">
+    <value>检查范围问题</value>
+  </data>
+  <data name="Conflict_RangeUnavailable" xml:space="preserve">
+    <value>检查范围无法访问</value>
+  </data>
+  <data name="Conflict_ReadingResourceIndex" xml:space="preserve">
+    <value>正在读取资源索引…</value>
+  </data>
+  <data name="Conflict_RealLocation" xml:space="preserve">
+    <value>真实位置：{0}</value>
+    <comment>{0} 为链接指向的路径</comment>
+  </data>
+  <data name="Conflict_RelatedGroupLine" xml:space="preserve">
+    <value>
+相关组：第 {0} 组</value>
+  </data>
+  <data name="Conflict_RelatedGroups" xml:space="preserve">
+    <value>相关组</value>
+  </data>
+  <data name="Conflict_ResourceCasPart" xml:space="preserve">
+    <value>捏人部件</value>
+  </data>
+  <data name="Conflict_ResourceDataTable" xml:space="preserve">
+    <value>数据表</value>
+  </data>
+  <data name="Conflict_ResourceHashLine" xml:space="preserve">
+    <value>
+SHA256 {0} · 资源解压大小 {1} 字节</value>
+  </data>
+  <data name="Conflict_ResourceImage" xml:space="preserve">
+    <value>图像</value>
+  </data>
+  <data name="Conflict_ResourceObjectCatalog" xml:space="preserve">
+    <value>物件目录</value>
+  </data>
+  <data name="Conflict_ResourceObjectDefinition" xml:space="preserve">
+    <value>物件定义</value>
+  </data>
+  <data name="Conflict_ResourceOverlapDetail" xml:space="preserve">
+    <value>相同TGI编号{0}个，其中{1}个内容相同，独有编号{2}个</value>
+  </data>
+  <data name="Conflict_ResourceStringTable" xml:space="preserve">
+    <value>文本表</value>
+  </data>
+  <data name="Conflict_ResourceTuning" xml:space="preserve">
+    <value>调参</value>
+  </data>
+  <data name="Conflict_ResultsNotShown" xml:space="preserve">
+    <value>结果显示未完成，请重试</value>
+  </data>
+  <data name="Conflict_RetryScan" xml:space="preserve">
+    <value>请重试扫描</value>
+  </data>
+  <data name="Conflict_ScanCancelled" xml:space="preserve">
+    <value>扫描已取消</value>
+  </data>
+  <data name="Conflict_ScanComplete" xml:space="preserve">
+    <value>扫描完成</value>
+  </data>
+  <data name="Conflict_ScanCompleteWithProblems" xml:space="preserve">
+    <value>扫描完成，部分项目未完成分析</value>
+  </data>
+  <data name="Conflict_ScanFailed" xml:space="preserve">
+    <value>扫描没有完成</value>
+  </data>
+  <data name="Conflict_ScanRealLocation" xml:space="preserve">
+    <value>改为扫描真实位置</value>
+  </data>
+  <data name="Conflict_ScanResults" xml:space="preserve">
+    <value>扫描结果</value>
+  </data>
+  <data name="Conflict_ScanTooLarge" xml:space="preserve">
+    <value>扫描规模超限，已停止</value>
+  </data>
+  <data name="Conflict_ScriptAllIdentical" xml:space="preserve">
+    <value>内容都相同</value>
+    <comment>接在「都带了 …，共 N 个模块，」后面</comment>
+  </data>
+  <data name="Conflict_ScriptComparisonCounts" xml:space="preserve">
+    <value>其中 {0} 个内容不同、{1} 个没比完。游戏对同名模块只会加载一份</value>
+  </data>
+  <data name="Conflict_ScriptModule" xml:space="preserve">
+    <value>脚本模块</value>
+  </data>
+  <data name="Conflict_ScriptModulesShared" xml:space="preserve">
+    <value>都带了 {0}，共 {1} 个模块，</value>
+    <comment>{0} 为顶层模块名；后面接比较结果</comment>
+  </data>
+  <data name="Conflict_ScrollFilesLeft" xml:space="preserve">
+    <value>向左滚动文件列</value>
+  </data>
+  <data name="Conflict_ScrollFilesRight" xml:space="preserve">
+    <value>向右滚动文件列</value>
+  </data>
+  <data name="Conflict_ScrollTechnicalDetails" xml:space="preserve">
+    <value>横向滚动技术详情</value>
+  </data>
+  <data name="Conflict_SearchByPath" xml:space="preserve">
+    <value>按文件路径搜索</value>
+  </data>
+  <data name="Conflict_SearchNoMatch" xml:space="preserve">
+    <value>没找到相关文件</value>
+  </data>
+  <data name="Conflict_SectionNotOpen" xml:space="preserve">
+    <value>尚未开放</value>
+  </data>
+  <data name="Conflict_SelectedAlreadyDisabled" xml:space="preserve">
+    <value>所选文件都已禁用</value>
+  </data>
+  <data name="Conflict_SelectedFiles" xml:space="preserve">
+    <value>已勾选 {0} 份文件</value>
+  </data>
+  <data name="Conflict_SharedResourceCounts" xml:space="preserve">
+    <value>有 {0} 项资源编号相同，其中 {1} 项内容不同</value>
+  </data>
+  <data name="Conflict_SharedResourceTypes" xml:space="preserve">
+    <value>{0} · {1} 样</value>
+    <comment>{0} 为资源种类列表；{1} 为相同资源数</comment>
+  </data>
+  <data name="Conflict_ShowIgnored" xml:space="preserve">
+    <value>显示已忽略</value>
+  </data>
+  <data name="Conflict_ShowSelected" xml:space="preserve">
+    <value>显示已勾选</value>
+  </data>
+  <data name="Conflict_StartScan" xml:space="preserve">
+    <value>开始扫描</value>
+  </data>
+  <data name="Conflict_StateAbnormal" xml:space="preserve">
+    <value>异常</value>
+  </data>
+  <data name="Conflict_StateNotAnalyzed" xml:space="preserve">
+    <value>未分析</value>
+  </data>
+  <data name="Conflict_StateRisk" xml:space="preserve">
+    <value>有隐患</value>
+  </data>
+  <data name="Conflict_SuspectedNote" xml:space="preserve">
+    <value>，可能是同一 mod 的不同版本</value>
+    <comment>接在「有 N 项资源编号相同…」后面</comment>
+  </data>
+  <data name="Conflict_TagCollection" xml:space="preserve">
+    <value>合集</value>
+  </data>
+  <data name="Conflict_TagLatest" xml:space="preserve">
+    <value>最新</value>
+  </data>
+  <data name="Conflict_TechnicalDetails" xml:space="preserve">
+    <value>技术详情</value>
+  </data>
+  <data name="Conflict_TechnicalMetadata" xml:space="preserve">
+    <value>修改时间：{0:yyyy-MM-dd HH:mm:ss} · 文件大小：{1:N0} 字节</value>
+  </data>
+  <data name="Conflict_TechnicalMetadataUnknown" xml:space="preserve">
+    <value>修改时间未知 · 文件大小未知</value>
+  </data>
+  <data name="Conflict_TheseFiles" xml:space="preserve">
+    <value>这 {0} 份文件</value>
+  </data>
+  <data name="Conflict_Title" xml:space="preserve">
+    <value>Mod 冲突检测</value>
+  </data>
+  <data name="Conflict_TypeCollection" xml:space="preserve">
+    <value>合集包含</value>
+  </data>
+  <data name="Conflict_TypeDuplicateFiles" xml:space="preserve">
+    <value>重复文件</value>
+  </data>
+  <data name="Conflict_TypeResourceOverride" xml:space="preserve">
+    <value>资源覆盖冲突</value>
+  </data>
+  <data name="Conflict_TypeScriptConflict" xml:space="preserve">
+    <value>脚本冲突</value>
+  </data>
+  <data name="Conflict_TypeScriptDuplicate" xml:space="preserve">
+    <value>重复模块（脚本）</value>
+  </data>
+  <data name="Conflict_TypeSuspectedSameMod" xml:space="preserve">
+    <value>疑似同一 mod</value>
+  </data>
+  <data name="Conflict_TypeValue" xml:space="preserve">
+    <value>种类  {0}</value>
+    <comment>{0} 为资源种类名称</comment>
+  </data>
+  <data name="Conflict_Undo" xml:space="preserve">
+    <value>撤回</value>
+  </data>
+  <data name="Conflict_UniqueCount" xml:space="preserve">
+    <value>独有 {0} 样</value>
+  </data>
+  <data name="Conflict_UniqueCountUnknown" xml:space="preserve">
+    <value>独有数量未知</value>
+  </data>
+  <data name="Conflict_UniqueModuleCount" xml:space="preserve">
+    <value>整份文件独有模块 {0} 个</value>
+  </data>
+  <data name="Conflict_UnknownResource" xml:space="preserve">
+    <value>未识别资源</value>
+  </data>
+  <data name="Conflict_VerifyingFileContents" xml:space="preserve">
+    <value>正在核对文件内容…</value>
+  </data>
+  <data name="Conflict_VersionNumber" xml:space="preserve">
+    <value>版本 {0}</value>
+  </data>
+  <data name="Conflict_ViewFileRelationships" xml:space="preserve">
+    <value>查看文件关系</value>
+  </data>
+  <data name="Conflict_ViewGroup" xml:space="preserve">
+    <value>查看第 {0} 组 →</value>
+  </data>
+  <data name="Conflict_WholeFileNotAnalyzedEntries" xml:space="preserve">
+    <value>整个文件未分析 · {0}</value>
+    <comment>{0} 为条目名列表</comment>
+  </data>
+  <data name="Credits_Afdian" xml:space="preserve">
+    <value>爱发电：</value>
+  </data>
+  <data name="Credits_SecretIntro" xml:space="preserve">
+    <value>感谢每一位开发者、&#10;贡献者、请我吃过薯片的朋友们&#10;以及亲爱的agent们</value>
+  </data>
+  <data name="Credits_SecretThanks" xml:space="preserve">
+    <value>谢谢你还在使用它</value>
+  </data>
+  <data name="Credits_ThrowConfetti" xml:space="preserve">
+    <value>撒一点礼花</value>
+  </data>
+  <data name="Dialog_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Dialog_DeleteEmptyFoldersTitle" xml:space="preserve">
+    <value>删除空文件夹</value>
+  </data>
+  <data name="Dialog_DeleteFilesTitle" xml:space="preserve">
+    <value>删除文件</value>
+  </data>
+  <data name="Dialog_FailureDetails" xml:space="preserve">
+    <value>文件操作失败明细</value>
+  </data>
+  <data name="Dialog_MoreFailures" xml:space="preserve">
+    <value>{0}…另有 {1} 项</value>
+    <comment>{0} 为换行，{1} 为没列出的项数</comment>
+  </data>
+  <data name="Dialog_NoticeTitle" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="Dialog_Ok" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Dialog_OpenDuplicateCheck" xml:space="preserve">
+    <value>前往重复检测</value>
+  </data>
+  <data name="Dialog_ResultsChanged" xml:space="preserve">
+    <value>相关组文件有变动，点击刷新</value>
+  </data>
+  <data name="Dialog_ScanIncompleteTitle" xml:space="preserve">
+    <value>扫描未完成</value>
+  </data>
+  <data name="Dialog_StartupFailed" xml:space="preserve">
+    <value>Sims 4 Mod Sieve 启动失败。
+
+{0}</value>
+    <comment>{0} 为错误信息</comment>
+  </data>
+  <data name="Dialog_StartupFailedTitle" xml:space="preserve">
+    <value>无法启动</value>
+  </data>
+  <data name="Duplicate_ApplyGroupSuggestion" xml:space="preserve">
+    <value>按建议勾选本组</value>
+  </data>
+  <data name="Duplicate_ApplySuggestions" xml:space="preserve">
+    <value>一键勾选</value>
+  </data>
+  <data name="Duplicate_Back" xml:space="preserve">
+    <value>←  返回</value>
+  </data>
+  <data name="Duplicate_CancelScan" xml:space="preserve">
+    <value>取消扫描</value>
+  </data>
+  <data name="Duplicate_CannotDelete" xml:space="preserve">
+    <value>暂时不能删除</value>
+  </data>
+  <data name="Duplicate_CollapseAll" xml:space="preserve">
+    <value>一键收起</value>
+  </data>
+  <data name="Duplicate_CopyCount" xml:space="preserve">
+    <value>{0} 份相同</value>
+  </data>
+  <data name="Duplicate_DeleteFailed" xml:space="preserve">
+    <value>删除没有完成</value>
+  </data>
+  <data name="Duplicate_DeleteSelected" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="Duplicate_DeleteSelectedHint" xml:space="preserve">
+    <value>将明确勾选的文件移入 Windows 回收站</value>
+  </data>
+  <data name="Duplicate_DiscoveredFiles" xml:space="preserve">
+    <value>已经找到 {0:N0} 个候选文件</value>
+  </data>
+  <data name="Duplicate_ExpandAll" xml:space="preserve">
+    <value>一键展开</value>
+  </data>
+  <data name="Duplicate_FileCountSuffix" xml:space="preserve">
+    <value> 个文件 · 已选 </value>
+    <comment>跟在文件数后面，后接已选文件数</comment>
+  </data>
+  <data name="Duplicate_FoundGroups" xml:space="preserve">
+    <value>扫描完成，发现 {0} 组重复文件</value>
+  </data>
+  <data name="Duplicate_GroupCountSuffix" xml:space="preserve">
+    <value> 组 · </value>
+    <comment>跟在组数后面，后接文件数</comment>
+  </data>
+  <data name="Duplicate_GroupLabel" xml:space="preserve">
+    <value>第 {0} 组</value>
+  </data>
+  <data name="Duplicate_GroupSize" xml:space="preserve">
+    <value>{0} / 份 · 可清理 {1}</value>
+    <comment>{0} 为单个文件大小，{1} 为可清理大小</comment>
+  </data>
+  <data name="Duplicate_IssueIncompletePrefix" xml:space="preserve">
+    <value>未完成检查：</value>
+    <comment>后接文件路径</comment>
+  </data>
+  <data name="Duplicate_IssueUnreadablePrefix" xml:space="preserve">
+    <value>无法读取：</value>
+    <comment>后接文件路径</comment>
+  </data>
+  <data name="Duplicate_MovedToRecycleBin" xml:space="preserve">
+    <value>已移入回收站 {0} 个文件</value>
+  </data>
+  <data name="Duplicate_NoDuplicates" xml:space="preserve">
+    <value>扫描完成，没有发现重复文件</value>
+  </data>
+  <data name="Duplicate_NoModFiles" xml:space="preserve">
+    <value>这个文件夹里没有找到 mod 文件</value>
+  </data>
+  <data name="Duplicate_NoSearchResults" xml:space="preserve">
+    <value>没找到相关文件</value>
+  </data>
+  <data name="Duplicate_NotScanned" xml:space="preserve">
+    <value>尚未扫描</value>
+  </data>
+  <data name="Duplicate_PickScanFolder" xml:space="preserve">
+    <value>选择要检查的文件夹</value>
+  </data>
+  <data name="Duplicate_PreparingResults" xml:space="preserve">
+    <value>正在整理结果…</value>
+  </data>
+  <data name="Duplicate_PreparingScan" xml:space="preserve">
+    <value>正在准备扫描…</value>
+  </data>
+  <data name="Duplicate_ResultsTitle" xml:space="preserve">
+    <value>扫描结果</value>
+  </data>
+  <data name="Duplicate_ScanCancelled" xml:space="preserve">
+    <value>扫描已取消</value>
+  </data>
+  <data name="Duplicate_ScanFailed" xml:space="preserve">
+    <value>扫描没有完成</value>
+  </data>
+  <data name="Duplicate_ScanIncomplete" xml:space="preserve">
+    <value>扫描未完成，请查看原因</value>
+  </data>
+  <data name="Duplicate_ScanLinkTarget" xml:space="preserve">
+    <value>改为扫描真实位置</value>
+  </data>
+  <data name="Duplicate_ScanSummaryComplete" xml:space="preserve">
+    <value>共查看 {0:N0} 个文件，结果完整。</value>
+  </data>
+  <data name="Duplicate_ScanSummaryIncomplete" xml:space="preserve">
+    <value>共查看 {0:N0} 个文件；有 {1} 项未完成检查。
+</value>
+    <comment>末尾的换行要保留，后接第一项的原因</comment>
+  </data>
+  <data name="Duplicate_SearchGroupCount" xml:space="preserve">
+    <value>找到 {0} 组</value>
+  </data>
+  <data name="Duplicate_SectionFocusCrossScope" xml:space="preserve">
+    <value>重点目录与其他位置重复</value>
+  </data>
+  <data name="Duplicate_SectionFocusInternal" xml:space="preserve">
+    <value>重点目录内部重复</value>
+  </data>
+  <data name="Duplicate_SectionOrdinary" xml:space="preserve">
+    <value>普通重复</value>
+  </data>
+  <data name="Duplicate_SectionReferenceInternal" xml:space="preserve">
+    <value>参照目录内部重复</value>
+  </data>
+  <data name="Duplicate_SelectedSizePrefix" xml:space="preserve">
+    <value>，已选 </value>
+    <comment>跟在总大小后面，后接已选大小</comment>
+  </data>
+  <data name="Duplicate_StartScan" xml:space="preserve">
+    <value>开始扫描</value>
+  </data>
+  <data name="Duplicate_SuggestedKeep" xml:space="preserve">
+    <value>建议保留</value>
+  </data>
+  <data name="Duplicate_TotalSizePrefix" xml:space="preserve">
+    <value>总计 </value>
+    <comment>后接总大小</comment>
+  </data>
+  <data name="Duplicate_Undo" xml:space="preserve">
+    <value>撤回</value>
+  </data>
+  <data name="Health_AddFolder" xml:space="preserve">
+    <value>＋ 添加</value>
+  </data>
+  <data name="Health_AddFolderName" xml:space="preserve">
+    <value>添加检查文件夹</value>
+  </data>
+  <data name="Health_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="Health_AllSections" xml:space="preserve">
+    <value>全部板块</value>
+  </data>
+  <data name="Health_AllSeverities" xml:space="preserve">
+    <value>全部评级</value>
+  </data>
+  <data name="Health_AlreadyDisabled" xml:space="preserve">
+    <value>这个文件已经禁用</value>
+  </data>
+  <data name="Health_Back" xml:space="preserve">
+    <value>← 返回</value>
+  </data>
+  <data name="Health_BackToConflicts" xml:space="preserve">
+    <value>返回冲突检测</value>
+  </data>
+  <data name="Health_BuildMaterialsNotChecked" xml:space="preserve">
+    <value>墙纸、地板等建筑材质暂不检查</value>
+  </data>
+  <data name="Health_Busy" xml:space="preserve">
+    <value>正在处理其他任务，请稍后再试</value>
+  </data>
+  <data name="Health_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Health_CancelMultiSelect" xml:space="preserve">
+    <value>取消多选</value>
+  </data>
+  <data name="Health_CancelScan" xml:space="preserve">
+    <value>取消扫描</value>
+  </data>
+  <data name="Health_ChangeScope" xml:space="preserve">
+    <value>更改检查范围</value>
+  </data>
+  <data name="Health_CheckCancelled" xml:space="preserve">
+    <value>检查已取消，本次检查未完成</value>
+  </data>
+  <data name="Health_CheckComplete" xml:space="preserve">
+    <value>检查完成</value>
+  </data>
+  <data name="Health_CheckFailed" xml:space="preserve">
+    <value>健康检查没有完成，请重试</value>
+  </data>
+  <data name="Health_CheckPartlyComplete" xml:space="preserve">
+    <value>检查完成，部分项目未完成检查</value>
+  </data>
+  <data name="Health_CheckingFiles" xml:space="preserve">
+    <value>正在检查文件结构与读取状态…</value>
+  </data>
+  <data name="Health_CheckingTrayReferences" xml:space="preserve">
+    <value>正在检查 Tray 引用…</value>
+  </data>
+  <data name="Health_ChooseFolderToCheck" xml:space="preserve">
+    <value>选择要检查的文件夹</value>
+  </data>
+  <data name="Health_ChooseNamedFolder" xml:space="preserve">
+    <value>选择{0}</value>
+    <comment>{0} 为 Mods、Tray 或「其他文件夹」</comment>
+  </data>
+  <data name="Health_CollapseAll" xml:space="preserve">
+    <value>一键收起</value>
+  </data>
+  <data name="Health_CollapsePrefix" xml:space="preserve">
+    <value>收起 </value>
+    <comment>末尾有空格，后面接组名或条目名</comment>
+  </data>
+  <data name="Health_Confirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Health_CopyId" xml:space="preserve">
+    <value>复制编号</value>
+  </data>
+  <data name="Health_CopyIdFailed" xml:space="preserve">
+    <value>无法复制编号，请重试</value>
+  </data>
+  <data name="Health_CopyPath" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="Health_CopyPathFailed" xml:space="preserve">
+    <value>无法复制路径，请重试</value>
+  </data>
+  <data name="Health_DeleteFailed" xml:space="preserve">
+    <value>删除没有完成，请确认文件仍存在且没有被其他程序占用</value>
+  </data>
+  <data name="Health_DeleteFailedRescan" xml:space="preserve">
+    <value>删除没有完成，请重新检查后重试</value>
+  </data>
+  <data name="Health_DeleteSelected" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="Health_DeleteToRecycleBin" xml:space="preserve">
+    <value>删除到回收站</value>
+  </data>
+  <data name="Health_DeleteUnsupported" xml:space="preserve">
+    <value>这个位置只提供提醒，不能在这里删除</value>
+  </data>
+  <data name="Health_DeleteVerb" xml:space="preserve">
+    <value>删除</value>
+    <comment>操作名称，填进「{0} 个文件未能{1}」</comment>
+  </data>
+  <data name="Health_DepthLimitNote" xml:space="preserve">
+    <value>当前判断层数：Mods下 {0} 层</value>
+  </data>
+  <data name="Health_DetailAccessFailed" xml:space="preserve">
+    <value>无法访问文件，检查未完成</value>
+  </data>
+  <data name="Health_DetailChangedDuringCheck" xml:space="preserve">
+    <value>文件在检查期间发生变化，需重新检查</value>
+  </data>
+  <data name="Health_DetailCompiledFormatUnsupported" xml:space="preserve">
+    <value>暂不支持此脚本的编译格式</value>
+  </data>
+  <data name="Health_DetailCompiledTimeMismatch" xml:space="preserve">
+    <value>编译记录与源文件的修改时间不符</value>
+  </data>
+  <data name="Health_DetailDownloadResidue" xml:space="preserve">
+    <value>可能是临时文件或未完成的下载</value>
+  </data>
+  <data name="Health_DetailDuplicateResourceKeys" xml:space="preserve">
+    <value>资源编号重复，文件索引未完整读取</value>
+  </data>
+  <data name="Health_DetailEmptyPackage" xml:space="preserve">
+    <value>文件可正常读取，但不含资源</value>
+  </data>
+  <data name="Health_DetailEmptyScript" xml:space="preserve">
+    <value>压缩包可正常打开，但内容为空</value>
+  </data>
+  <data name="Health_DetailExtractionLimitReached" xml:space="preserve">
+    <value>已达到脚本解压上限，检查未完成</value>
+  </data>
+  <data name="Health_DetailFileTooLarge" xml:space="preserve">
+    <value>文件大小超出检查上限</value>
+  </data>
+  <data name="Health_DetailFileUnchecked" xml:space="preserve">
+    <value>文件检查未完成</value>
+  </data>
+  <data name="Health_DetailIndexReadFailed" xml:space="preserve">
+    <value>无法读取文件索引</value>
+  </data>
+  <data name="Health_DetailLinkSkipped" xml:space="preserve">
+    <value>已跳过链接，未检查目标位置</value>
+  </data>
+  <data name="Health_DetailOneDriveUnchecked" xml:space="preserve">
+    <value>无法确认此文件夹是否在 OneDrive 同步范围内</value>
+  </data>
+  <data name="Health_DetailOnlineOnlyFile" xml:space="preserve">
+    <value>本机未保存完整文件，游戏可能无法读取</value>
+  </data>
+  <data name="Health_DetailPossiblyDamaged" xml:space="preserve">
+    <value>文件可能已损坏或下载不完整，可重新下载</value>
+  </data>
+  <data name="Health_DetailScriptEntryTooLarge" xml:space="preserve">
+    <value>单个脚本解压后的大小超出检查上限</value>
+  </data>
+  <data name="Health_DetailScriptEntryUnreadable" xml:space="preserve">
+    <value>部分脚本无法读取，可能已损坏、加密或格式不受支持</value>
+  </data>
+  <data name="Health_DetailSourceTimeUnknown" xml:space="preserve">
+    <value>无法确认脚本源文件的修改时间</value>
+  </data>
+  <data name="Health_DetailThumbnailCacheUnchecked" xml:space="preserve">
+    <value>无法读取缩略图缓存大小</value>
+  </data>
+  <data name="Health_DetailTooManyArchiveEntries" xml:space="preserve">
+    <value>压缩包内的条目数超出检查上限</value>
+  </data>
+  <data name="Health_DetailTooManyResources" xml:space="preserve">
+    <value>资源数量超出检查上限</value>
+  </data>
+  <data name="Health_DetailUnextractedArchive" xml:space="preserve">
+    <value>游戏无法直接加载压缩包中的 Mod</value>
+  </data>
+  <data name="Health_DetailUnsupportedIndexVersion" xml:space="preserve">
+    <value>暂不支持此索引版本</value>
+  </data>
+  <data name="Health_DetailUnsupportedPackageVersion" xml:space="preserve">
+    <value>暂不支持此 package 版本</value>
+  </data>
+  <data name="Health_DetailZip64Unsupported" xml:space="preserve">
+    <value>暂不支持 ZIP64 格式</value>
+  </data>
+  <data name="Health_Disable" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="Health_DisableFailedRescan" xml:space="preserve">
+    <value>禁用没有完成，请重新检查后重试</value>
+  </data>
+  <data name="Health_DisableFilesTitle" xml:space="preserve">
+    <value>禁用文件</value>
+  </data>
+  <data name="Health_DisableSelected" xml:space="preserve">
+    <value>禁用所选</value>
+  </data>
+  <data name="Health_DisableUnsupported" xml:space="preserve">
+    <value>这种文件不能禁用，只有 package 和 ts4script 支持禁用</value>
+  </data>
+  <data name="Health_DisableVerb" xml:space="preserve">
+    <value>禁用</value>
+    <comment>操作名称，填进确认和失败提示</comment>
+  </data>
+  <data name="Health_Disabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="Health_EmptyFolderTooltip" xml:space="preserve">
+    <value>包括其中的空子文件夹</value>
+  </data>
+  <data name="Health_Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Health_EntryCount" xml:space="preserve">
+    <value>{0} 条目</value>
+  </data>
+  <data name="Health_ExcessDepth" xml:space="preserve">
+    <value>超出 {0} 层</value>
+  </data>
+  <data name="Health_ExpandAll" xml:space="preserve">
+    <value>一键展开</value>
+  </data>
+  <data name="Health_ExpandPrefix" xml:space="preserve">
+    <value>展开 </value>
+    <comment>末尾有空格，后面接组名或条目名</comment>
+  </data>
+  <data name="Health_FilesActionDone" xml:space="preserve">
+    <value>已{0} {1} 个文件</value>
+    <comment>{0} 为操作（忽略、取消忽略），{1} 为文件数</comment>
+  </data>
+  <data name="Health_FilesActionFailed" xml:space="preserve">
+    <value>{0} 个文件未能{1}：
+{2}</value>
+    <comment>{0} 为文件数，{1} 为操作（删除、禁用），{2} 为失败原因</comment>
+  </data>
+  <data name="Health_FilesDeleted" xml:space="preserve">
+    <value>本次删除 {0} 个文件，已移入回收站</value>
+  </data>
+  <data name="Health_FilterName" xml:space="preserve">
+    <value>健康检查筛选</value>
+  </data>
+  <data name="Health_FilterResults" xml:space="preserve">
+    <value>筛选结果</value>
+  </data>
+  <data name="Health_FindingResources" xml:space="preserve">
+    <value>正在查找资源文件…</value>
+  </data>
+  <data name="Health_FindingScripts" xml:space="preserve">
+    <value>正在查找脚本文件…</value>
+  </data>
+  <data name="Health_GoToSettings" xml:space="preserve">
+    <value>去设置</value>
+  </data>
+  <data name="Health_GroupDamagedFile" xml:space="preserve">
+    <value>文件损坏</value>
+  </data>
+  <data name="Health_GroupDownloadResidue" xml:space="preserve">
+    <value>下载残留</value>
+  </data>
+  <data name="Health_GroupEmptyFolder" xml:space="preserve">
+    <value>空文件夹</value>
+  </data>
+  <data name="Health_GroupEmptyPackage" xml:space="preserve">
+    <value>没有资源的 package</value>
+  </data>
+  <data name="Health_GroupEmptyScript" xml:space="preserve">
+    <value>空脚本压缩包</value>
+  </data>
+  <data name="Health_GroupExpired" xml:space="preserve">
+    <value>这组结果已过期，请重新检查后再操作</value>
+  </data>
+  <data name="Health_GroupFileReadIncomplete" xml:space="preserve">
+    <value>文件读取未完成</value>
+  </data>
+  <data name="Health_GroupLabel" xml:space="preserve">
+    <value>第 {0} 组</value>
+    <comment>{0} 为组号</comment>
+  </data>
+  <data name="Health_GroupOneDriveScope" xml:space="preserve">
+    <value>OneDrive 同步范围</value>
+  </data>
+  <data name="Health_GroupOnlineOnlyFile" xml:space="preserve">
+    <value>云端文件</value>
+  </data>
+  <data name="Health_GroupPackageTooDeep" xml:space="preserve">
+    <value>package 层级过深</value>
+  </data>
+  <data name="Health_GroupScriptNotLoadable" xml:space="preserve">
+    <value>无法加载</value>
+  </data>
+  <data name="Health_GroupScriptTooDeep" xml:space="preserve">
+    <value>脚本层级过深</value>
+  </data>
+  <data name="Health_GroupThumbnailCache" xml:space="preserve">
+    <value>缩略图缓存</value>
+  </data>
+  <data name="Health_GroupUnextractedArchive" xml:space="preserve">
+    <value>未解压压缩包</value>
+  </data>
+  <data name="Health_IdCopied" xml:space="preserve">
+    <value>编号已复制</value>
+  </data>
+  <data name="Health_IdentityUnavailable" xml:space="preserve">
+    <value>检查时未能取得可靠的文件身份，请重新检查</value>
+  </data>
+  <data name="Health_IdentityUnavailableForAction" xml:space="preserve">
+    <value>检查时未能取得可靠的文件身份，无法安全操作，请重新检查</value>
+  </data>
+  <data name="Health_IdentityUnavailableForDelete" xml:space="preserve">
+    <value>检查时未能取得可靠的文件身份，无法安全删除，请重新检查</value>
+  </data>
+  <data name="Health_Ignore" xml:space="preserve">
+    <value>忽略</value>
+  </data>
+  <data name="Health_IgnoreFilesTitle" xml:space="preserve">
+    <value>忽略文件</value>
+  </data>
+  <data name="Health_IgnoreGroup" xml:space="preserve">
+    <value>忽略整组</value>
+  </data>
+  <data name="Health_IgnorePathInvalid" xml:space="preserve">
+    <value>这个路径无法识别，不能加入忽略名单</value>
+  </data>
+  <data name="Health_IgnoreSelected" xml:space="preserve">
+    <value>忽略所选</value>
+  </data>
+  <data name="Health_IgnoreVerb" xml:space="preserve">
+    <value>忽略</value>
+    <comment>操作名称，填进确认和完成提示</comment>
+  </data>
+  <data name="Health_Ignored" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
+  <data name="Health_InvalidFolderPath" xml:space="preserve">
+    <value>文件夹路径无效</value>
+  </data>
+  <data name="Health_ItemCount" xml:space="preserve">
+    <value>{0} 项</value>
+  </data>
+  <data name="Health_ListSeparator" xml:space="preserve">
+    <value>、</value>
+    <comment>连接各类别的分隔符</comment>
+  </data>
+  <data name="Health_ModsPathLabel" xml:space="preserve">
+    <value>Mods：</value>
+  </data>
+  <data name="Health_MultiSelect" xml:space="preserve">
+    <value>多选</value>
+  </data>
+  <data name="Health_NoGameInfoHint" xml:space="preserve">
+    <value>无游戏本体信息，暂无法判断，</value>
+    <comment>后面紧跟「去设置」链接</comment>
+  </data>
+  <data name="Health_NoProblems" xml:space="preserve">
+    <value>没有发现问题</value>
+  </data>
+  <data name="Health_NoVisibleResults" xml:space="preserve">
+    <value>当前没有可显示的结果，可在筛选里切换评级、板块或显示已忽略</value>
+  </data>
+  <data name="Health_NotChecked" xml:space="preserve">
+    <value>尚未检查</value>
+  </data>
+  <data name="Health_OpenFolderFailed" xml:space="preserve">
+    <value>无法打开文件夹，请确认该位置仍然存在</value>
+  </data>
+  <data name="Health_OpenTrayFolder" xml:space="preserve">
+    <value>打开 Tray 文件夹</value>
+  </data>
+  <data name="Health_OpenTrayFolderFailed" xml:space="preserve">
+    <value>无法打开Tray文件夹，请确认该位置仍然存在</value>
+  </data>
+  <data name="Health_OrganizingResults" xml:space="preserve">
+    <value>正在整理检查结果…</value>
+  </data>
+  <data name="Health_OtherFolder" xml:space="preserve">
+    <value>其他文件夹</value>
+  </data>
+  <data name="Health_PathNotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="Health_PathUnavailable" xml:space="preserve">
+    <value>不可访问</value>
+  </data>
+  <data name="Health_ProgressCount" xml:space="preserve">
+    <value>（{0}/{1}）…</value>
+    <comment>{0} 为已完成数，{1} 为总数；接在状态文字后面</comment>
+  </data>
+  <data name="Health_ProgressName" xml:space="preserve">
+    <value>健康检查进度</value>
+  </data>
+  <data name="Health_ReadingIndexes" xml:space="preserve">
+    <value>正在读取资源索引…</value>
+  </data>
+  <data name="Health_ReadingScripts" xml:space="preserve">
+    <value>正在读取脚本文件…</value>
+  </data>
+  <data name="Health_ReadingTray" xml:space="preserve">
+    <value>正在读取 Tray 文件…</value>
+  </data>
+  <data name="Health_Rescan" xml:space="preserve">
+    <value>重新检查</value>
+  </data>
+  <data name="Health_ResultExpired" xml:space="preserve">
+    <value>这条结果已过期，请重新检查后再操作</value>
+  </data>
+  <data name="Health_ResultsName" xml:space="preserve">
+    <value>健康检查结果</value>
+  </data>
+  <data name="Health_SaveIgnoredFailed" xml:space="preserve">
+    <value>无法保存忽略名单，请检查工具数据目录是否可以写入</value>
+  </data>
+  <data name="Health_ScopeTitle" xml:space="preserve">
+    <value>检查范围</value>
+  </data>
+  <data name="Health_SectionArchive" xml:space="preserve">
+    <value>下载与压缩包</value>
+  </data>
+  <data name="Health_SectionCache" xml:space="preserve">
+    <value>游戏缓存</value>
+  </data>
+  <data name="Health_SectionEnvironment" xml:space="preserve">
+    <value>环境</value>
+  </data>
+  <data name="Health_SectionStructure" xml:space="preserve">
+    <value>文件结构</value>
+  </data>
+  <data name="Health_SectionTray" xml:space="preserve">
+    <value>Tray 检测</value>
+  </data>
+  <data name="Health_SectionUnreadable" xml:space="preserve">
+    <value>无法读取</value>
+  </data>
+  <data name="Health_SectionsName" xml:space="preserve">
+    <value>健康检查板块</value>
+  </data>
+  <data name="Health_SelectedCount" xml:space="preserve">
+    <value>已勾选 {0} 份文件</value>
+  </data>
+  <data name="Health_SeverityAbnormal" xml:space="preserve">
+    <value>异常</value>
+  </data>
+  <data name="Health_SeverityIncomplete" xml:space="preserve">
+    <value>未分析</value>
+  </data>
+  <data name="Health_SeverityNoEffect" xml:space="preserve">
+    <value>不影响</value>
+  </data>
+  <data name="Health_SeverityRisk" xml:space="preserve">
+    <value>有隐患</value>
+  </data>
+  <data name="Health_ShowIgnored" xml:space="preserve">
+    <value>显示已忽略</value>
+  </data>
+  <data name="Health_StartScan" xml:space="preserve">
+    <value>开始检查</value>
+  </data>
+  <data name="Health_StatusAppFolderSkipped" xml:space="preserve">
+    <value>已跳过检查范围内的程序文件夹</value>
+  </data>
+  <data name="Health_StatusDiscoveryIncomplete" xml:space="preserve">
+    <value>文件列表未完整读取，检查结果可能不全</value>
+  </data>
+  <data name="Health_StatusFolderNotFound" xml:space="preserve">
+    <value>检查范围内的文件夹不存在</value>
+  </data>
+  <data name="Health_StatusFolderUnreadable" xml:space="preserve">
+    <value>无法读取文件夹内容</value>
+  </data>
+  <data name="Health_StatusModsRootUnavailable" xml:space="preserve">
+    <value>未设置有效的 Mods 文件夹，无法检查文件层级和压缩包</value>
+  </data>
+  <data name="Health_StatusOneDriveSource" xml:space="preserve">
+    <value>{0} 文件夹在 OneDrive 同步范围内，游戏可能无法读取部分文件</value>
+    <comment>{0} 为文件夹名称</comment>
+  </data>
+  <data name="Health_StatusResourceConfigNoPackage" xml:space="preserve">
+    <value>Resource.cfg 中未设置 package 加载规则，游戏可能无法加载 Mod</value>
+  </data>
+  <data name="Health_StatusScriptsDisabled" xml:space="preserve">
+    <value>脚本 Mod 未启用，游戏不会加载 .ts4script 文件</value>
+  </data>
+  <data name="Health_StatusThumbnailCache" xml:space="preserve">
+    <value>缩略图缓存 localthumbcache.package（{0}），退出游戏后可手动清理，游戏会自动重建</value>
+    <comment>{0} 为缓存大小，含单位</comment>
+  </data>
+  <data name="Health_StopIgnoringGroup" xml:space="preserve">
+    <value>取消整组忽略</value>
+  </data>
+  <data name="Health_StopIgnoringVerb" xml:space="preserve">
+    <value>取消忽略</value>
+    <comment>操作名称，填进确认和完成提示</comment>
+  </data>
+  <data name="Health_TrayClothing" xml:space="preserve">
+    <value>衣服</value>
+  </data>
+  <data name="Health_TrayFaceModifier" xml:space="preserve">
+    <value>捏脸调整</value>
+  </data>
+  <data name="Health_TrayFolderUnreadable" xml:space="preserve">
+    <value>无法读取 Tray 文件夹</value>
+  </data>
+  <data name="Health_TrayGeneticPart" xml:space="preserve">
+    <value>捏脸部件</value>
+  </data>
+  <data name="Health_TrayHousehold" xml:space="preserve">
+    <value>家庭</value>
+  </data>
+  <data name="Health_TrayLot" xml:space="preserve">
+    <value>地块</value>
+  </data>
+  <data name="Health_TrayMissingSummary" xml:space="preserve">
+    <value>缺 {0} 件：{1}</value>
+    <comment>{0} 为总件数，{1} 为各类别及件数，如「衣服 2、物品 1」</comment>
+  </data>
+  <data name="Health_TrayModsIncomplete" xml:space="preserve">
+    <value>Mods 未完整读取，暂无法判断 {0} 个条目是否缺少 CC 或资料片</value>
+  </data>
+  <data name="Health_TrayNotChecked" xml:space="preserve">
+    <value>尚未检查Tray</value>
+  </data>
+  <data name="Health_TrayNotCheckedHint" xml:space="preserve">
+    <value>尚未检查Tray，点击开始扫描可检查Tray</value>
+  </data>
+  <data name="Health_TrayObject" xml:space="preserve">
+    <value>物品</value>
+  </data>
+  <data name="Health_TrayPathLabel" xml:space="preserve">
+    <value>Tray：</value>
+  </data>
+  <data name="Health_TrayPossiblyMissing" xml:space="preserve">
+    <value>可能缺少 CC 或资料片</value>
+  </data>
+  <data name="Health_TrayReferenceDetail" xml:space="preserve">
+    <value>{0} · {1} · 用了 {2} 次</value>
+    <comment>{0} 为类别，{1} 为资源编号，{2} 为使用次数</comment>
+  </data>
+  <data name="Health_TrayRoom" xml:space="preserve">
+    <value>房间</value>
+  </data>
+  <data name="Health_TraySkinTone" xml:space="preserve">
+    <value>肤色</value>
+  </data>
+  <data name="Health_TrayUnknownType" xml:space="preserve">
+    <value>未知类型</value>
+  </data>
+  <data name="Health_Undo" xml:space="preserve">
+    <value>撤回</value>
+  </data>
+  <data name="Health_UnitFile" xml:space="preserve">
+    <value>文件</value>
+    <comment>跟在数量后面的单位</comment>
+  </data>
+  <data name="Health_UnitFolder" xml:space="preserve">
+    <value>文件夹</value>
+    <comment>跟在数量后面的单位</comment>
+  </data>
+  <data name="Health_UnitItem" xml:space="preserve">
+    <value>项</value>
+    <comment>跟在数量后面的单位</comment>
+  </data>
+  <data name="Installer_AccessDenied" xml:space="preserve">
+    <value>Windows 拒绝了访问</value>
+  </data>
+  <data name="Installer_CannotReadFullName" xml:space="preserve">
+    <value>无法读取完整目录名（Windows 错误 {0}）</value>
+  </data>
+  <data name="Installer_CannotResolveLocation" xml:space="preserve">
+    <value>无法解析所选安装位置。{0}。</value>
+    <comment>{0} 为具体原因，不带句号</comment>
+  </data>
+  <data name="Installer_DevicePathUnsupported" xml:space="preserve">
+    <value>不支持设备路径</value>
+  </data>
+  <data name="Installer_DriveUnavailable" xml:space="preserve">
+    <value>所在的盘当前无法访问</value>
+  </data>
+  <data name="Installer_FullNameTooLong" xml:space="preserve">
+    <value>完整目录名过长</value>
+  </data>
+  <data name="Installer_LinkTargetUnavailable" xml:space="preserve">
+    <value>目录链接指向的位置当前无法访问：{0}</value>
+  </data>
+  <data name="Installer_LinkUnresolved" xml:space="preserve">
+    <value>目录链接无法解析，无法确认它指向哪里</value>
+  </data>
+  <data name="Installer_PathContainsFile" xml:space="preserve">
+    <value>目标路径包含文件</value>
+  </data>
+  <data name="Installer_PathKindUnsupported" xml:space="preserve">
+    <value>不支持此类路径</value>
+  </data>
+  <data name="Installer_PathNotAbsolute" xml:space="preserve">
+    <value>路径必须为绝对路径</value>
+  </data>
+  <data name="Main_ActionFailed" xml:space="preserve">
+    <value>未能{0}</value>
+    <comment>{0} 为操作名，如删除、恢复</comment>
+  </data>
+  <data name="Main_ActionFailedForSome" xml:space="preserve">
+    <value>部分文件未能{0}</value>
+    <comment>{0} 为操作名，如删除、恢复</comment>
+  </data>
+  <data name="Main_ActionNeedsAttention" xml:space="preserve">
+    <value>{0}中有项目需要处理</value>
+    <comment>{0} 为操作名，如删除、恢复</comment>
+  </data>
+  <data name="Main_ChooseFolder" xml:space="preserve">
+    <value>选择</value>
+  </data>
+  <data name="Main_ConflictCardDescription" xml:space="preserve">
+    <value>比较资源覆盖与脚本模块内容</value>
+  </data>
+  <data name="Main_ConflictCardTitle" xml:space="preserve">
+    <value>Mod 冲突检测</value>
+  </data>
+  <data name="Main_DuplicateCardDescription" xml:space="preserve">
+    <value>按文件内容识别完全相同的副本</value>
+  </data>
+  <data name="Main_DuplicateCardTitle" xml:space="preserve">
+    <value>重复文件检测</value>
+  </data>
+  <data name="Main_Headline" xml:space="preserve">
+    <value>让 Mod 文件夹清晰可控</value>
+  </data>
+  <data name="Main_NavConflicts" xml:space="preserve">
+    <value>冲突检测</value>
+  </data>
+  <data name="Main_NavDuplicates" xml:space="preserve">
+    <value>重复检测</value>
+  </data>
+  <data name="Main_NavHome" xml:space="preserve">
+    <value>首页</value>
+  </data>
+  <data name="Main_NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="Main_OpenCheck" xml:space="preserve">
+    <value>进入检测</value>
+  </data>
+  <data name="Main_PickModsFolder" xml:space="preserve">
+    <value>选择当前游戏的 Mods 文件夹</value>
+  </data>
+  <data name="Main_Restored" xml:space="preserve">
+    <value>已撤回，恢复 {0} 个{1}</value>
+    <comment>{0} 为数量，{1} 为文件、空文件夹或项目</comment>
+  </data>
+  <data name="Main_RestoredEmptyFolders" xml:space="preserve">
+    <value>空文件夹</value>
+    <comment>填进恢复提示里的对象名</comment>
+  </data>
+  <data name="Main_RestoredFiles" xml:space="preserve">
+    <value>文件</value>
+    <comment>填进恢复提示里的对象名</comment>
+  </data>
+  <data name="Main_RestoredItems" xml:space="preserve">
+    <value>项目</value>
+    <comment>填进恢复提示里的对象名，文件和空文件夹都有</comment>
+  </data>
+  <data name="Main_RestoredPartly" xml:space="preserve">
+    <value>已恢复 {0} 个{1}，部分项目仍需处理</value>
+    <comment>{0} 为数量，{1} 为文件、空文件夹或项目</comment>
+  </data>
+  <data name="Main_SettingsLoadFailed" xml:space="preserve">
+    <value>无法读取已保存的设置</value>
+  </data>
+  <data name="Main_SettingsNotSaved" xml:space="preserve">
+    <value>设置未保存</value>
+  </data>
+  <data name="Main_SettingsSaveFailedHint" xml:space="preserve">
+    <value>设置未保存，请检查配置文件和目录权限</value>
+  </data>
+  <data name="Main_Tagline" xml:space="preserve">
+    <value>重复识别 · 冲突分析 · 报错定位</value>
+  </data>
+  <data name="Main_UndoFailed" xml:space="preserve">
+    <value>撤回没有完成</value>
+  </data>
+  <data name="MultiFile_CloseGameFirst" xml:space="preserve">
+    <value>请先关闭游戏
+</value>
+  </data>
+  <data name="MultiFile_CloseGameFirstEmptyFolders" xml:space="preserve">
+    <value>请先关闭游戏。
+</value>
+  </data>
+  <data name="MultiFile_ConfirmFiles" xml:space="preserve">
+    <value>确定{0}这 {1} 个文件？</value>
+    <comment>{0} 为动作词，如删除、禁用、忽略；{1} 为文件数</comment>
+  </data>
+  <data name="MultiFile_ConfirmRecycleEmptyFolder" xml:space="preserve">
+    <value>确定将这个空文件夹移入回收站？</value>
+  </data>
+  <data name="MultiFile_ConfirmRecycleEmptyFolders" xml:space="preserve">
+    <value>确定将这 {0} 个空文件夹移入回收站？</value>
+  </data>
+  <data name="MultiFile_ConfirmSelectedFile" xml:space="preserve">
+    <value>确定{0}所选文件？</value>
+    <comment>{0} 为动作词，如删除、禁用、忽略</comment>
+  </data>
+  <data name="MultiFile_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="MultiFile_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="ScanTiming_BasisBudget" xml:space="preserve">
+    <value>原有预算消耗</value>
+  </data>
+  <data name="ScanTiming_BasisHashedBytes" xml:space="preserve">
+    <value>成功哈希字节</value>
+  </data>
+  <data name="ScanTiming_Candidates" xml:space="preserve">
+    <value>资源内容候选：{0} 条；未进入候选比较：{1} 条</value>
+  </data>
+  <data name="ScanTiming_KindAndStatus" xml:space="preserve">
+    <value>类型：{0}    状态：{1}</value>
+  </data>
+  <data name="ScanTiming_LogWriteFailed" xml:space="preserve">
+    <value>&#10;计时日志写入失败，本次汇总仍可复制</value>
+    <comment>接在计时汇总后面，开头换行要保留</comment>
+  </data>
+  <data name="ScanTiming_MachineHeader" xml:space="preserve">
+    <value>[机器与统计口径]</value>
+  </data>
+  <data name="ScanTiming_None" xml:space="preserve">
+    <value>尚无扫描计时</value>
+  </data>
+  <data name="ScanTiming_NotDecompressedNote" xml:space="preserve">
+    <value>未进入解压包含未压缩条目与提前跳过的条目，不等于比较失败。</value>
+  </data>
+  <data name="ScanTiming_Overhead" xml:space="preserve">
+    <value>调度与收尾：</value>
+  </data>
+  <data name="ScanTiming_ReadFailed" xml:space="preserve">
+    <value>无法读取扫描计时</value>
+  </data>
+  <data name="ScanTiming_Scope" xml:space="preserve">
+    <value>文件：{0} 个 / {1}；索引资源：{2} 条</value>
+    <comment>{1} 为文件总大小，含单位</comment>
+  </data>
+  <data name="ScanTiming_SlowestStage" xml:space="preserve">
+    <value>主要耗时：{0}，{1}，占 {2}%</value>
+    <comment>{0} 为阶段名，{1} 为耗时，含单位</comment>
+  </data>
+  <data name="ScanTiming_StageDuration" xml:space="preserve">
+    <value>    耗时：{0}（{1}%）；并发上限：{2}</value>
+  </data>
+  <data name="ScanTiming_StageEntriesSuffix" xml:space="preserve">
+    <value>；条目 {0} 条</value>
+    <comment>接在「文件总大小」后面</comment>
+  </data>
+  <data name="ScanTiming_StageFiles" xml:space="preserve">
+    <value>文件 {0} 个；文件总大小 {1}</value>
+    <comment>填进「规模：{0}」</comment>
+  </data>
+  <data name="ScanTiming_StageNotDecompressed" xml:space="preserve">
+    <value>    未进入解压 {0} 条；未完成比较 {1} 条</value>
+  </data>
+  <data name="ScanTiming_StageProcessed" xml:space="preserve">
+    <value>    处理量：{0} bytes（{1}）</value>
+    <comment>{1} 为统计口径</comment>
+  </data>
+  <data name="ScanTiming_StageReads" xml:space="preserve">
+    <value>    读取 {0} 条；解压尝试 {1} 条；解压成功 {2} 条</value>
+  </data>
+  <data name="ScanTiming_StageResults" xml:space="preserve">
+    <value>    结果项：{0}</value>
+  </data>
+  <data name="ScanTiming_StageScale" xml:space="preserve">
+    <value>    规模：{0}</value>
+  </data>
+  <data name="ScanTiming_StageSkippedFiles" xml:space="preserve">
+    <value>    跳过文件：{0} 个</value>
+  </data>
+  <data name="ScanTiming_StagesHeader" xml:space="preserve">
+    <value>[阶段计时：按执行顺序]</value>
+  </data>
+  <data name="ScanTiming_StartedAt" xml:space="preserve">
+    <value>开始：{0}</value>
+  </data>
+  <data name="ScanTiming_SummaryHeader" xml:space="preserve">
+    <value>[扫描摘要]</value>
+  </data>
+  <data name="ScanTiming_Total" xml:space="preserve">
+    <value>总耗时：{0} s（{1} ms）</value>
+  </data>
+  <data name="ScanTiming_Truncated" xml:space="preserve">
+    <value>&#10;（计时汇总过长，仅显示／复制前 65536 个字符）</value>
+    <comment>接在计时汇总后面，开头换行要保留</comment>
+  </data>
   <data name="Settings_About" xml:space="preserve">
     <value>关于</value>
   </data>
   <data name="Settings_AboutDescription" xml:space="preserve">
     <value>《模拟人生 4》Mod 整理工具</value>
   </data>
+  <data name="Settings_ActionDisable" xml:space="preserve">
+    <value>禁用</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_ActionEnable" xml:space="preserve">
+    <value>启用</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_ActionIgnore" xml:space="preserve">
+    <value>忽略</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_ActionNeedsAttention" xml:space="preserve">
+    <value>{0}中有项目需要处理</value>
+    <comment>{0} 为动作词</comment>
+  </data>
+  <data name="Settings_ActionRecycle" xml:space="preserve">
+    <value>移入回收站</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_ActionRestore" xml:space="preserve">
+    <value>恢复</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_ActionStopIgnoring" xml:space="preserve">
+    <value>取消忽略</value>
+    <comment>动作词，填进「已{0} n 个文件」等句子</comment>
+  </data>
+  <data name="Settings_AddFilesFailed" xml:space="preserve">
+    <value>无法添加文件：{0}</value>
+  </data>
   <data name="Settings_AddIgnored" xml:space="preserve">
     <value>＋添加</value>
   </data>
+  <data name="Settings_AddIgnoredFiles" xml:space="preserve">
+    <value>添加已忽略文件</value>
+  </data>
   <data name="Settings_AiHelp" xml:space="preserve">
     <value>AI 排查</value>
+  </data>
+  <data name="Settings_AiPrompt" xml:space="preserve">
+    <value>我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
+{0}
+
+请先阅读这个目录下的 AI-GUIDE.md（读不到就运行目录里的 Sims4ModSieve.Cli.exe guide），按里面的说明帮我排查 Mods。删除、禁用或移动任何文件前，先告诉我要动哪些，等我同意再执行。
+
+我遇到的问题是：</value>
+    <comment>{0} 为安装目录</comment>
   </data>
   <data name="Settings_AiStepCopy" xml:space="preserve">
     <value>① 复制下列提示词</value>
@@ -69,6 +1768,9 @@
   <data name="Settings_AiTitle" xml:space="preserve">
     <value>如何使用 AI 帮助排查？</value>
   </data>
+  <data name="Settings_ApplicationLocationWarning" xml:space="preserve">
+    <value>建议把 Sims4ModSieve 放进单独的文件夹，避免与 Mod 混放</value>
+  </data>
   <data name="Settings_BaseGame" xml:space="preserve">
     <value>游戏本体</value>
   </data>
@@ -82,20 +1784,54 @@
     <value>缓存（{0}）</value>
     <comment>{0} 为缓存大小，含单位</comment>
   </data>
+  <data name="Settings_CacheSizeUnavailable" xml:space="preserve">
+    <value>无法读取</value>
+    <comment>显示在缓存大小的位置</comment>
+  </data>
   <data name="Settings_CancelDownload" xml:space="preserve">
     <value>取消下载</value>
+  </data>
+  <data name="Settings_CannotDeleteNow" xml:space="preserve">
+    <value>暂时不能删除</value>
   </data>
   <data name="Settings_CheckUpdate" xml:space="preserve">
     <value>检查更新</value>
   </data>
+  <data name="Settings_CheckingGame" xml:space="preserve">
+    <value>正在检查游戏本体…</value>
+  </data>
   <data name="Settings_CheckingUpdate" xml:space="preserve">
     <value>检查中</value>
+  </data>
+  <data name="Settings_ChooseDefaultModsFolder" xml:space="preserve">
+    <value>选择默认 Mods 文件夹</value>
+  </data>
+  <data name="Settings_ChooseFilesToDisable" xml:space="preserve">
+    <value>选择要禁用的文件</value>
+  </data>
+  <data name="Settings_ChooseFolder" xml:space="preserve">
+    <value>选择文件夹</value>
   </data>
   <data name="Settings_ChooseGameInstallFolder" xml:space="preserve">
     <value>选择 Sims 4 安装目录</value>
   </data>
+  <data name="Settings_ChooseGameLocation" xml:space="preserve">
+    <value>选择游戏安装位置</value>
+  </data>
+  <data name="Settings_ChooseTrayFolder" xml:space="preserve">
+    <value>选择 Tray 文件夹</value>
+  </data>
   <data name="Settings_ClearCache" xml:space="preserve">
     <value>清除缓存</value>
+  </data>
+  <data name="Settings_ClearCacheConfirm" xml:space="preserve">
+    <value>清除后下次扫描会慢一些，不影响任何 Mod 文件。</value>
+  </data>
+  <data name="Settings_ClearCacheFailed" xml:space="preserve">
+    <value>未能清除缓存。缓存文件：{0}</value>
+  </data>
+  <data name="Settings_ClearCacheIncomplete" xml:space="preserve">
+    <value>未能完成清除缓存，请重试</value>
   </data>
   <data name="Settings_ClearingCache" xml:space="preserve">
     <value>正在清除缓存</value>
@@ -121,6 +1857,9 @@
   <data name="Settings_CopyDiagnostics" xml:space="preserve">
     <value>复制诊断信息</value>
   </data>
+  <data name="Settings_CopyFailed" xml:space="preserve">
+    <value>无法复制，请重试</value>
+  </data>
   <data name="Settings_CopyScanTiming" xml:space="preserve">
     <value>复制扫描计时</value>
   </data>
@@ -130,17 +1869,63 @@
   <data name="Settings_DecreasePackageDepth" xml:space="preserve">
     <value>减少一层</value>
   </data>
+  <data name="Settings_DefaultFolderNotFound" xml:space="preserve">
+    <value>未找到默认目录</value>
+  </data>
   <data name="Settings_DefaultModsFolder" xml:space="preserve">
     <value>默认 Mods 文件夹</value>
+  </data>
+  <data name="Settings_DeleteIncomplete" xml:space="preserve">
+    <value>删除未完成：{0}</value>
+  </data>
+  <data name="Settings_DeletedTime" xml:space="preserve">
+    <value>删除时间</value>
+  </data>
+  <data name="Settings_DiagnosticHeader" xml:space="preserve">
+    <value>Sims 4 Mod Sieve {0}&#10;系统：{1}&#10;&#10;</value>
+    <comment>{0} 为版本号，{1} 为 Windows 版本；末尾空行要保留</comment>
   </data>
   <data name="Settings_Diagnostics" xml:space="preserve">
     <value>诊断与反馈</value>
   </data>
+  <data name="Settings_DiagnosticsCopied" xml:space="preserve">
+    <value>诊断信息已复制</value>
+  </data>
+  <data name="Settings_DisableIncomplete" xml:space="preserve">
+    <value>禁用未完成：{0}</value>
+  </data>
+  <data name="Settings_DisableIncompleteHint" xml:space="preserve">
+    <value>禁用未完成，请确认文件没有变化、未被占用且工具数据目录可以写入</value>
+  </data>
+  <data name="Settings_Disabled" xml:space="preserve">
+    <value>已禁用</value>
+  </data>
+  <data name="Settings_DisabledTime" xml:space="preserve">
+    <value>禁用时间</value>
+  </data>
   <data name="Settings_DownloadUpdate" xml:space="preserve">
     <value>下载更新</value>
   </data>
+  <data name="Settings_Enable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Settings_EnableIncomplete" xml:space="preserve">
+    <value>启用未完成：{0}</value>
+  </data>
+  <data name="Settings_EnableIncompleteHint" xml:space="preserve">
+    <value>启用未完成，请确认原位置没有同名文件，且禁用文件没有变化</value>
+  </data>
+  <data name="Settings_EnableNameTaken" xml:space="preserve">
+    <value>原位置已有同名文件，无法启用</value>
+  </data>
+  <data name="Settings_EnableSelected" xml:space="preserve">
+    <value>启用所选</value>
+  </data>
   <data name="Settings_ErrorLogs" xml:space="preserve">
     <value>错误记录</value>
+  </data>
+  <data name="Settings_ExitMultiSelect" xml:space="preserve">
+    <value>取消多选</value>
   </data>
   <data name="Settings_ExternallyDisabled" xml:space="preserve">
     <value>外部禁用</value>
@@ -148,17 +1933,53 @@
   <data name="Settings_ExternallyDisabledHelp" xml:space="preserve">
     <value>此文件在 Sieve 之外禁用。这里的时间是首次发现时间。如果是其他 Mod 管理器禁用的，在这里启用后，那个工具的记录可能对不上。</value>
   </data>
+  <data name="Settings_FailedCountSuffix" xml:space="preserve">
+    <value>，失败 {0} 个</value>
+    <comment>接在「已{0} n 个文件」后面</comment>
+  </data>
   <data name="Settings_Feedback" xml:space="preserve">
     <value>反馈问题</value>
   </data>
   <data name="Settings_FeedbackHint" xml:space="preserve">
     <value>可附上诊断信息，帮助定位问题</value>
   </data>
+  <data name="Settings_FileActionFailed" xml:space="preserve">
+    <value>无法{0}文件</value>
+    <comment>{0} 为动作词</comment>
+  </data>
   <data name="Settings_FileManagement" xml:space="preserve">
     <value>删除与忽略</value>
   </data>
+  <data name="Settings_FilesActionDone" xml:space="preserve">
+    <value>已{0} {1} 个文件</value>
+    <comment>{0} 为动作词，{1} 为文件数</comment>
+  </data>
+  <data name="Settings_FilesActionDoneCacheHint" xml:space="preserve">
+    <value>已{0} {1} 个文件，可删除 localthumbcache.package</value>
+    <comment>{0} 为动作词，{1} 为文件数</comment>
+  </data>
+  <data name="Settings_FilesActionFailed" xml:space="preserve">
+    <value>有 {0} 个文件无法{1}</value>
+    <comment>{0} 为文件数，{1} 为动作词</comment>
+  </data>
+  <data name="Settings_FilesActionTitle" xml:space="preserve">
+    <value>{0}文件</value>
+    <comment>{0} 为动作词，用作确认窗标题</comment>
+  </data>
+  <data name="Settings_FilesRecycled" xml:space="preserve">
+    <value>已移入回收站 {0} 个文件</value>
+  </data>
+  <data name="Settings_FolderOperationFailed" xml:space="preserve">
+    <value>无法完成文件夹操作，请检查目录是否可访问</value>
+  </data>
   <data name="Settings_FolderUnavailable" xml:space="preserve">
     <value>文件夹不可访问</value>
+  </data>
+  <data name="Settings_GameFolderLost" xml:space="preserve">
+    <value>游戏安装目录已无法访问，未能读取游戏本体</value>
+  </data>
+  <data name="Settings_GameFolderNeedsData" xml:space="preserve">
+    <value>请选择包含 Data 文件夹的游戏安装目录</value>
   </data>
   <data name="Settings_GameFolders" xml:space="preserve">
     <value>游戏文件夹</value>
@@ -166,14 +1987,32 @@
   <data name="Settings_GameInstallFolder" xml:space="preserve">
     <value>Sims 4 安装目录</value>
   </data>
+  <data name="Settings_GameReadFailed" xml:space="preserve">
+    <value>无法读取游戏本体：{0}</value>
+  </data>
+  <data name="Settings_GameReadIncomplete" xml:space="preserve">
+    <value>游戏本体未完整读取：{0}</value>
+  </data>
   <data name="Settings_General" xml:space="preserve">
     <value>常规</value>
   </data>
   <data name="Settings_HealthCheck" xml:space="preserve">
     <value>健康性检查</value>
   </data>
+  <data name="Settings_IgnoreFiles" xml:space="preserve">
+    <value>忽略文件</value>
+  </data>
+  <data name="Settings_Ignored" xml:space="preserve">
+    <value>已忽略</value>
+  </data>
+  <data name="Settings_IgnoredTime" xml:space="preserve">
+    <value>忽略时间</value>
+  </data>
   <data name="Settings_IncreasePackageDepth" xml:space="preserve">
     <value>增加一层</value>
+  </data>
+  <data name="Settings_InvalidFolderPath" xml:space="preserve">
+    <value>文件夹路径无效</value>
   </data>
   <data name="Settings_LastScanTiming" xml:space="preserve">
     <value>最近一次扫描计时</value>
@@ -181,11 +2020,77 @@
   <data name="Settings_License" xml:space="preserve">
     <value>MIT 许可证</value>
   </data>
+  <data name="Settings_LogKindRuntime" xml:space="preserve">
+    <value> · 运行错误</value>
+    <comment>接在日志文件名后面</comment>
+  </data>
+  <data name="Settings_LogKindStartup" xml:space="preserve">
+    <value> · 启动错误</value>
+    <comment>接在日志文件名后面</comment>
+  </data>
+  <data name="Settings_LogMissing" xml:space="preserve">
+    <value>日志不存在</value>
+  </data>
+  <data name="Settings_LogReadFailed" xml:space="preserve">
+    <value>无法读取此日志</value>
+  </data>
+  <data name="Settings_LogTruncated" xml:space="preserve">
+    <value>&#10;（日志过长，仅显示／复制前 65536 个字符）</value>
+    <comment>接在日志内容后面，开头换行要保留</comment>
+  </data>
+  <data name="Settings_ModAndAllFilesFilter" xml:space="preserve">
+    <value>Mod 文件|*.package;*.ts4script|所有文件|*.*</value>
+    <comment>文件选择框的筛选格式「名称|通配符」，只译名称</comment>
+  </data>
+  <data name="Settings_ModFilesFilter" xml:space="preserve">
+    <value>Mod 文件|*.package;*.ts4script</value>
+    <comment>文件选择框的筛选格式「名称|通配符」，只译名称</comment>
+  </data>
+  <data name="Settings_MultiSelect" xml:space="preserve">
+    <value>多选</value>
+  </data>
+  <data name="Settings_NoDisabledFiles" xml:space="preserve">
+    <value>暂无已禁用文件</value>
+  </data>
+  <data name="Settings_NoErrors" xml:space="preserve">
+    <value>暂时没有错误记录</value>
+  </data>
+  <data name="Settings_NoErrorsWithReason" xml:space="preserve">
+    <value>暂时没有错误记录（{0}）</value>
+    <comment>{0} 为「日志不存在」这类说明，也可能为空</comment>
+  </data>
+  <data name="Settings_NoFiles" xml:space="preserve">
+    <value>暂无文件</value>
+  </data>
+  <data name="Settings_NoIgnoredFiles" xml:space="preserve">
+    <value>暂无已忽略文件</value>
+  </data>
+  <data name="Settings_NoRecentlyDeletedFiles" xml:space="preserve">
+    <value>暂无最近删除的文件</value>
+  </data>
+  <data name="Settings_NotSaved" xml:space="preserve">
+    <value>设置未保存</value>
+  </data>
+  <data name="Settings_NotSavedReason" xml:space="preserve">
+    <value>未保存：{0}</value>
+  </data>
+  <data name="Settings_NotSet" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="Settings_OpenAfdianFailed" xml:space="preserve">
+    <value>无法打开爱发电页面</value>
+  </data>
   <data name="Settings_OpenErrorLogFolder" xml:space="preserve">
     <value>打开错误日志文件夹</value>
   </data>
   <data name="Settings_OpenFeedback" xml:space="preserve">
     <value>前往 GitHub 反馈</value>
+  </data>
+  <data name="Settings_OpenFeedbackFailed" xml:space="preserve">
+    <value>无法打开反馈页面</value>
+  </data>
+  <data name="Settings_OpenFolderFailed" xml:space="preserve">
+    <value>无法打开文件夹</value>
   </data>
   <data name="Settings_OpenGameFolder" xml:space="preserve">
     <value>打开游戏文件夹</value>
@@ -193,9 +2098,18 @@
   <data name="Settings_OpenGitHub" xml:space="preserve">
     <value>前往 GitHub</value>
   </data>
+  <data name="Settings_OpenLogFolderFailed" xml:space="preserve">
+    <value>无法打开日志文件夹</value>
+  </data>
   <data name="Settings_OpenNamedFolder" xml:space="preserve">
     <value>打开{0}</value>
     <comment>{0} 为日志名称</comment>
+  </data>
+  <data name="Settings_OpenProjectFailed" xml:space="preserve">
+    <value>无法打开项目主页</value>
+  </data>
+  <data name="Settings_OpenRecycleBinFailed" xml:space="preserve">
+    <value>无法打开回收站</value>
   </data>
   <data name="Settings_OpenReleasePage" xml:space="preserve">
     <value>打开发布页</value>
@@ -213,8 +2127,39 @@
   <data name="Settings_ProjectHome" xml:space="preserve">
     <value>项目主页</value>
   </data>
+  <data name="Settings_ReadDiagnosticsFailed" xml:space="preserve">
+    <value>无法读取诊断信息</value>
+  </data>
+  <data name="Settings_ReadDisabledRecordsFailed" xml:space="preserve">
+    <value>无法读取禁用记录：{0}</value>
+  </data>
+  <data name="Settings_ReadFileManagementFailed" xml:space="preserve">
+    <value>无法读取删除与忽略配置：{0}</value>
+  </data>
+  <data name="Settings_ReadLicenseFailed" xml:space="preserve">
+    <value>无法读取许可文件</value>
+  </data>
+  <data name="Settings_ReadingGameFirstTime" xml:space="preserve">
+    <value>第一次读取游戏本体信息，请耐心等待…</value>
+  </data>
+  <data name="Settings_RecentlyDeleted" xml:space="preserve">
+    <value>最近删除</value>
+  </data>
+  <data name="Settings_RecordNotUpdatedSuffix" xml:space="preserve">
+    <value>，文件记录未更新</value>
+    <comment>接在「已{0} n 个文件」后面</comment>
+  </data>
+  <data name="Settings_Recycled" xml:space="preserve">
+    <value>已移入回收站</value>
+  </data>
+  <data name="Settings_RefreshDisabledRecordsFailed" xml:space="preserve">
+    <value>无法刷新禁用记录：{0}</value>
+  </data>
   <data name="Settings_RefreshErrorLogs" xml:space="preserve">
     <value>刷新错误记录</value>
+  </data>
+  <data name="Settings_RefreshFailed" xml:space="preserve">
+    <value>无法刷新：{0}</value>
   </data>
   <data name="Settings_RefreshFileManagement" xml:space="preserve">
     <value>刷新删除与忽略</value>
@@ -222,8 +2167,17 @@
   <data name="Settings_RefreshScanTiming" xml:space="preserve">
     <value>刷新扫描计时</value>
   </data>
+  <data name="Settings_RegisterExternalFailed" xml:space="preserve">
+    <value>无法登记外部禁用文件：{0}</value>
+  </data>
   <data name="Settings_RestartToUpdate" xml:space="preserve">
     <value>重启并更新</value>
+  </data>
+  <data name="Settings_Restore" xml:space="preserve">
+    <value>恢复</value>
+  </data>
+  <data name="Settings_RestoreSelected" xml:space="preserve">
+    <value>恢复所选</value>
   </data>
   <data name="Settings_ScanConcurrency" xml:space="preserve">
     <value>扫描并发</value>
@@ -237,6 +2191,20 @@
   <data name="Settings_ScanPerformance" xml:space="preserve">
     <value>扫描性能</value>
   </data>
+  <data name="Settings_ScanTimingCopied" xml:space="preserve">
+    <value>扫描计时已复制</value>
+  </data>
+  <data name="Settings_SelectedCount" xml:space="preserve">
+    <value>已选择 {0} 项</value>
+  </data>
+  <data name="Settings_SnapshotIncomplete" xml:space="preserve">
+    <value> · 快照不完整，未命中为未知。下次健康检查将复查</value>
+    <comment>接在版本和读取时间后面</comment>
+  </data>
+  <data name="Settings_SnapshotReadAt" xml:space="preserve">
+    <value> · 读取于 {0:yyyy-MM-dd HH:mm}</value>
+    <comment>接在版本后面</comment>
+  </data>
   <data name="Settings_StopIgnoring" xml:space="preserve">
     <value>取消忽略</value>
   </data>
@@ -246,8 +2214,16 @@
   <data name="Settings_Title" xml:space="preserve">
     <value>设置</value>
   </data>
+  <data name="Settings_TodayAt" xml:space="preserve">
+    <value>今天 {0}</value>
+    <comment>{0} 为时间，如 14:05</comment>
+  </data>
   <data name="Settings_TrayFolder" xml:space="preserve">
     <value>Tray 文件夹</value>
+  </data>
+  <data name="Settings_UnknownVersion" xml:space="preserve">
+    <value>未知</value>
+    <comment>读不到游戏版本号时填进「版本 {0}」</comment>
   </data>
   <data name="Settings_UpToDate" xml:space="preserve">
     <value>已是最新版本</value>
@@ -264,5 +2240,97 @@
   </data>
   <data name="Settings_ViewNotices" xml:space="preserve">
     <value>查看声明</value>
+  </data>
+  <data name="Settings_YesterdayAt" xml:space="preserve">
+    <value>昨天 {0}</value>
+    <comment>{0} 为时间，如 14:05</comment>
+  </data>
+  <data name="Update_CannotCheckNow" xml:space="preserve">
+    <value>暂时无法检查，请重试</value>
+  </data>
+  <data name="Update_CannotReadVersion" xml:space="preserve">
+    <value>无法读取发布页版本</value>
+  </data>
+  <data name="Update_CheckFailed" xml:space="preserve">
+    <value>检查失败：{0}</value>
+  </data>
+  <data name="Update_CurrentVersion" xml:space="preserve">
+    <value>当前版本 v{0}</value>
+  </data>
+  <data name="Update_DownloadCanceled" xml:space="preserve">
+    <value>已取消下载</value>
+  </data>
+  <data name="Update_DownloadFailed" xml:space="preserve">
+    <value>下载失败，请重试</value>
+  </data>
+  <data name="Update_DownloadTimedOut" xml:space="preserve">
+    <value>下载超时，请重试</value>
+  </data>
+  <data name="Update_Downloaded" xml:space="preserve">
+    <value>下载完成</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>正在下载更新</value>
+  </data>
+  <data name="Update_GitHubForbidden" xml:space="preserve">
+    <value>GitHub 拒绝了请求</value>
+  </data>
+  <data name="Update_GitHubTimeout" xml:space="preserve">
+    <value>连接 GitHub 超时</value>
+  </data>
+  <data name="Update_GitHubTooManyRequests" xml:space="preserve">
+    <value>GitHub 请求过于频繁</value>
+  </data>
+  <data name="Update_GitHubUnexpectedResponse" xml:space="preserve">
+    <value>GitHub 返回了意外响应（{0}）</value>
+    <comment>{0} 为 HTTP 状态码</comment>
+  </data>
+  <data name="Update_GitHubUnreachable" xml:space="preserve">
+    <value>无法连接 GitHub</value>
+  </data>
+  <data name="Update_Incomplete" xml:space="preserve">
+    <value>更新未完成，请重试</value>
+  </data>
+  <data name="Update_InstallerInfoMissing" xml:space="preserve">
+    <value>此版本缺少安装包或校验信息，请稍后重试</value>
+  </data>
+  <data name="Update_InvalidChecksum" xml:space="preserve">
+    <value>更新校验信息无效，请稍后重试</value>
+  </data>
+  <data name="Update_InvalidHandoff" xml:space="preserve">
+    <value>更新交接信息无效</value>
+  </data>
+  <data name="Update_InvalidRedirect" xml:space="preserve">
+    <value>更新下载跳转来源无效</value>
+  </data>
+  <data name="Update_InvalidSource" xml:space="preserve">
+    <value>更新下载来源无效</value>
+  </data>
+  <data name="Update_NewVersion" xml:space="preserve">
+    <value>发现新版本 v{0}</value>
+  </data>
+  <data name="Update_OpenReleasePageFailed" xml:space="preserve">
+    <value>无法打开发布页</value>
+  </data>
+  <data name="Update_PackageChanged" xml:space="preserve">
+    <value>更新包已发生变化，请重新下载</value>
+  </data>
+  <data name="Update_Preparing" xml:space="preserve">
+    <value>正在准备更新</value>
+  </data>
+  <data name="Update_RequiresInstalledCopy" xml:space="preserve">
+    <value>请先通过安装包安装工具，再使用应用内更新</value>
+  </data>
+  <data name="Update_SizeMismatch" xml:space="preserve">
+    <value>更新包大小不匹配，请重新下载</value>
+  </data>
+  <data name="Update_StartFailed" xml:space="preserve">
+    <value>未能开始更新，请重试</value>
+  </data>
+  <data name="Update_VerificationFailed" xml:space="preserve">
+    <value>更新包校验失败，请重新下载</value>
+  </data>
+  <data name="Update_WaitingForOperation" xml:space="preserve">
+    <value>正在等待当前操作完成</value>
   </data>
 </root>

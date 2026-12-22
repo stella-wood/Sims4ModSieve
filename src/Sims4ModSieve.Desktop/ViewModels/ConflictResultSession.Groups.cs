@@ -22,16 +22,16 @@ public sealed partial class ConflictResultSession
             _ => ConflictPairPriority.CanOrganize,
         };
         var duplicate = priority == ConflictPairPriority.CanOrganize;
-        return (priority, duplicate ? "script-duplicate" : "script-conflict", duplicate ? "重复模块（脚本）" : "脚本冲突");
+        return (priority, duplicate ? "script-duplicate" : "script-conflict", duplicate ? UiText.Conflict_TypeScriptDuplicate : UiText.Conflict_TypeScriptConflict);
     }
 
     private static string ScriptExplanation(IReadOnlyList<ScriptModuleCollision> modules, bool showComparisonCounts = false)
     {
         var different = modules.Count(module => module.HasConfirmedDifference);
         var incomplete = modules.Count(module => !module.IsComplete || module.ContentGroups.Count == 0);
-        return $"都带了 {modules[0].TopLevelName}，共 {modules.Count} 个模块，"
-            + (!showComparisonCounts && different == 0 && incomplete == 0 ? "内容都相同"
-                : $"其中 {different} 个内容不同、{incomplete} 个没比完。游戏对同名模块只会加载一份");
+        return string.Format(UiText.Conflict_ScriptModulesShared, modules[0].TopLevelName, modules.Count)
+            + (!showComparisonCounts && different == 0 && incomplete == 0 ? UiText.Conflict_ScriptAllIdentical
+                : string.Format(UiText.Conflict_ScriptComparisonCounts, different, incomplete));
     }
 
     private static int CountDifferentResources(IEnumerable<PackageConflictPairSummary> pairs) => pairs.SelectMany(pair => pair.Resources)
@@ -45,14 +45,14 @@ public sealed partial class ConflictResultSession
             int CountFiles(IEnumerable<PackageConflictGroupMember> members) => members
                 .Select(member => packageRepresentatives.GetValueOrDefault(member.Path, member.Path))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count();
-            return $"合集里包含 {CountFiles(contained)} 个另外单独放着的文件，"
-                + $"{CountFiles(contained.Where(member => member.ContainedContentIdentical == true))} 个已被包含，"
-                + $"{CountFiles(contained.Where(member => member.ContainedContentIdentical == false))} 个存在不同。还有 {group.BundleUniqueResourceCount ?? 0} 样资源只在合集里有";
+            return string.Format(UiText.Conflict_CollectionExplanation, CountFiles(contained),
+                CountFiles(contained.Where(member => member.ContainedContentIdentical == true)),
+                CountFiles(contained.Where(member => member.ContainedContentIdentical == false)), group.BundleUniqueResourceCount ?? 0);
         }
 
-        var counts = $"有 {group.ResourceKeys.Count} 项资源编号相同，其中 {CountDifferentResources(pairs)} 项内容不同";
+        var counts = string.Format(UiText.Conflict_SharedResourceCounts, group.ResourceKeys.Count, CountDifferentResources(pairs));
         return counts + (group.Kind == PackageConflictRelationKind.OverrideConflict
-            ? "；游戏对每个编号只会使用一份资源" : "，可能是同一 mod 的不同版本");
+            ? UiText.Conflict_OverrideNote : UiText.Conflict_SuspectedNote);
     }
 
     private (string Text, string Tooltip) ScriptFileAnnotation(ConflictCard card, ConflictFile file)
@@ -77,9 +77,9 @@ public sealed partial class ConflictResultSession
                 .SelectMany(item => item.Inventory!.ModuleNames).ToHashSet(StringComparer.Ordinal);
             unique = own.ModuleNames.Count(name => !others.Contains(name));
         }
-        return ($"撞 {shared} 样 · " + (unique is { } count ? $"独有 {count} 样" : "独有数量未知"),
-            $"本组同名模块 {shared} 个，其中 {identical} 个内容相同、{incomplete} 个未分析；"
-            + (unique is { } known ? $"整份文件独有模块 {known} 个" : "缺少完整模块清单，独有数量未知"));
+        return (string.Format(UiText.Conflict_OverlapPrefix, shared) + (unique is { } count ? string.Format(UiText.Conflict_UniqueCount, count) : UiText.Conflict_UniqueCountUnknown),
+            string.Format(UiText.Conflict_ModuleOverlapDetail, shared, identical, incomplete)
+            + (unique is { } known ? string.Format(UiText.Conflict_UniqueModuleCount, known) : UiText.Conflict_ModuleListIncomplete));
     }
     private PackageConflictGroupingInput? groupingInput;
     private DuplicateReport? duplicateReport;
@@ -324,9 +324,9 @@ public sealed partial class ConflictResultSession
             token.ThrowIfCancellationRequested();
             var (type, title) = group.Kind switch
             {
-                PackageConflictRelationKind.OverrideConflict => ("override", "资源覆盖冲突"),
-                PackageConflictRelationKind.BundleContainment => ("collection", "合集包含"),
-                _ => ("suspected", "疑似同一 mod"),
+                PackageConflictRelationKind.OverrideConflict => ("override", UiText.Conflict_TypeResourceOverride),
+                PackageConflictRelationKind.BundleContainment => ("collection", UiText.Conflict_TypeCollection),
+                _ => ("suspected", UiText.Conflict_TypeSuspectedSameMod),
             };
             var files = group.Members.OrderByDescending(member => member.IsBundle)
                 .ThenByDescending(member => type == "suspected" ? member.ScannedStamp.LastWriteTimeUtc : DateTime.MinValue)
@@ -356,7 +356,7 @@ public sealed partial class ConflictResultSession
             if (files.Length < 2) continue;
             var selection = new DuplicateSelectionService().Select(files);
             var duplicate = source with { Files = files, SuggestedKeepPath = selection.KeepPath, SuggestedDeletePaths = selection.DeletePaths };
-            cards.Add(new("duplicate/" + source.FileSize + "/" + source.Sha256, "duplicates", "重复文件", ConflictPairPriority.CanOrganize,
+            cards.Add(new("duplicate/" + source.FileSize + "/" + source.Sha256, "duplicates", UiText.Conflict_TypeDuplicateFiles, ConflictPairPriority.CanOrganize,
                 files.OrderByDescending(file => StringComparer.OrdinalIgnoreCase.Equals(file.Path, selection.KeepPath)).ThenBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
                     .Select(file => new ConflictFile(file.Path, new(file.Size, file.LastWriteTimeUtc, file.Identity))).ToArray(), "", Duplicate: duplicate));
         }
@@ -420,20 +420,20 @@ public sealed partial class ConflictResultSession
             : card.Files.Select(file => DuplicateFor(file.Path)).OfType<ConflictCard>()
                 .GroupBy(duplicate => duplicate.Key).Sum(group => group.Count() - 1);
         var counts = new List<string>();
-        if (copyCount > 0) counts.Add($"{copyCount} 份重复");
-        if (ignoredCount > 0) counts.Add($"{ignoredCount} 已忽略");
-        var summary = $"这 {card.Files.Count} 份文件" + (counts.Count > 0 ? " (含 " + string.Join("、", counts) + ")" : "");
+        if (copyCount > 0) counts.Add(string.Format(UiText.Conflict_CopyCount, copyCount));
+        if (ignoredCount > 0) counts.Add(string.Format(UiText.Conflict_IgnoredCount, ignoredCount));
+        var summary = string.Format(UiText.Conflict_TheseFiles, card.Files.Count) + (counts.Count > 0 ? string.Format(UiText.Conflict_IncludingCounts, string.Join(UiText.Conflict_ListSeparator, counts)) : "");
         var kind = card.Package is not null ? ConflictRowKind.Resource : card.Modules is not null ? ConflictRowKind.Module : ConflictRowKind.Duplicate;
         var visibleFiles = VisibleCardFiles(card, showIgnored, token).ToArray();
         if (!add(new ConflictResultRow(card.Key, kind, 0, card.Title, Priority: card.Priority, IsExpandable: true,
-            FileCountText: $"{card.Files.Count} 文件" + (ignoredCount > 0 ? $" · {ignoredCount} 已忽略" : ""), IsIgnored: ignored, OwnerKey: card.Key)
+            FileCountText: string.Format(UiText.Conflict_FileCount, card.Files.Count) + (ignoredCount > 0 ? string.Format(UiText.Conflict_IgnoredCountSuffix, ignoredCount) : ""), IsIgnored: ignored, OwnerKey: card.Key)
         {
             // 收起仅隐藏文件行，组勾选仍按相同的筛选和副本折叠结果计算。
             SelectionFiles = visibleFiles.Where(file => file.HasStamp).ToArray(),
         })) return;
         var duplicateLink = card.Duplicate is not null && !card.HasRemovedFiles ? Link(card) : null;
         var explanation = card.Type == "collection" ? card.Explanation
-            : card.Duplicate is not null ? $"共有 {DuplicateGroupCount} 组重复" + (duplicateLink is null ? "" : "，")
+            : card.Duplicate is not null ? string.Format(UiText.Conflict_DuplicateGroupCount, DuplicateGroupCount) + (duplicateLink is null ? "" : UiText.Conflict_ClauseSeparator)
             : summary + (counts.Count > 0 ? " " : "") + card.Explanation;
         add(new(card.Key + "/explanation", ConflictRowKind.Explanation, 1,
             explanation.TrimEnd('。'), OwnerKey: card.Key, IsIgnored: ignored, DuplicateLink: duplicateLink));
@@ -462,15 +462,16 @@ public sealed partial class ConflictResultSession
                 .SelectMany(pair => pair.Resources).GroupBy(match => match.Key).ToArray();
             var differentCount = sharedResources?.Count(matches => matches.Any(match => match.HasConfirmedDifference)) ?? 0;
             var annotation = member is null ? card.Duplicate is not null && visibleIndex > 0 ? "内容完全相同" : ""
-                : member.IsBundle ? $"独有 {member.UniqueResourceCount} 样"
+                : member.IsBundle ? string.Format(UiText.Conflict_UniqueCount, member.UniqueResourceCount)
                 : member.ContainedContentIdentical is { } identical ? identical ? "已被包含" : "存在不同"
-                : $"撞 {differentCount} 样 · 独有 {member.UniqueResourceCount} 样";
+                : string.Format(UiText.Conflict_OverlapAndUniqueCount, differentCount, member.UniqueResourceCount);
             var annotationTooltip = member is not null && !member.IsBundle && member.ContainedContentIdentical is null
-                ? $"相同TGI编号{sharedResources!.Length}个，其中{sharedResources.Count(matches => matches.All(match => match.HasConfirmedIdentical && !match.HasConfirmedDifference))}个内容相同，独有编号{member.UniqueResourceCount}个"
+                ? string.Format(UiText.Conflict_ResourceOverlapDetail, sharedResources!.Length,
+                    sharedResources.Count(matches => matches.All(match => match.HasConfirmedIdentical && !match.HasConfirmedDifference)), member.UniqueResourceCount)
                 : null;
             if (card.Modules is not null) (annotation, annotationTooltip) = ScriptFileAnnotation(card, representative);
-            var tag = member?.IsBundle == true ? "合集"
-                : card.Type == "suspected" && representative.Stamp?.LastWriteTimeUtc == card.Files.Max(item => item.Stamp?.LastWriteTimeUtc) ? "最新"
+            var tag = member?.IsBundle == true ? UiText.Conflict_TagCollection
+                : card.Type == "suspected" && representative.Stamp?.LastWriteTimeUtc == card.Files.Max(item => item.Stamp?.LastWriteTimeUtc) ? UiText.Conflict_TagLatest
                 : "";
             add(new(key, ConflictRowKind.File, 1, representative.Name, representative.Path + "\n" + representative.Metadata,
                 Tooltip: representative.Path, OwnerKey: card.Key, File: representative, Annotation: annotation, Tag: tag,
@@ -493,8 +494,8 @@ public sealed partial class ConflictResultSession
         {
             RelatedGroups = relatedByTgi.TryGetValue(entry.Identifier, out var links) ? links.ToArray() : []
         }).OrderByDescending(entry => entry.HasDifferentVersions).ToArray();
-        var copyText = card.Title + " · 第 " + card.GroupIndex + " 组\n" + string.Join("\n\n", entries.Select(entry => entry.CopyText))
-            + string.Concat(references.Select(other => $"\n相关组：第 {other.GroupIndex} 组"));
+        var copyText = string.Format(UiText.Conflict_CopyDetailsHeading, card.Title, card.GroupIndex) + string.Join("\n\n", entries.Select(entry => entry.CopyText))
+            + string.Concat(references.Select(other => string.Format(UiText.Conflict_RelatedGroupLine, other.GroupIndex)));
         var index = 0;
         if (entries.Length <= 5 && card.Files.Count >= 15)
         {
@@ -514,11 +515,11 @@ public sealed partial class ConflictResultSession
         else
         {
             var table = new ConflictTechnicalTableState(card.Files.Count, entries.Any(entry => entry.RelatedGroups.Count > 0));
-            ConflictTechnicalCell[] headers = [new("种类", "", "", table) { IsType = true, IsHeader = true },
+            ConflictTechnicalCell[] headers = [new(UiText.Conflict_ColumnType, "", "", table) { IsType = true, IsHeader = true },
                 .. card.Files.Select(file => new ConflictTechnicalCell(file.Name, "", file.Path, table) { IsHeader = true }),
-                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("相关组", "", "", table) { IsRelated = true, IsHeader = true } } : []];
-            var headerRow = new ConflictResultRow(technicalKey + "/header", ConflictRowKind.TechnicalHeader, 1, "TGI／模块", OwnerKey: card.Key,
-                IsIgnored: ignored, TechnicalEntry: new("TGI／模块", "种类", headers), TechnicalTable: table);
+                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new(UiText.Conflict_RelatedGroups, "", "", table) { IsRelated = true, IsHeader = true } } : []];
+            var headerRow = new ConflictResultRow(technicalKey + "/header", ConflictRowKind.TechnicalHeader, 1, UiText.Conflict_IdentifierHeader, OwnerKey: card.Key,
+                IsIgnored: ignored, TechnicalEntry: new(UiText.Conflict_IdentifierHeader, UiText.Conflict_ColumnType, headers), TechnicalTable: table);
             table.HeaderRow = headerRow;
             add(headerRow);
             foreach (var entry in entries)
@@ -530,10 +531,10 @@ public sealed partial class ConflictResultSession
                         .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new("", "", "", table) { IsRelated = true, RelatedGroups = entry.RelatedGroups } } : []] },
                     IsIgnored: ignored, TechnicalTable: table));
             }
-            add(new(technicalKey + "/scroll", ConflictRowKind.TechnicalScroll, 1, "横向滚动技术详情",
+            add(new(technicalKey + "/scroll", ConflictRowKind.TechnicalScroll, 1, UiText.Conflict_ScrollTechnicalDetails,
                 OwnerKey: card.Key, IsIgnored: ignored, TechnicalTable: table));
         }
-        add(new(technicalKey + "/copy", ConflictRowKind.CopyDetails, 1, "复制详情", OwnerKey: card.Key,
+        add(new(technicalKey + "/copy", ConflictRowKind.CopyDetails, 1, UiText.Conflict_CopyDetails, OwnerKey: card.Key,
             CopyText: copyText, IsIgnored: ignored));
     }
 
@@ -597,9 +598,9 @@ public sealed partial class ConflictResultSession
                     var failed = failureByPath.GetValueOrDefault(file.Path);
                     if (group is not null) { versions.Add(index); comparedFiles++; }
                     if (failed is not null) incomplete = true;
-                    var version = group is not null ? $"版本 {index + 1}" : failed is not null ? $"未完成：{failed.Issue!.Message}" : "—";
+                    var version = group is not null ? string.Format(UiText.Conflict_VersionNumber, index + 1) : failed is not null ? string.Format(UiText.Conflict_IncompleteReason, failed.Issue!.Message) : "—";
                     var evidence = file.Path + "\n" + file.TechnicalMetadata;
-                    if (group is not null) evidence += $"\nSHA256 {group.Sha256} · 资源解压大小 {group.DecompressedLength} 字节";
+                    if (group is not null) evidence += string.Format(UiText.Conflict_ResourceHashLine, group.Sha256, group.DecompressedLength);
                     if (failed is not null) evidence += $"\n{failed.Issue!.Code} · {failed.Issue.Stage} · {failed.Issue.Detail ?? failed.Issue.Message}";
                     return new ConflictTechnicalCell(file.Name, version, evidence);
                 }).ToArray();
@@ -625,15 +626,15 @@ public sealed partial class ConflictResultSession
                 var cells = card.Files.Select(file =>
                 {
                     var (index, occurrence) = byPath[file.Path];
-                    var version = index >= 0 ? $"版本 {index + 1}" : occurrence.Issue is { } failure ? $"未完成：{failure.Message}" : "未完成";
+                    var version = index >= 0 ? string.Format(UiText.Conflict_VersionNumber, index + 1) : occurrence.Issue is { } failure ? string.Format(UiText.Conflict_IncompleteReason, failure.Message) : UiText.Conflict_Incomplete;
                     var evidence = file.Path + "\n" + file.TechnicalMetadata + "\n" + occurrence.EntryName;
-                    if (occurrence.IsSuccess) evidence += $"\nSHA256 {occurrence.Sha256} · 模块解压大小 {occurrence.ContentLength} 字节";
+                    if (occurrence.IsSuccess) evidence += string.Format(UiText.Conflict_ModuleHashLine, occurrence.Sha256, occurrence.ContentLength);
                     if (occurrence.Issue is { } issue) evidence += $"\n{issue.Code} · {issue.Stage} · {issue.Detail ?? issue.Message}";
                     return new ConflictTechnicalCell(file.Name, version, evidence);
                 }).ToArray();
-                return new ConflictTechnicalEntry(module.ModuleName, "脚本模块", cells)
+                return new ConflictTechnicalEntry(module.ModuleName, UiText.Conflict_ScriptModule, cells)
                 {
-                    Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => "内容不同", ScriptModuleVerdict.Identical => "内容相同", _ => "未分析" },
+                    Conclusion = module.Verdict switch { ScriptModuleVerdict.Different => UiText.Conflict_ContentDifferent, ScriptModuleVerdict.Identical => UiText.Conflict_ContentIdentical, _ => UiText.Conflict_StateNotAnalyzed },
                     HasDifferentVersions = module.HasConfirmedDifference, HasIdenticalVersions = module.Verdict == ScriptModuleVerdict.Identical,
                 };
             }).ToArray();
@@ -643,7 +644,7 @@ public sealed partial class ConflictResultSession
     private static string ResourceTypeName(uint type)
     {
         var name = GetResourceTypeDisplayName(type);
-        return name == "未识别资源" ? $"0x{type:X8}" : name;
+        return name == UiText.Conflict_UnknownResource ? $"0x{type:X8}" : name;
     }
 
     public ConflictRelationshipsViewModel? Relationships(string path)
@@ -666,15 +667,15 @@ public sealed partial class ConflictResultSession
                 StringComparer.OrdinalIgnoreCase.Equals(relation.Pair.FirstPath, path) || StringComparer.OrdinalIgnoreCase.Equals(relation.Pair.SecondPath, path)))
             {
                 var partner = StringComparer.OrdinalIgnoreCase.Equals(relation.Pair.FirstPath, path) ? relation.Pair.SecondPath : relation.Pair.FirstPath;
-                Add(partner, new(card.Title, string.Join("、", relation.Pair.Resources.Select(match => ResourceTypeName(match.Key.Type)).Distinct())
-                    + $" · {relation.SharedResourceCount} 样", Link(card),
+                Add(partner, new(card.Title, string.Format(UiText.Conflict_SharedResourceTypes,
+                    string.Join(UiText.Conflict_ListSeparator, relation.Pair.Resources.Select(match => ResourceTypeName(match.Key.Type)).Distinct()), relation.SharedResourceCount), Link(card),
                     ContainsMain: StringComparer.OrdinalIgnoreCase.Equals(relation.ContainedPath, path),
                     ContainedByMain: StringComparer.OrdinalIgnoreCase.Equals(relation.BundlePath, path)));
             }
         foreach (var card in own.Where(card => card.Modules is not null))
             foreach (var partner in card.Files.Where(file => !StringComparer.OrdinalIgnoreCase.Equals(file.Path, path)))
                 Add(partner.Path,
-                    new(card.Title, string.Join("、", card.Modules!.Select(module => module.ModuleName)), Link(card)));
+                    new(card.Title, string.Join(UiText.Conflict_ListSeparator, card.Modules!.Select(module => module.ModuleName)), Link(card)));
         var duplicate = DuplicateFor(path);
         foreach (var file in duplicate?.Files ?? []) related.Remove(file.Path);
         var rows = new List<ConflictRelationshipRow>();

@@ -32,8 +32,8 @@ public sealed partial class MainWindowViewModel
 
     public int ConflictSelectedCount => conflictSelectedPaths.Count;
     public bool HasConflictSelection => conflictSelectedPaths.Count > 0;
-    public string ConflictSelectionText => $"已勾选 {ConflictSelectedCount} 份文件";
-    public string ConflictMultiSelectText => IsConflictMultiSelect ? "取消多选" : "多选";
+    public string ConflictSelectionText => string.Format(UiText.Conflict_SelectedFiles, ConflictSelectedCount);
+    public string ConflictMultiSelectText => IsConflictMultiSelect ? UiText.Conflict_CancelMultiSelect : UiText.Conflict_MultiSelect;
     public bool CanRunConflictSelectionAction => IsConflictMultiSelect && HasConflictSelection && !IsBusy && IsConflictComplete;
 
     // 行上的操作只在那一行已勾选时扩展到全部勾选；未勾选的行只作用于自己。
@@ -110,7 +110,7 @@ public sealed partial class MainWindowViewModel
                 if (!conflictSelectedPaths.Contains(file.Path) || file.Stamp is not { } stamp) continue;
                 var alreadySelected = indexes.TryGetValue(file.Path, out var index);
                 if (alreadySelected && card.Duplicate is null) continue;
-                var candidate = new FileDeletionCandidate(file.Path, stamp.Length, stamp.LastWriteTimeUtc, $"第 {card.GroupIndex} 组",
+                var candidate = new FileDeletionCandidate(file.Path, stamp.Length, stamp.LastWriteTimeUtc, string.Format(UiText.Conflict_GroupNumber, card.GroupIndex),
                     ExpectedIdentity: stamp.Identity, ExpectedSha256: card.Duplicate?.Sha256);
                 // 重复卡片的文件戳和整文件哈希描述同一次读取，优先一起使用。
                 if (alreadySelected) candidates[index] = candidate;
@@ -155,9 +155,9 @@ public sealed partial class MainWindowViewModel
         {
             var preflight = await Task.Run(() => fileActionService.Preflight(candidates, []));
             if (!ReferenceEquals(session, conflictSession)) return;
-            if (!preflight.CanExecute) { fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems); return; }
-            if (!fileActionDialogs.ConfirmFiles("删除文件",
-                ConflictConfirmation("删除", preflight.Candidates.Count, closeGame: true))) return;
+            if (!preflight.CanExecute) { fileActionDialogs.ShowProblems(UiText.Conflict_CannotDeleteNow, preflight.Problems); return; }
+            if (!fileActionDialogs.ConfirmFiles(UiText.Conflict_DeleteFiles,
+                ConflictConfirmation(UiText.Conflict_ActionDelete, preflight.Candidates.Count, closeGame: true))) return;
             var result = await fileActionService.DeleteAsync(preflight);
             if (result.CompletedPaths.Count > 0)
             {
@@ -174,7 +174,7 @@ public sealed partial class MainWindowViewModel
                 RememberDeletion("conflict", session, duplicateSnapshot, duplicateGeneration, result.CompletedPaths);
                 await UpdateConflictFilePathsAsync(session, completedPaths, restore: false, restoreViewport);
                 if (duplicateGeneration == resultGeneration) resultSession.SynchronizeDeletedPaths(completedPaths);
-                if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = $"本次删除 {result.CompletedPaths.Count} 个文件，已移入回收站";
+                if (ReferenceEquals(session, conflictSession)) ConflictFileActionStatusText = string.Format(UiText.Conflict_DeletedFiles, result.CompletedPaths.Count);
             }
             ShowFileActionFailures(result, "删除");
         }
@@ -201,10 +201,10 @@ public sealed partial class MainWindowViewModel
             .ToArray();
         if (candidates.Length == 0)
         {
-            ConflictFileActionStatusText = "所选文件都已禁用";
+            ConflictFileActionStatusText = UiText.Conflict_SelectedAlreadyDisabled;
             return;
         }
-        if (!fileActionDialogs.ConfirmFiles("禁用文件", ConflictConfirmation("禁用", candidates.Length, closeGame: true))) return;
+        if (!fileActionDialogs.ConfirmFiles(UiText.Conflict_DisableFiles, ConflictConfirmation(UiText.Conflict_ActionDisable, candidates.Length, closeGame: true))) return;
         var before = disabledRecords.Count;
         var stamps = candidates.ToDictionary(candidate => candidate.Path,
             candidate => new FileStamp(candidate.ExpectedSize, candidate.ExpectedLastWriteTimeUtc, candidate.ExpectedIdentity),
@@ -221,8 +221,8 @@ public sealed partial class MainWindowViewModel
         if (candidates.Count == 0) return;
         var allIgnored = candidates.All(candidate => ignoredRecords.Any(record =>
             StringComparer.OrdinalIgnoreCase.Equals(record.Path, Path.GetFullPath(candidate.Path))));
-        var action = allIgnored ? "取消忽略" : "忽略";
-        if (candidates.Count > 1 && !fileActionDialogs.ConfirmFiles("忽略文件",
+        var action = allIgnored ? UiText.Conflict_ActionStopIgnoring : UiText.Conflict_ActionIgnore;
+        if (candidates.Count > 1 && !fileActionDialogs.ConfirmFiles(UiText.Conflict_IgnoreFiles,
             ConflictConfirmation(action, candidates.Count, closeGame: false))) return;
         var paths = candidates.Select(candidate => candidate.Path).ToArray();
         if (allIgnored)
@@ -242,7 +242,7 @@ public sealed partial class MainWindowViewModel
                     Ignored = data.Ignored.Concat(added).DistinctBy(record => record.Path, StringComparer.OrdinalIgnoreCase).ToArray(),
                 }, animateRemoval: true)) return;
         }
-        ConflictFileActionStatusText = $"已{action} {paths.Length} 个文件";
+        ConflictFileActionStatusText = string.Format(UiText.Conflict_ActionDone, action, paths.Length);
         ClearConflictSelection();
         if (!allIgnored && showSelectedConflicts) QueueConflictRowsRefresh(animateRemoval: true);
     }

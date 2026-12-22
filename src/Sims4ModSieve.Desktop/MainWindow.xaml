@@ -26,7 +26,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="首页"
+                    <Button Content="{x:Static local:UiText.Main_NavHome}"
                             Command="{Binding GoHomeCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
                             Tag="{Binding IsHomeVisible}" />
@@ -34,18 +34,18 @@
                             Height="18"
                             Margin="20,0"
                             Background="{StaticResource BorderBrush}" />
-                    <Button Content="重复检测"
+                    <Button Content="{x:Static local:UiText.Main_NavDuplicates}"
                             Command="{Binding OpenDuplicateScannerCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
                             Tag="{Binding IsScannerVisible}" />
                     <Button Margin="28,0,0,0"
-                            Content="冲突检测"
+                            Content="{x:Static local:UiText.Main_NavConflicts}"
                             Command="{Binding OpenConflictCommand}"
                             Style="{StaticResource HeaderNavButtonStyle}"
                             Tag="{Binding IsConflictVisible}" />
                 </StackPanel>
                 <Button Grid.Column="2"
-                        Content="设置"
+                        Content="{x:Static local:UiText.Settings_Title}"
                         Command="{Binding OpenSettingsCommand}"
                         Style="{StaticResource HeaderNavButtonStyle}"
                         Tag="{Binding IsSettingsVisible}" />
@@ -70,9 +70,9 @@
                         <ColumnDefinition Width="1.25*" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="1">
-                    <TextBlock Text="让 Mod 文件夹清晰可控" FontSize="35" Style="{StaticResource DisplayTextStyle}" />
+                    <TextBlock Text="{x:Static local:UiText.Main_Headline}" FontSize="35" Style="{StaticResource DisplayTextStyle}" />
                     <TextBlock Margin="0,10,0,34"
-                               Text="重复识别 · 冲突分析 · 报错定位"
+                               Text="{x:Static local:UiText.Main_Tagline}"
                                Foreground="{StaticResource MutedBrush}"
                                Style="{StaticResource BodyTextStyle}"
                                FontSize="16" />
@@ -98,10 +98,10 @@
                                     <TextBlock Text="≡" Foreground="{StaticResource AccentBrush}" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                                    <TextBlock Text="重复文件检测" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
-                                    <TextBlock Margin="0,8,0,0" Text="按文件内容识别完全相同的副本" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
+                                    <TextBlock Text="{x:Static local:UiText.Main_DuplicateCardTitle}" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Main_DuplicateCardDescription}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
                                 </StackPanel>
-                                <Button Grid.Row="2" Content="进入检测" Command="{Binding OpenDuplicateScannerCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left"
+                                <Button Grid.Row="2" Content="{x:Static local:UiText.Main_OpenCheck}" Command="{Binding OpenDuplicateScannerCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left"
                                         VerticalAlignment="Bottom" />
                             </Grid>
                         </Border>
@@ -121,10 +121,10 @@
                                     <Path Data="M3,8 L8,3 L13,8 L8,13 Z M14,8 L19,3 L24,8 L19,13 Z" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5" Width="27" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                                 </Border>
                                 <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                                    <TextBlock Text="Mod 冲突检测" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
-                                    <TextBlock Margin="0,8,0,0" Text="比较资源覆盖与脚本模块内容" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
+                                    <TextBlock Text="{x:Static local:UiText.Main_ConflictCardTitle}" FontSize="22" FontWeight="Normal" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Main_ConflictCardDescription}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Style="{StaticResource BodyTextStyle}" FontSize="14" LineHeight="22" />
                                 </StackPanel>
-                                <Button Grid.Row="2" Content="进入检测" Command="{Binding OpenConflictCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                <Button Grid.Row="2" Content="{x:Static local:UiText.Main_OpenCheck}" Command="{Binding OpenConflictCommand}" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
                             </Grid>
                         </Border>
                     </Grid>
@@ -173,7 +173,7 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
-                            <TextBlock Text="下载更新">
+                            <TextBlock Text="{x:Static local:UiText.Settings_DownloadUpdate}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Style.Triggers>
@@ -185,10 +185,10 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Button>
-                        <Button x:Name="UpdateRestartButton" Content="重启并更新" HorizontalAlignment="Left"
+                        <Button x:Name="UpdateRestartButton" Content="{x:Static local:UiText.Settings_RestartToUpdate}" HorizontalAlignment="Left"
                                 Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestartUpdateCommand}"
                                 Visibility="{Binding ShowUpdateRestart, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        <Button x:Name="UpdateCancelButton" Content="取消下载" HorizontalAlignment="Left"
+                        <Button x:Name="UpdateCancelButton" Content="{x:Static local:UiText.Settings_CancelDownload}" HorizontalAlignment="Left"
                                 Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelUpdateDownloadCommand}"
                                 Visibility="{Binding IsUpdateDownloading, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
@@ -211,7 +211,7 @@
                         <RowDefinition Height="24" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Button Content="←  返回"
+                    <Button Content="{x:Static local:UiText.Duplicate_Back}"
                             Command="{Binding GoHomeCommand}"
                             Style="{StaticResource HeaderBackButtonStyle}"
                             HorizontalAlignment="Left" />
@@ -229,8 +229,8 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="检查范围" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
-                            <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddSourceCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
+                            <TextBlock Text="{x:Static local:UiText.CheckResults_ScopeTitle}" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
+                            <Button Grid.Column="1" Content="{x:Static local:UiText.CheckResults_AddFolder}" Command="{Binding AddSourceCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
                         </Grid>
 
                         <Border Grid.Row="1" Margin="0,16,0,12" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="4" Padding="12">
@@ -244,7 +244,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="当前 Mods 文件夹" Style="{StaticResource SectionTitleTextStyle}" FontSize="12" />
+                                <TextBlock Text="{x:Static local:UiText.CheckResults_CurrentModsFolder}" Style="{StaticResource SectionTitleTextStyle}" FontSize="12" />
                                 <Button Grid.Column="1"
                                         Grid.RowSpan="2"
                                         Content="{Binding ModsRootActionText}"
@@ -258,7 +258,7 @@
                                 <TextBlock Grid.Row="1" Margin="0,5,10,0" Text="{Binding ModsRootDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ModsRootDisplay}" Foreground="{StaticResource MutedBrush}" Style="{StaticResource DataTextStyle}" FontSize="11" />
                                 <TextBlock Grid.Row="2"
                                            Margin="0,5,0,0"
-                                           Text="不可访问"
+                                           Text="{x:Static local:UiText.CheckResults_Unavailable}"
                                            Foreground="{StaticResource WarningTextBrush}"
                                            Style="{StaticResource DataTextStyle}"
                                            FontSize="10"
@@ -319,14 +319,14 @@
                             <StackPanel Margin="0,10,0,2" Visibility="{Binding IsStatusVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource SectionTitleTextStyle}" TextWrapping="Wrap" />
                                 <TextBlock Margin="0,2,0,0" Text="{Binding StatusDetail}" Foreground="{StaticResource MutedBrush}" Style="{StaticResource DataTextStyle}" FontSize="11" TextWrapping="Wrap" />
-                                <Button x:Name="DuplicateScanLinkTarget" Content="改为扫描真实位置" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                <Button x:Name="DuplicateScanLinkTarget" Content="{x:Static local:UiText.Duplicate_ScanLinkTarget}" HorizontalAlignment="Left" Margin="0,4,0,0"
                                         Style="{StaticResource GhostButtonStyle}" Foreground="{StaticResource AccentBrush}" Padding="9,5" FontSize="11" ToolTip="{Binding DuplicateLinkTarget}"
                                         Command="{Binding ScanLinkTargetCommand}" CommandParameter="{Binding DuplicateLinkTarget}"
                                         Visibility="{Binding ShowDuplicateScanLinkTarget, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </StackPanel>
                             <Grid Margin="0,14,0,0">
-                                <Button Content="开始扫描" Command="{Binding StartScanCommand}" Style="{StaticResource PrimaryButtonStyle}" />
-                                <Button Content="取消扫描"
+                                <Button Content="{x:Static local:UiText.Duplicate_StartScan}" Command="{Binding StartScanCommand}" Style="{StaticResource PrimaryButtonStyle}" />
+                                <Button Content="{x:Static local:UiText.Duplicate_CancelScan}"
                                         Command="{Binding CancelScanCommand}"
                                         Style="{StaticResource SecondaryButtonStyle}"
                                         Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -353,15 +353,15 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="扫描结果" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
+                                    <TextBlock Text="{x:Static local:UiText.Duplicate_ResultsTitle}" FontSize="18" Style="{StaticResource SectionTitleTextStyle}" />
                                     <TextBlock Foreground="{StaticResource MutedBrush}" Style="{StaticResource DataTextStyle}" FontSize="12">
-                                        <Run Text="{Binding DuplicateGroupCount, Mode=OneWay}" /><Run Text=" 组 · " /><Run Text="{Binding DuplicateFileCount, Mode=OneWay}" /><Run Text=" 个文件 · 已选 " /><Run Text="{Binding SelectedFileCount, Mode=OneWay}" />
+                                        <Run Text="{Binding DuplicateGroupCount, Mode=OneWay}" /><Run Text="{x:Static local:UiText.Duplicate_GroupCountSuffix}" /><Run Text="{Binding DuplicateFileCount, Mode=OneWay}" /><Run Text="{x:Static local:UiText.Duplicate_FileCountSuffix}" /><Run Text="{Binding SelectedFileCount, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                                 <local:ResultPathSearch x:Name="DuplicatePathSearch" Grid.Column="1" Query="{Binding DuplicatePathQuery}"
                                                         IsEnabled="{Binding CanSearchDuplicateResults}" ResultSurface="{Binding ElementName=DuplicateResultsBody}" />
-                                <Button Grid.Column="2" Margin="0,0,8,0" Content="清空勾选" Command="{Binding ClearSelectionCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
-                                <Button Grid.Column="3" Content="一键勾选" Command="{Binding ApplySuggestionsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,7" />
+                                <Button Grid.Column="2" Margin="0,0,8,0" Content="{x:Static local:UiText.Common_ClearSelection}" Command="{Binding ClearSelectionCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" />
+                                <Button Grid.Column="3" Content="{x:Static local:UiText.Duplicate_ApplySuggestions}" Command="{Binding ApplySuggestionsCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="12,7" />
                             </Grid>
                         </Border>
 
@@ -411,7 +411,7 @@
                                                         <CheckBox Margin="0,0,10,0"
                                                                   AutomationProperties.Name="{Binding GroupLabel}"
                                                                   IsChecked="{Binding IsSuggestionSelected, Mode=TwoWay}"
-                                                                  ToolTip="按建议勾选本组" />
+                                                                  ToolTip="{x:Static local:UiText.Duplicate_ApplyGroupSuggestion}" />
                                                         <ToggleButton x:Name="DuplicateHeaderToggle" Grid.Column="1" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch"
                                                                       Background="Transparent" BorderThickness="0" Padding="0,6,8,6" Cursor="Hand" FocusVisualStyle="{x:Null}"
                                                                       AutomationProperties.Name="{Binding Title}"
@@ -471,7 +471,7 @@
                                                                                    Foreground="{StaticResource MutedBrush}" Style="{StaticResource DataTextStyle}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" />
                                                                     </StackPanel>
                                                                     <TextBlock Grid.Column="2"
-                                                                               Text="建议保留"
+                                                                               Text="{x:Static local:UiText.Duplicate_SuggestedKeep}"
                                                                                Foreground="{StaticResource AccentBrush}"
                                                                                FontSize="10"
                                                                                FontWeight="Normal"
@@ -550,18 +550,18 @@
                                            Visibility="{Binding HasFileActionStatus, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Button Grid.Column="2"
                                         Margin="8,0,0,0"
-                                        Content="撤回"
+                                        Content="{x:Static local:UiText.Duplicate_Undo}"
                                         Command="{Binding UndoLastDeleteCommand}"
                                         Style="{StaticResource HeaderBackButtonStyle}"
                                         Padding="4,2"
                                         Visibility="{Binding CanUndoLastDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <TextBlock Grid.Column="4" Margin="0,0,16,0" Foreground="{StaticResource MutedBrush}" Style="{StaticResource DataTextStyle}" FontSize="11" VerticalAlignment="Center">
-                                    <Run Text="总计 " /><Run Text="{Binding DuplicateSizeText, Mode=OneWay}" /><Run Text="，已选 " /><Run Text="{Binding SelectedSizeText, Mode=OneWay}" />
+                                    <Run Text="{x:Static local:UiText.Duplicate_TotalSizePrefix}" /><Run Text="{Binding DuplicateSizeText, Mode=OneWay}" /><Run Text="{x:Static local:UiText.Duplicate_SelectedSizePrefix}" /><Run Text="{Binding SelectedSizeText, Mode=OneWay}" />
                                 </TextBlock>
                                 <Button Grid.Column="5"
-                                        Content="删除所选"
+                                        Content="{x:Static local:UiText.Duplicate_DeleteSelected}"
                                         Command="{Binding DeleteSelectedCommand}"
-                                        ToolTip="将明确勾选的文件移入 Windows 回收站"
+                                        ToolTip="{x:Static local:UiText.Duplicate_DeleteSelectedHint}"
                                         Style="{StaticResource SecondaryButtonStyle}"
                                         Padding="16,8" />
                             </Grid>

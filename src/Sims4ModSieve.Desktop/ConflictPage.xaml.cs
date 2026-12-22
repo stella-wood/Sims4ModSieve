@@ -84,14 +84,14 @@ public partial class ConflictPage : UserControl
         menu.Items.Clear();
         var batch = model.ConflictActionAppliesToSelection(row);
         void Add(string text, ICommand command) => menu.Items.Add(new MenuItem { Header = text, Command = command, CommandParameter = row, Style = (Style)FindResource("FileMenuItemStyle") });
-        Add("打开文件夹", model.OpenConflictFolderCommand);
-        Add("复制路径", model.CopyConflictPathCommand);
+        Add(UiText.Common_OpenFolder, model.OpenConflictFolderCommand);
+        Add(UiText.Conflict_CopyPath, model.CopyConflictPathCommand);
         menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-        Add(batch ? "禁用所选" : row.DisableMenuText, model.ToggleConflictFileEnabledCommand);
-        Add(batch ? "删除所选" : row.DeleteMenuText, model.DeleteConflictFileCommand);
+        Add(batch ? UiText.Conflict_DisableSelected : row.DisableMenuText, model.ToggleConflictFileEnabledCommand);
+        Add(batch ? UiText.Conflict_DeleteSelected : row.DeleteMenuText, model.DeleteConflictFileCommand);
         menu.Items.Add(new Separator { Style = (Style)FindResource("FileMenuSeparatorStyle") });
-        Add("查看文件关系", model.OpenConflictRelationshipsCommand);
-        Add(batch ? "忽略所选" : row.IgnoreMenuText, model.IgnoreConflictCommand);
+        Add(UiText.Conflict_ViewFileRelationships, model.OpenConflictRelationshipsCommand);
+        Add(batch ? UiText.Conflict_IgnoreSelected : row.IgnoreMenuText, model.IgnoreConflictCommand);
     }
 
     private void ConflictFileSelection_Click(object sender, RoutedEventArgs e)
