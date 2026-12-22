@@ -28,7 +28,6 @@
         <CornerRadius x:Key="RadiusS">2</CornerRadius>
         <sys:Double x:Key="ExternalDisabledLabelSize">11</sys:Double>
         <sys:String x:Key="ExternalDisabledHelp">此文件在 Sieve 之外禁用。这里的时间是首次发现时间。如果是其他 Mod 管理器禁用的，在这里启用后，那个工具的记录可能对不上。</sys:String>
-        <SolidColorBrush x:Key="SettingsButtonHoverBrush" Color="#ECEAE7" />
         <sys:Double x:Key="CacheClearIconSize">12</sys:Double>
         <Thickness x:Key="CacheClearIconGap">0,0,4,0</Thickness>
         <SolidColorBrush x:Key="CacheClearCheckBrush" Color="#39734F" />
@@ -57,7 +56,7 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style x:Key="SettingsFeedback" TargetType="TextBlock" BasedOn="{StaticResource SettingsDescription}">
-            <Setter Property="Foreground" Value="#9A6A32" />
+            <Setter Property="Foreground" Value="{StaticResource WarningTextBrush}" />
             <Style.Triggers>
                 <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
             </Style.Triggers>
@@ -109,7 +108,7 @@
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Host" Property="Background" Value="{StaticResource SettingsButtonHoverBrush}" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Host" Property="Background" Value="{StaticResource SurfaceMutedBrush}" /></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Host" Property="Opacity" Value="0.45" /></Trigger>
                             <DataTrigger Binding="{Binding DataContext.CanEditFileManagement, RelativeSource={RelativeSource AncestorType=local:SettingsPage}}" Value="False">
                                 <Setter TargetName="Host" Property="Opacity" Value="1" />
@@ -154,10 +153,10 @@
                                     <Condition Property="IsMouseOver" Value="True" />
                                     <Condition Property="IsEnabled" Value="True" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SettingsButtonHoverBrush}" />
+                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SurfaceMutedBrush}" />
                             </MultiTrigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SettingsButtonHoverBrush}" />
+                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SurfaceMutedBrush}" />
                             </Trigger>
                             <DataTrigger Binding="{Binding IsManualUpdateChecking}" Value="True">
                                 <Setter TargetName="CheckUpdateLabel" Property="Visibility" Value="Collapsed" />
@@ -217,7 +216,7 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SettingsButtonHoverBrush}" />
+                                <Setter TargetName="Host" Property="Background" Value="{StaticResource SurfaceMutedBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Host" Property="Opacity" Value="0.45" />
@@ -294,7 +293,7 @@
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Host" Property="Background" Value="#ECEAE7" /></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Host" Property="Background" Value="{StaticResource SurfaceMutedBrush}" /></Trigger>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Host" Property="Background" Value="#F0EEEB" /></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Host" Property="Opacity" Value="0.45" /></Trigger>
                         </ControlTemplate.Triggers>
@@ -481,7 +480,7 @@
                                 <Setter Property="Foreground" Value="{StaticResource CacheClearCheckBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsError}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource ConflictNeedReviewBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AbnormalBrush}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Fading}" Value="True">
                                         <DataTrigger.EnterActions>

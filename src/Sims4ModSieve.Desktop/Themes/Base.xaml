@@ -21,6 +21,10 @@
         <SolidColorBrush x:Key="WindowBrush" Color="#F6F5F2" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
         <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#F3F1ED" />
+        <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#EAE7E2" />
+        <SolidColorBrush x:Key="ControlBrush" Color="#E4E0DB" />
+        <SolidColorBrush x:Key="ControlHoverBrush" Color="#DAD5CF" />
+        <SolidColorBrush x:Key="GhostHoverBrush" Color="#E2DED8" />
         <SolidColorBrush x:Key="SearchFileNameHighlightBrush" Color="#FFE550" />
         <LinearGradientBrush x:Key="SearchPathHighlightBrush" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="#00FFEA85" Offset="0.23" />
@@ -30,14 +34,20 @@
         </LinearGradientBrush>
         <SolidColorBrush x:Key="InkBrush" Color="#2B2927" />
         <SolidColorBrush x:Key="MutedBrush" Color="#706C67" />
+        <SolidColorBrush x:Key="SubtleBrush" Color="#948C84" />
+        <SolidColorBrush x:Key="IdenticalVersionBrush" Color="#A39E98" />
+        <SolidColorBrush x:Key="WarningTextBrush" Color="#9A6A32" />
         <!-- 文件行里的完整路径：比 MutedBrush 淡一档，正文改常规字重后跟文件名拉开 -->
         <SolidColorBrush x:Key="FilePathBrush" Color="#948F8A" />
         <SolidColorBrush x:Key="AccentBrush" Color="#6F5A91" />
+        <SolidColorBrush x:Key="AccentLightBrush" Color="#A892C5" />
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#624D89" />
         <SolidColorBrush x:Key="HoverTextBrush" Color="#603B8C" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6E0ED" />
         <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#F5F2F8" />
         <SolidColorBrush x:Key="BorderBrush" Color="#D5D0CA" />
+        <SolidColorBrush x:Key="DividerBrush" Color="#D8D3CC" />
+        <SolidColorBrush x:Key="BorderStrongBrush" Color="#C8C1B8" />
         <SolidColorBrush x:Key="ComboBoxFillBrush" Color="#F2F1EF" />
         <SolidColorBrush x:Key="ComboBoxActiveFillBrush" Color="#E9E6E2" />
         <sys:Double x:Key="FontSizeLarge">28</sys:Double>
@@ -84,8 +94,8 @@
                     </Track>
                 </Grid>
                 <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="#C8C1B8" /></Trigger>
-                    <Trigger SourceName="ScrollThumb" Property="IsDragging" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="#C8C1B8" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="{StaticResource BorderStrongBrush}" /></Trigger>
+                    <Trigger SourceName="ScrollThumb" Property="IsDragging" Value="True"><Setter TargetName="ScrollThumb" Property="Background" Value="{StaticResource BorderStrongBrush}" /></Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
@@ -126,7 +136,7 @@
                             <Pen Brush="#C9BDD8" Thickness="1.4" LineJoin="Round" />
                         </GeometryDrawing.Pen>
                     </GeometryDrawing>
-                    <GeometryDrawing Brush="#A892C5"
+                    <GeometryDrawing Brush="{StaticResource AccentLightBrush}"
                                      Geometry="M 14,1 L 14.9,14.4 L 6,16 Z" />
                     <GeometryDrawing Brush="#8B70AF"
                                      Geometry="M 14,1 L 22,16 L 14.9,14.4 Z" />
@@ -206,7 +216,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#624D89" />
+                    <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.45" />
@@ -216,10 +226,10 @@
 
         <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
             <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
-            <Setter Property="Background" Value="#E4E0DB" />
+            <Setter Property="Background" Value="{StaticResource ControlBrush}" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#DAD5CF" />
+                    <Setter Property="Background" Value="{StaticResource ControlHoverBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -230,7 +240,7 @@
             <Setter Property="Padding" Value="4,6" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E2DED8" />
+                    <Setter Property="Background" Value="{StaticResource GhostHoverBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -513,9 +523,9 @@
         <Color x:Key="FileMenuShadowColor">#2B2927</Color>
         <SolidColorBrush x:Key="FileMenuHoverBrush" Color="#EEEAE4" />
         <SolidColorBrush x:Key="FileMenuDividerBrush" Color="#E9E5DF" />
-        <SolidColorBrush x:Key="ConflictNeedReviewBrush" Color="#D33C2E" />
-        <SolidColorBrush x:Key="ConflictCanOrganizeBrush" Color="#D99316" />
-        <SolidColorBrush x:Key="ConflictIncompleteBrush" Color="#948C84" />
+        <SolidColorBrush x:Key="AbnormalBrush" Color="#D33C2E" />
+        <SolidColorBrush x:Key="RiskBrush" Color="#D99316" />
+        <SolidColorBrush x:Key="IncompleteBrush" Color="#948C84" />
         <SolidColorBrush x:Key="NoEffectBrush" Color="#58966B" />
         <SolidColorBrush x:Key="HealthAbnormalTextBrush" Color="#AA4036" />
         <SolidColorBrush x:Key="HealthRiskTextBrush" Color="#8B5914" />
@@ -663,10 +673,10 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
         </Style>
         <Style x:Key="HealthCardDotStyle" TargetType="Ellipse" BasedOn="{StaticResource ConflictCardDotStyle}">
-            <Setter Property="Fill" Value="{StaticResource ConflictIncompleteBrush}" />
+            <Setter Property="Fill" Value="{StaticResource IncompleteBrush}" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Abnormal}"><Setter Property="Fill" Value="{StaticResource ConflictNeedReviewBrush}" /></DataTrigger>
-                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Risk}"><Setter Property="Fill" Value="{StaticResource ConflictCanOrganizeBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Abnormal}"><Setter Property="Fill" Value="{StaticResource AbnormalBrush}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.Risk}"><Setter Property="Fill" Value="{StaticResource RiskBrush}" /></DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static health:HealthIssueSeverity.NoEffect}"><Setter Property="Fill" Value="{StaticResource NoEffectBrush}" /></DataTrigger>
             </Style.Triggers>
         </Style>
@@ -718,8 +728,6 @@
         </Style>
         <sys:Double x:Key="FontSizeBodyLarge">14</sys:Double>
         <sys:Double x:Key="FontSizeGroupTitle">15</sys:Double>
-        <SolidColorBrush x:Key="AccentLightBrush" Color="#A892C5" />
-        <SolidColorBrush x:Key="WarningTextBrush" Color="#9A6A32" />
         <sys:Double x:Key="FontSizeCardTitle">22</sys:Double>
         <sys:Double x:Key="HealthIconSize">16</sys:Double>
         <sys:Double x:Key="HealthIconStroke">1.3</sys:Double>
@@ -738,7 +746,6 @@
         <Thickness x:Key="HealthScopePadding">16</Thickness>
         <Thickness x:Key="HealthScopeRowMargin">0,0,0,12</Thickness>
         <sys:Double x:Key="FontSizeSubtitle">16</sys:Double>
-        <SolidColorBrush x:Key="DividerBrush" Color="#D8D3CC" />
         <Thickness x:Key="HealthSectionTitleMargin">0,12,0,8</Thickness>
         <Thickness x:Key="HealthSectionDividerMargin">0,20,0,8</Thickness>
         <Style x:Key="HealthSectionDividerStyle" TargetType="Line">
