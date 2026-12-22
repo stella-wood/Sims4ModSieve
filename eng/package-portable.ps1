@@ -35,7 +35,7 @@ $required = @(
     'licenses/BCnEncoder.Net-2.2.0-LICENSE-MIT.txt',
     'licenses/StbImageSharp-2.30.16-UNLICENSE.txt',
     'licenses/StbImageWriteSharp-1.16.7-README-LICENSE.txt',
-    'licenses/YamlDotNet-16.3.0-LICENSE.txt',
+    'licenses/YamlDotNet-18.1.2-LICENSE.txt',
     'licenses/InnoSetup-7.1.1-LICENSE.txt',
     'licenses/dotnet-runtime-10.0.14/LICENSE.TXT',
     'licenses/dotnet-runtime-10.0.14/THIRD-PARTY-NOTICES.TXT',
