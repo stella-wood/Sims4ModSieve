@@ -37,6 +37,6 @@ public sealed class ScanSourceViewModel(string path, bool isEnabled = true) : Ob
 
     public bool HasAvailabilityWarning => !IsAvailable;
 
-    public string AvailabilityText => IsAvailable ? string.Empty : "不可访问";
+    public string AvailabilityText => IsAvailable ? string.Empty : UiText.CheckResults_Unavailable;
 
 }

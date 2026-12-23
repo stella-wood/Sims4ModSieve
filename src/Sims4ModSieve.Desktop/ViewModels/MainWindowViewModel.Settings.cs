@@ -34,7 +34,7 @@ public sealed partial class MainWindowViewModel
     private string licenseText = string.Empty;
     private string? licenseDocument;
     private IReadOnlyList<DiagnosticLog> diagnosticLogs = [];
-    private string latestScanTiming = "尚无扫描计时";
+    private string latestScanTiming = UiText.ScanTiming_None;
     private DefaultFolderCandidate? defaultFolderCandidate;
 
     public sealed record DefaultFolderCandidate(string Kind, string Path);
@@ -83,9 +83,9 @@ public sealed partial class MainWindowViewModel
             RefreshApplicationLocationWarning();
         }
     }
-    public string TrayRootDisplay => TrayRoot ?? "未设置";
+    public string TrayRootDisplay => TrayRoot ?? UiText.Settings_NotSet;
     public bool HasTrayRoot => TrayRoot is not null;
-    public string TrayRootActionText => HasTrayRoot ? "更改" : "选择文件夹";
+    public string TrayRootActionText => HasTrayRoot ? UiText.Common_Change : UiText.Settings_ChooseFolder;
     public bool HasTrayRootAvailabilityWarning => HasTrayRoot && !trayAvailable;
     public string ApplicationLocationWarning => settingsSupport.GetApplicationLocationWarning(ModsRoot, TrayRoot,
         Sources.Concat(ConflictSources).Where(source => source.IsEnabled).Select(source => source.Path));
@@ -162,11 +162,11 @@ public sealed partial class MainWindowViewModel
     private async Task ObserveSettingChangeAsync(Task save)
     {
         try { await save; }
-        catch (Exception exception) { ReportUnexpectedError("设置未保存", exception); }
+        catch (Exception exception) { ReportUnexpectedError(UiText.Settings_NotSaved, exception); }
     }
 
     private AsyncRelayCommand SaveCommand(Func<Task> save) =>
-        new(() => PendingSettingChange = save(), exception => ReportUnexpectedError("设置未保存", exception), () => !IsBusy);
+        new(() => PendingSettingChange = save(), exception => ReportUnexpectedError(UiText.Settings_NotSaved, exception), () => !IsBusy);
 
     private async Task SaveConcurrencyAsync(DuplicateHashConcurrency value)
     {
@@ -189,14 +189,7 @@ public sealed partial class MainWindowViewModel
     public string DiagnosticsFeedback { get => diagnosticsFeedback; private set => SetProperty(ref diagnosticsFeedback, value); }
     public string AiFeedback { get => aiFeedback; private set => SetProperty(ref aiFeedback, value); }
     public bool IsAiPromptCopied { get => isAiPromptCopied; private set => SetProperty(ref isAiPromptCopied, value); }
-    public string AiPrompt => $"""
-        我电脑上装了 Sims 4 Mod Sieve（模拟人生 4 的 Mod 排查工具），安装目录是：
-        {settingsSupport.ApplicationDirectory}
-
-        请先阅读这个目录下的 AI-GUIDE.md（读不到就运行目录里的 Sims4ModSieve.Cli.exe guide），按里面的说明帮我排查 Mods。删除、禁用或移动任何文件前，先告诉我要动哪些，等我同意再执行。
-
-        我遇到的问题是：
-        """;
+    public string AiPrompt => string.Format(UiText.Settings_AiPrompt, settingsSupport.ApplicationDirectory).ReplaceLineEndings();
     public string AboutFeedback { get => aboutFeedback; private set => SetProperty(ref aboutFeedback, value); }
     public string CreditsFeedback { get => creditsFeedback; private set => SetProperty(ref creditsFeedback, value); }
     public string CacheSize { get => cacheSize; private set => SetProperty(ref cacheSize, value); }
@@ -215,7 +208,7 @@ public sealed partial class MainWindowViewModel
         }
     }
     public bool HasNoDiagnosticErrors => !diagnosticLogs.Any(log => log.HasContent || log.ReadFailed);
-    public string DiagnosticText => HasNoDiagnosticErrors ? "暂时没有错误记录" : settingsSupport.BuildDiagnosticText(diagnosticLogs);
+    public string DiagnosticText => HasNoDiagnosticErrors ? UiText.Settings_NoErrors : settingsSupport.BuildDiagnosticText(diagnosticLogs);
     public DefaultFolderCandidate? FolderCandidate => defaultFolderCandidate;
     public bool HasModsFolderCandidate => defaultFolderCandidate?.Kind == "Mods";
     public bool HasTrayFolderCandidate => defaultFolderCandidate?.Kind == "Tray";
@@ -246,8 +239,8 @@ public sealed partial class MainWindowViewModel
         {
             if (!IsBusy) SelectSettingsSection(section as string);
         }, _ => !IsBusy);
-        ChangeDefaultModsRootCommand = SaveCommand(() => ChooseFolderAsync("Mods", "选择默认 Mods 文件夹", ModsRoot));
-        ChangeTrayRootCommand = SaveCommand(() => ChooseFolderAsync("Tray", "选择 Tray 文件夹", TrayRoot));
+        ChangeDefaultModsRootCommand = SaveCommand(() => ChooseFolderAsync("Mods", UiText.Settings_ChooseDefaultModsFolder, ModsRoot));
+        ChangeTrayRootCommand = SaveCommand(() => ChooseFolderAsync("Tray", UiText.Settings_ChooseTrayFolder, TrayRoot));
         InitializeGameIndexSettings();
         ClearTrayRootCommand = SaveCommand(() => SaveFolderAsync("Tray", null));
         FindDefaultFolderCommand = new(kind =>
@@ -261,21 +254,21 @@ public sealed partial class MainWindowViewModel
         ClearCacheCommand = new(ClearCacheAsync, _ =>
         {
             CacheClearStatus = CacheClearState.Idle;
-            CacheFeedback = "未能完成清除缓存，请重试";
+            CacheFeedback = UiText.Settings_ClearCacheIncomplete;
         }, () => !IsBusy && scanCacheDirectory is not null);
-        RefreshDiagnosticsCommand = new(RefreshDiagnosticsAsync, _ => DiagnosticsFeedback = "无法读取诊断信息", () => !IsBusy);
+        RefreshDiagnosticsCommand = new(RefreshDiagnosticsAsync, _ => DiagnosticsFeedback = UiText.Settings_ReadDiagnosticsFailed, () => !IsBusy);
         CopyDiagnosticsCommand = new(async () =>
         {
             await RefreshDiagnosticsAsync();
             RunSettingsOperation(() => settingsSupport.CopyDiagnosticText(diagnosticLogs),
-                message => DiagnosticsFeedback = message, "诊断信息已复制", "无法复制，请重试");
-        }, _ => DiagnosticsFeedback = "无法复制，请重试", () => !IsBusy);
+                message => DiagnosticsFeedback = message, UiText.Settings_DiagnosticsCopied, UiText.Settings_CopyFailed);
+        }, _ => DiagnosticsFeedback = UiText.Settings_CopyFailed, () => !IsBusy);
         CopyScanTimingCommand = new AsyncRelayCommand(async () =>
         {
             LatestScanTiming = await settingsSupport.ReadLatestScanTimingAsync();
             RunSettingsOperation(() => settingsSupport.CopyScanTiming(ScanTimingText),
-                message => DiagnosticsFeedback = message, "扫描计时已复制", "无法复制，请重试");
-        }, _ => DiagnosticsFeedback = "无法复制，请重试", () => !IsBusy);
+                message => DiagnosticsFeedback = message, UiText.Settings_ScanTimingCopied, UiText.Settings_CopyFailed);
+        }, _ => DiagnosticsFeedback = UiText.Settings_CopyFailed, () => !IsBusy);
         var copyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         copyTimer.Tick += (_, _) =>
         {
@@ -286,20 +279,20 @@ public sealed partial class MainWindowViewModel
         {
             copyTimer.Stop();
             RunSettingsOperation(() => settingsSupport.CopyAiPrompt(AiPrompt),
-                message => AiFeedback = message, string.Empty, "无法复制，请重试");
+                message => AiFeedback = message, string.Empty, UiText.Settings_CopyFailed);
             IsAiPromptCopied = AiFeedback.Length == 0;
             if (IsAiPromptCopied) copyTimer.Start();
         });
         OpenAiFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.ApplicationDirectory),
-            message => AiFeedback = message, string.Empty, "无法打开文件夹"));
+            message => AiFeedback = message, string.Empty, UiText.Settings_OpenFolderFailed));
         OpenLogFolderCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenFolder(settingsSupport.LogDirectory),
-            message => DiagnosticsFeedback = message, string.Empty, "无法打开日志文件夹"));
+            message => DiagnosticsFeedback = message, string.Empty, UiText.Settings_OpenLogFolderFailed));
         OpenFeedbackCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenProjectPage(feedback: true),
-            message => DiagnosticsFeedback = message, string.Empty, "无法打开反馈页面"));
+            message => DiagnosticsFeedback = message, string.Empty, UiText.Settings_OpenFeedbackFailed));
         OpenProjectCommand = SettingsCommand(() => RunSettingsOperation(() => settingsSupport.OpenProjectPage(),
-            message => AboutFeedback = message, string.Empty, "无法打开项目主页"));
+            message => AboutFeedback = message, string.Empty, UiText.Settings_OpenProjectFailed));
         OpenAfdianCommand = SettingsCommand(() => RunSettingsOperation(settingsSupport.OpenAfdianPage,
-            message => CreditsFeedback = message, string.Empty, "无法打开爱发电页面"));
+            message => CreditsFeedback = message, string.Empty, UiText.Settings_OpenAfdianFailed));
         OpenLicenseCommand = new(document =>
         {
             if (IsBusy || document is not ("LICENSE" or "THIRD-PARTY-NOTICES.md")) return;
@@ -316,7 +309,7 @@ public sealed partial class MainWindowViewModel
                     licenseDocument = (string)document;
                 }
                 OnPropertyChanged(nameof(HasLicenseText));
-            }, message => AboutFeedback = message, string.Empty, "无法读取许可文件");
+            }, message => AboutFeedback = message, string.Empty, UiText.Settings_ReadLicenseFailed);
         }, _ => !IsBusy);
     }
 
@@ -352,7 +345,7 @@ public sealed partial class MainWindowViewModel
     private void RefreshCacheSize()
     {
         var size = scanCacheDirectory is { } directory ? SqliteSha256Cache.GetSize(directory) : null;
-        CacheSize = size is { } bytes ? DuplicateGroupViewModel.FormatBytes(bytes).Replace(" ", string.Empty) : "无法读取";
+        CacheSize = size is { } bytes ? DuplicateGroupViewModel.FormatBytes(bytes).Replace(" ", string.Empty) : UiText.Settings_CacheSizeUnavailable;
     }
 
     private async Task ClearCacheAsync()
@@ -361,7 +354,7 @@ public sealed partial class MainWindowViewModel
         IsBusy = true;
         try
         {
-            if (!fileActionDialogs.ConfirmFiles("清除缓存", "清除后下次扫描会慢一些，不影响任何 Mod 文件。"))
+            if (!fileActionDialogs.ConfirmFiles(UiText.Settings_ClearCache, UiText.Settings_ClearCacheConfirm))
                 return;
             CacheFeedback = string.Empty;
             CacheClearStatus = CacheClearState.Clearing;
@@ -370,7 +363,7 @@ public sealed partial class MainWindowViewModel
             await Task.WhenAll(clear, Task.Delay(240));
             cleared = await clear;
             if (!cleared)
-                CacheFeedback = $"未能清除缓存。缓存文件：{SqliteSha256Cache.DatabasePath(directory)}";
+                CacheFeedback = string.Format(UiText.Settings_ClearCacheFailed, SqliteSha256Cache.DatabasePath(directory));
         }
         finally
         {
@@ -397,7 +390,7 @@ public sealed partial class MainWindowViewModel
         var normalized = NormalizePathOrNull(path);
         if (path is not null && normalized is null)
         {
-            SetFolderFeedback(kind, "文件夹路径无效");
+            SetFolderFeedback(kind, UiText.Settings_InvalidFolderPath);
             return;
         }
         if (!await TrySaveFolderAsync(kind, normalized)) return;
@@ -409,7 +402,7 @@ public sealed partial class MainWindowViewModel
     {
         defaultFolderCandidate = settingsSupport.FindDefaultFolder(kind) is { } path ? new(kind, path) : null;
         NotifyFolderCandidate();
-        SetFolderFeedback(kind, defaultFolderCandidate is null ? "未找到默认目录" : string.Empty);
+        SetFolderFeedback(kind, defaultFolderCandidate is null ? UiText.Settings_DefaultFolderNotFound : string.Empty);
     });
 
     private async Task ApplyDefaultFolderCandidateAsync()
@@ -463,7 +456,7 @@ public sealed partial class MainWindowViewModel
     {
         SetFolderFeedback(kind, string.Empty);
         try { action(); }
-        catch (Exception) { SetFolderFeedback(kind, "无法完成文件夹操作，请检查目录是否可访问"); }
+        catch (Exception) { SetFolderFeedback(kind, UiText.Settings_FolderOperationFailed); }
     }
 
     private static void RunSettingsOperation(Action action, Action<string> feedback, string success, string failure)

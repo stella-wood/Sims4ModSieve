@@ -93,13 +93,13 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <TextBlock x:Name="Title" Grid.ColumnSpan="2" Text="{Binding Title}" FontSize="11" FontWeight="Normal" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" ToolTip="{Binding Tooltip}" />
-                <Button x:Name="ConflictScanLinkTarget" Grid.Row="1" Grid.ColumnSpan="2" Content="改为扫描真实位置" HorizontalAlignment="Left" Margin="0,4,0,0"
+                <Button x:Name="ConflictScanLinkTarget" Grid.Row="1" Grid.ColumnSpan="2" Content="{x:Static local:UiText.Conflict_ScanRealLocation}" HorizontalAlignment="Left" Margin="0,4,0,0"
                         Style="{StaticResource EntranceActionStyle}" FontSize="11" ToolTip="{Binding LinkTarget}"
                         Command="{Binding DataContext.ScanLinkTargetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding LinkTarget}"
                         Visibility="{Binding ShowScanLinkTarget, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <Button x:Name="DuplicateNavigation" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="{StaticResource AccentLightBrush}" FontSize="11"
                         Command="{Binding DataContext.OpenConflictDuplicatesCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding DuplicateLink}">
-                    <TextBlock Text="去重复检测一键处理 →" TextDecorations="Underline" />
+                    <TextBlock Text="{x:Static local:UiText.Conflict_GoToDuplicateCheck}" TextDecorations="Underline" />
                 </Button>
             </Grid>
             <DataTemplate.Triggers>
@@ -160,19 +160,19 @@
             </Grid>
             <DataTemplate.Triggers><DataTrigger Binding="{Binding Kind}" Value="TechnicalHeader">
                 <Setter TargetName="TableRow" Property="Height" Value="{Binding TechnicalTable.HeaderHeight, Mode=OneWay}" />
-                <Setter TargetName="Identifier" Property="Text" Value="TGI／模块" />
+                <Setter TargetName="Identifier" Property="Text" Value="{x:Static local:UiText.Conflict_IdentifierHeader}" />
             </DataTrigger></DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictTechnicalListHeaderTemplate">
             <StackPanel Margin="26,16,0,8" TextBlock.FontSize="10" TextBlock.Foreground="{StaticResource MutedBrush}" TextBlock.FontWeight="Normal">
                 <TextBlock x:Name="IdentifierLabel" Text="TGI" />
                 <TextBlock Text="{Binding TechnicalEntry.Identifier}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                <TextBlock Margin="0,6,0,18" Text="{Binding TechnicalEntry.VisibleTypeLabel, StringFormat='种类  {0}'}"
+                <TextBlock Margin="0,6,0,18" Text="{Binding TechnicalEntry.VisibleTypeLabel, StringFormat={x:Static local:UiText.Conflict_TypeValue}}"
                            ToolTip="{Binding TechnicalEntry.TypeTooltip}" />
                 <ItemsControl ItemsSource="{Binding TechnicalEntry.RelatedGroups}" ItemTemplate="{StaticResource ConflictTechnicalRelatedLinkTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
-                <Grid><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="80" /></Grid.ColumnDefinitions><TextBlock Text="文件" /><TextBlock Grid.Column="1" Text="资源版本" TextAlignment="Center" /></Grid>
+                <Grid><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="80" /></Grid.ColumnDefinitions><TextBlock Text="{x:Static local:UiText.Conflict_ColumnFile}" /><TextBlock Grid.Column="1" Text="{x:Static local:UiText.Conflict_ColumnResourceVersion}" TextAlignment="Center" /></Grid>
             </StackPanel>
-            <DataTemplate.Triggers><DataTrigger Binding="{Binding TechnicalEntry.TypeName}" Value="脚本模块"><Setter TargetName="IdentifierLabel" Property="Text" Value="模块" /></DataTrigger></DataTemplate.Triggers>
+            <DataTemplate.Triggers><DataTrigger Binding="{Binding TechnicalEntry.TypeName}" Value="{x:Static local:UiText.Conflict_ScriptModule}"><Setter TargetName="IdentifierLabel" Property="Text" Value="{x:Static local:UiText.Conflict_Module}" /></DataTrigger></DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="ConflictTechnicalListFileTemplate">
             <Grid x:Name="ListFile" Margin="26,0,0,8" TextBlock.FontSize="10" TextBlock.Foreground="{StaticResource MutedBrush}" TextBlock.FontWeight="Normal">
@@ -189,7 +189,7 @@
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
                 <Grid Background="#F0F0F0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /></Grid.ColumnDefinitions>
-                    <RepeatButton x:Name="LeftArrow" Focusable="False" AutomationProperties.Name="向左滚动文件列" Command="{x:Static ScrollBar.LineLeftCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+                    <RepeatButton x:Name="LeftArrow" Focusable="False" AutomationProperties.Name="{x:Static local:UiText.Conflict_ScrollFilesLeft}" Command="{x:Static ScrollBar.LineLeftCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
                         <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M4,0 L1,3 L4,6" Stroke="{StaticResource SubtleBrush}" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
                     </RepeatButton>
                     <Track x:Name="PART_Track" Grid.Column="1" Orientation="Horizontal" IsDirectionReversed="False" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" ViewportSize="{TemplateBinding ViewportSize}" Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
@@ -197,7 +197,7 @@
                         <Track.Thumb><Thumb x:Name="ScrollThumb" Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#CCCCCC" /></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
                         <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
                     </Track>
-                    <RepeatButton x:Name="RightArrow" Grid.Column="2" Focusable="False" AutomationProperties.Name="向右滚动文件列" Command="{x:Static ScrollBar.LineRightCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+                    <RepeatButton x:Name="RightArrow" Grid.Column="2" Focusable="False" AutomationProperties.Name="{x:Static local:UiText.Conflict_ScrollFilesRight}" Command="{x:Static ScrollBar.LineRightCommand}" CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
                         <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Path Data="M1,0 L4,3 L1,6" Stroke="{StaticResource SubtleBrush}" StrokeThickness="1.2" Width="5" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" /></Border></ControlTemplate></RepeatButton.Template>
                     </RepeatButton>
                 </Grid>
@@ -205,7 +205,7 @@
         </Style>
         <DataTemplate x:Key="ConflictTechnicalScrollTemplate"><Border Height="1" Margin="26,8,0,8" /></DataTemplate>
         <DataTemplate x:Key="ConflictCopyTemplate">
-            <Button Content="复制详情" Style="{StaticResource ConflictTechnicalButtonStyle}" Margin="26,4,0,6" HorizontalAlignment="Right"
+            <Button Content="{x:Static local:UiText.Conflict_CopyDetails}" Style="{StaticResource ConflictTechnicalButtonStyle}" Margin="26,4,0,6" HorizontalAlignment="Right"
                     Command="{Binding DataContext.CopyConflictDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
         </DataTemplate>
         <DataTemplate x:Key="ConflictReferenceTemplate">
@@ -251,7 +251,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
             <Grid HorizontalAlignment="Left" Width="{Binding ViewportWidth, ElementName=ConflictOverviewViewport}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="0.75*" /><ColumnDefinition Style="{StaticResource ConflictOverviewMainColumnStyle}" /><ColumnDefinition Style="{StaticResource ConflictOverviewRightColumnStyle}" /></Grid.ColumnDefinitions>
-                <TextBlock x:Name="ConflictOverviewTitle" Grid.Column="1" Text="Mod 冲突检测" FontSize="35" Style="{StaticResource DisplayTextStyle}" />
+                <TextBlock x:Name="ConflictOverviewTitle" Grid.Column="1" Text="{x:Static local:UiText.Conflict_Title}" FontSize="35" Style="{StaticResource DisplayTextStyle}" />
             </Grid>
             <ScrollViewer x:Name="ConflictOverviewViewport" Grid.Row="1" Margin="0,26,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
                 <ScrollViewer.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource PageVerticalScrollBarStyle}" /></ScrollViewer.Resources>
@@ -265,8 +265,8 @@
                         <Grid.RowDefinitions><RowDefinition Height="0.32*" /><RowDefinition Height="0.49*" /><RowDefinition Height="0.19*" /></Grid.RowDefinitions>
                         <Border VerticalAlignment="Top" Width="46" Height="46" CornerRadius="6" Background="{StaticResource AccentSoftBrush}" HorizontalAlignment="Left"><Path Data="M2,12 L7,3 L13,12 L18,3 L23,12" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.8" Width="27" Height="27" Stretch="Uniform" IsHitTestVisible="False" /></Border>
                         <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                            <TextBlock Text="基础排查" FontSize="22" FontWeight="Normal" />
-                            <TextBlock Margin="0,8,0,0" Text="比较资源覆盖与脚本模块，查看内容差异" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
+                            <TextBlock Text="{x:Static local:UiText.Conflict_BasicCheck}" FontSize="22" FontWeight="Normal" />
+                            <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Conflict_BasicCheckDescription}" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
                         <Button Grid.Row="2" VerticalAlignment="Bottom" Command="{Binding OpenConflictSectionCommand}" CommandParameter="basic" Style="{StaticResource ConflictOverviewActionStyle}" />
                     </Grid>
@@ -276,10 +276,10 @@
                         <Grid.RowDefinitions><RowDefinition Height="0.32*" /><RowDefinition Height="0.49*" /><RowDefinition Height="0.19*" /></Grid.RowDefinitions>
                         <Border VerticalAlignment="Top" Width="46" Height="46" CornerRadius="6" Background="{StaticResource AccentSoftBrush}" HorizontalAlignment="Left"><Path Data="M4,2 L20,2 L20,22 L4,22 Z M7,8 L17,8 M7,12 L17,12 M7,16 L14,16" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" Width="27" Height="27" Stretch="Uniform" IsHitTestVisible="False" /></Border>
                         <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                            <TextBlock Text="报错日志分析" FontSize="22" FontWeight="Normal" />
-                            <TextBlock Margin="0,8,0,0" Text="从报错日志中整理线索，缩小排查范围" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
+                            <TextBlock Text="{x:Static local:UiText.Conflict_LogAnalysis}" FontSize="22" FontWeight="Normal" />
+                            <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Conflict_LogAnalysisDescription}" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="暂未开放" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="{x:Static local:UiText.Conflict_NotAvailableYet}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">
@@ -287,10 +287,10 @@
                         <Grid.RowDefinitions><RowDefinition Height="0.32*" /><RowDefinition Height="0.49*" /><RowDefinition Height="0.19*" /></Grid.RowDefinitions>
                         <Border VerticalAlignment="Top" Width="46" Height="46" CornerRadius="6" Background="{StaticResource AccentSoftBrush}" HorizontalAlignment="Left"><Path Data="M12,2 L22,6 L20,17 L12,23 L4,17 L2,6 Z M7,12 L11,16 L17,8" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" Width="27" Height="27" Stretch="Uniform" IsHitTestVisible="False" /></Border>
                         <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                            <TextBlock Text="健康性检查" FontSize="22" FontWeight="Normal" />
-                            <TextBlock Margin="0,8,0,0" Text="检查文件结构、读取状态与未完成项" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
+                            <TextBlock Text="{x:Static local:UiText.Settings_HealthCheck}" FontSize="22" FontWeight="Normal" />
+                            <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Conflict_HealthCheckDescription}" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <Button Grid.Row="2" VerticalAlignment="Bottom" Command="{Binding OpenConflictSectionCommand}" CommandParameter="health" Style="{StaticResource ConflictOverviewActionStyle}" AutomationProperties.Name="进入健康性检查" />
+                        <Button Grid.Row="2" VerticalAlignment="Bottom" Command="{Binding OpenConflictSectionCommand}" CommandParameter="health" Style="{StaticResource ConflictOverviewActionStyle}" AutomationProperties.Name="{x:Static local:UiText.Conflict_OpenHealthCheck}" />
                     </Grid>
                 </Border>
                 <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource CardStyle}" BorderThickness="0" Padding="20" MinHeight="200" Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource MultiplyConverter}, ConverterParameter=0.547}">
@@ -298,10 +298,10 @@
                         <Grid.RowDefinitions><RowDefinition Height="0.32*" /><RowDefinition Height="0.49*" /><RowDefinition Height="0.19*" /></Grid.RowDefinitions>
                         <Border VerticalAlignment="Top" Width="46" Height="46" CornerRadius="6" Background="{StaticResource AccentSoftBrush}" HorizontalAlignment="Left"><Path Data="M12,2 L12,8 M12,8 L4,13 M12,8 L20,13 M4,13 L4,22 M20,13 L20,22" Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6" Width="27" Height="27" Stretch="Uniform" IsHitTestVisible="False" /></Border>
                         <StackPanel Grid.Row="1" VerticalAlignment="Top">
-                            <TextBlock Text="二分排查" FontSize="22" FontWeight="Normal" />
-                            <TextBlock Margin="0,8,0,0" Text="分批试运行，根据反馈逐步缩小范围" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
+                            <TextBlock Text="{x:Static local:UiText.Conflict_BinarySearch}" FontSize="22" FontWeight="Normal" />
+                            <TextBlock Margin="0,8,0,0" Text="{x:Static local:UiText.Conflict_BinarySearchDescription}" FontSize="14" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" LineHeight="22" />
                         </StackPanel>
-                        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="暂未开放" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="{x:Static local:UiText.Conflict_NotAvailableYet}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
                     </Grid>
                 </Border>
             </Grid>
@@ -309,16 +309,16 @@
             </ScrollViewer>
         </Grid>
         <StackPanel Margin="28,18" Visibility="{Binding IsConflictUnavailable, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Button Content="← 返回冲突检测" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
+            <Button Content="{x:Static local:UiText.Conflict_BackToConflicts}" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
             <TextBlock Margin="0,28,0,12" Text="{Binding ConflictUnavailableTitle}" FontSize="23" FontWeight="Normal" />
-            <Border Style="{StaticResource CardStyle}"><TextBlock Text="尚未开放" Foreground="{StaticResource MutedBrush}" /></Border>
+            <Border Style="{StaticResource CardStyle}"><TextBlock Text="{x:Static local:UiText.Conflict_SectionNotOpen}" Foreground="{StaticResource MutedBrush}" /></Border>
         </StackPanel>
         <local:HealthPage Visibility="{Binding IsConflictHealth, Converter={StaticResource BooleanToVisibilityConverter}}" />
         <Grid Margin="28,18,28,28" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="31*" MinWidth="300" MaxWidth="346.6666666666667" /><ColumnDefinition Width="16" /><ColumnDefinition Width="69*" /></Grid.ColumnDefinitions>
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="24" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Button Content="← 返回冲突检测" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
+                <Button Content="{x:Static local:UiText.Conflict_BackToConflicts}" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
                 <local:CheckScopeCard Grid.Row="2" RootPath="{Binding ModsRootDisplay}" RootWarning="{Binding HasModsRootAvailabilityWarning}" RootActionText="{Binding ModsRootActionText}"
                     Sources="{Binding ConflictSources}" CanEditSources="{Binding CanEditSources}" ChangeRootCommand="{Binding ChangeModsRootCommand}" AddCommand="{Binding AddSourceCommand}" RemoveCommand="{Binding RemoveSourceCommand}">
                     <local:CheckScopeCard.Footer>
@@ -329,8 +329,8 @@
                                 <TextBlock x:Name="ConflictProgressText" Text="{Binding ConflictWorkProgressText}" Margin="8,0,0,0" Style="{StaticResource SectionTitleTextStyle}" />
                             </StackPanel>
                             <TextBlock Text="{Binding ConflictWorkPhase}" Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" />
-                            <Button Margin="0,14,0,0" Content="开始扫描" Command="{Binding StartConflictWorkScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <Button Margin="0,14,0,0" Content="取消扫描" Command="{Binding CancelConflictWorkScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Button Margin="0,14,0,0" Content="{x:Static local:UiText.Conflict_StartScan}" Command="{Binding StartConflictWorkScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Button Margin="0,14,0,0" Content="{x:Static local:UiText.Conflict_CancelScan}" Command="{Binding CancelConflictWorkScanCommand}" Style="{StaticResource SecondaryButtonStyle}" Visibility="{Binding IsConflictWorkScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
                     </local:CheckScopeCard.Footer>
                 </local:CheckScopeCard>
@@ -339,7 +339,7 @@
                 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid Margin="20,16,10,3.48">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="扫描结果" FontSize="18" FontWeight="Normal" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static local:UiText.Conflict_ScanResults}" FontSize="18" FontWeight="Normal" VerticalAlignment="Center" />
                         <local:ResultPathSearch x:Name="ConflictPathSearch" Grid.Column="1" Compact="True" Query="{Binding ConflictPathQuery}"
                                                 IsEnabled="{Binding IsConflictComplete}" ResultSurface="{Binding ElementName=TechnicalViewport}" />
                         <ToggleButton x:Name="ConflictMultiSelectButton"
@@ -354,19 +354,19 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" IsEnabled="{Binding IsConflictNotScanning}">
-                            <Button x:Name="ConflictAllFilter" Content="全部" Tag="{Binding IsAllFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="all" Style="{StaticResource ConflictAllFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="全部" />
-                            <Button x:Name="ConflictNeedsReviewFilter" Tag="{Binding IsDifferentFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="different" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="异常">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource AbnormalBrush}" Margin="0,0,6,0" /><TextBlock Text="异常" /></StackPanel>
+                            <Button x:Name="ConflictAllFilter" Content="{x:Static local:UiText.Conflict_All}" Tag="{Binding IsAllFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="all" Style="{StaticResource ConflictAllFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="{x:Static local:UiText.Conflict_All}" />
+                            <Button x:Name="ConflictNeedsReviewFilter" Tag="{Binding IsDifferentFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="different" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="{x:Static local:UiText.Conflict_StateAbnormal}">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource AbnormalBrush}" Margin="0,0,6,0" /><TextBlock Text="{x:Static local:UiText.Conflict_StateAbnormal}" /></StackPanel>
                             </Button>
-                            <Button x:Name="ConflictCanOrganizeFilter" Tag="{Binding IsSameFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="same" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="有隐患">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource RiskBrush}" Margin="0,0,6,0" /><TextBlock Text="有隐患" /></StackPanel>
+                            <Button x:Name="ConflictCanOrganizeFilter" Tag="{Binding IsSameFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="same" Style="{StaticResource ConflictQuickFilterStyle}" Margin="0,0,8,0" AutomationProperties.Name="{x:Static local:UiText.Conflict_StateRisk}">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource RiskBrush}" Margin="0,0,6,0" /><TextBlock Text="{x:Static local:UiText.Conflict_StateRisk}" /></StackPanel>
                             </Button>
-                            <Button x:Name="ConflictIncompleteFilter" Tag="{Binding IsIncompleteFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="incomplete" Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="未分析">
-                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource IncompleteBrush}" Margin="0,0,6,0" /><TextBlock Text="未分析" /></StackPanel>
+                            <Button x:Name="ConflictIncompleteFilter" Tag="{Binding IsIncompleteFilterSelected}" Click="QuickStatusTab_Click" CommandParameter="incomplete" Style="{StaticResource ConflictQuickFilterStyle}" AutomationProperties.Name="{x:Static local:UiText.Conflict_StateNotAnalyzed}">
+                                <StackPanel Orientation="Horizontal"><Ellipse Width="10" Height="10" Fill="{StaticResource IncompleteBrush}" Margin="0,0,6,0" /><TextBlock Text="{x:Static local:UiText.Conflict_StateNotAnalyzed}" /></StackPanel>
                             </Button>
                         </StackPanel>
                         <ToggleButton x:Name="ConflictFilterButton" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource ConflictFilterButtonStyle}"
-                                      IsEnabled="{Binding IsConflictNotScanning}" ToolTip="筛选结果" AutomationProperties.Name="筛选结果">
+                                      IsEnabled="{Binding IsConflictNotScanning}" ToolTip="{x:Static local:UiText.Conflict_FilterResults}" AutomationProperties.Name="{x:Static local:UiText.Conflict_FilterResults}">
                             <Grid Width="16" Height="16" IsHitTestVisible="False">
                                 <Path Data="M1,2 L15,2 L10,8 L10,14 L6,12 L6,8 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" StrokeThickness="1.3" StrokeLineJoin="Round" />
                                 <Ellipse Width="4" Height="4" Fill="{StaticResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -381,25 +381,25 @@
                                     <Grid x:Name="ConflictStatusChoices">
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="72" /><ColumnDefinition Width="72" /><ColumnDefinition Width="Auto" SharedSizeGroup="ConflictFilterLastColumn" /></Grid.ColumnDefinitions>
-                                        <CheckBox Content="全部" IsChecked="{Binding IncludeAllConflictStates}" Margin="0,4,0,4" HorizontalAlignment="Left" AutomationProperties.Name="全部状态" />
-                                        <CheckBox Grid.Column="1" Content="异常" IsChecked="{Binding IncludeConflictNeedsReview}" Margin="0,4,0,4" HorizontalAlignment="Left" />
-                                        <CheckBox Grid.Column="2" Content="有隐患" IsChecked="{Binding IncludeConflictCanOrganize}" Margin="0,4,0,4" HorizontalAlignment="Left" />
-                                        <CheckBox Grid.Row="1" Content="未分析" IsChecked="{Binding IncludeConflictIncomplete}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Content="{x:Static local:UiText.Conflict_All}" IsChecked="{Binding IncludeAllConflictStates}" Margin="0,4,0,4" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Conflict_AllStates}" />
+                                        <CheckBox Grid.Column="1" Content="{x:Static local:UiText.Conflict_StateAbnormal}" IsChecked="{Binding IncludeConflictNeedsReview}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Grid.Column="2" Content="{x:Static local:UiText.Conflict_StateRisk}" IsChecked="{Binding IncludeConflictCanOrganize}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Grid.Row="1" Content="{x:Static local:UiText.Conflict_StateNotAnalyzed}" IsChecked="{Binding IncludeConflictIncomplete}" Margin="0,4,0,4" HorizontalAlignment="Left" />
                                     </Grid>
                                     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,4" />
                                     <Grid x:Name="ConflictTypeChoices">
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="72" /><ColumnDefinition Width="Auto" MinWidth="72" /><ColumnDefinition Width="Auto" SharedSizeGroup="ConflictFilterLastColumn" /></Grid.ColumnDefinitions>
-                                        <CheckBox Content="全部" IsChecked="{Binding IncludeAllConflictTypes}" Margin="0,4,0,4" HorizontalAlignment="Left" AutomationProperties.Name="全部类型" />
-                                        <CheckBox Grid.Column="1" Content="资源覆盖冲突" IsChecked="{Binding IncludeConflictOverrides}" Margin="0,4,0,4" HorizontalAlignment="Left" />
-                                        <CheckBox Grid.Column="2" Content="脚本冲突" IsChecked="{Binding IncludeConflictScriptConflicts}" Margin="0,4,0,4" HorizontalAlignment="Left" />
-                                        <CheckBox Grid.Row="1" Content="合集包含" IsChecked="{Binding IncludeConflictCollections}" Margin="0,4,0,4" /><CheckBox Grid.Row="1" Grid.Column="1" Content="疑似同一 mod" IsChecked="{Binding IncludeConflictSuspected}" Margin="0,4,0,4" /><CheckBox Grid.Row="1" Grid.Column="2" Content="重复文件" IsChecked="{Binding IncludeConflictDuplicates}" Margin="0,4,0,4" />
-                                        <CheckBox Grid.Row="2" Grid.ColumnSpan="3" Content="重复模块（脚本）" IsChecked="{Binding IncludeConflictScriptDuplicates}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Content="{x:Static local:UiText.Conflict_All}" IsChecked="{Binding IncludeAllConflictTypes}" Margin="0,4,0,4" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Conflict_AllTypes}" />
+                                        <CheckBox Grid.Column="1" Content="{x:Static local:UiText.Conflict_TypeResourceOverride}" IsChecked="{Binding IncludeConflictOverrides}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Grid.Column="2" Content="{x:Static local:UiText.Conflict_TypeScriptConflict}" IsChecked="{Binding IncludeConflictScriptConflicts}" Margin="0,4,0,4" HorizontalAlignment="Left" />
+                                        <CheckBox Grid.Row="1" Content="{x:Static local:UiText.Conflict_TypeCollection}" IsChecked="{Binding IncludeConflictCollections}" Margin="0,4,0,4" /><CheckBox Grid.Row="1" Grid.Column="1" Content="{x:Static local:UiText.Conflict_TypeSuspectedSameMod}" IsChecked="{Binding IncludeConflictSuspected}" Margin="0,4,0,4" /><CheckBox Grid.Row="1" Grid.Column="2" Content="{x:Static local:UiText.Conflict_TypeDuplicateFiles}" IsChecked="{Binding IncludeConflictDuplicates}" Margin="0,4,0,4" />
+                                        <CheckBox Grid.Row="2" Grid.ColumnSpan="3" Content="{x:Static local:UiText.Conflict_TypeScriptDuplicate}" IsChecked="{Binding IncludeConflictScriptDuplicates}" Margin="0,4,0,4" HorizontalAlignment="Left" />
                                     </Grid>
                                     <Border x:Name="ConflictIgnoredSeparator" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,4" />
                                     <StackPanel Orientation="Horizontal">
-                                        <CheckBox Content="显示已忽略" IsChecked="{Binding ShowIgnoredConflicts}" Margin="0,4,16,4" />
-                                        <CheckBox x:Name="ShowSelectedConflictsChoice" Content="显示已勾选" IsChecked="{Binding ShowSelectedConflicts}" Margin="0,4,0,4" />
+                                        <CheckBox Content="{x:Static local:UiText.Conflict_ShowIgnored}" IsChecked="{Binding ShowIgnoredConflicts}" Margin="0,4,16,4" />
+                                        <CheckBox x:Name="ShowSelectedConflictsChoice" Content="{x:Static local:UiText.Conflict_ShowSelected}" IsChecked="{Binding ShowSelectedConflicts}" Margin="0,4,0,4" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -440,9 +440,9 @@
                                 <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00FFFFFF" Offset="0" /><GradientStop Color="#EEFFFFFF" Offset="0.6" /><GradientStop Color="#F8FFFFFF" Offset="1" /></LinearGradientBrush></Border.Background>
                                 <ScrollBar x:Name="TechnicalTableScrollBar" Orientation="Horizontal" Style="{StaticResource ConflictTechnicalScrollBarStyle}" VerticalAlignment="Bottom" Margin="0,0,0,6" Minimum="0"
                                            MouseEnter="TechnicalTableScrollBar_MouseOverChanged" MouseLeave="TechnicalTableScrollBar_MouseOverChanged" IsMouseCaptureWithinChanged="TechnicalTableScrollBar_IsMouseCaptureWithinChanged"
-                                           Maximum="{Binding ScrollableWidth, Mode=OneWay}" ViewportSize="{Binding ViewportWidth, Mode=OneWay}" Value="{Binding HorizontalOffset, Mode=TwoWay}" AutomationProperties.Name="横向滚动技术详情" />
+                                           Maximum="{Binding ScrollableWidth, Mode=OneWay}" ViewportSize="{Binding ViewportWidth, Mode=OneWay}" Value="{Binding HorizontalOffset, Mode=TwoWay}" AutomationProperties.Name="{x:Static local:UiText.Conflict_ScrollTechnicalDetails}" />
                             </Border>
-                            <Button x:Name="FloatingTechnicalCollapse" Content="收起" Style="{StaticResource ConflictTechnicalButtonStyle}" Background="{StaticResource SurfaceBrush}" Visibility="Collapsed" Click="FloatingTechnicalCollapse_Click" PreviewMouseWheel="TechnicalOverlay_PreviewMouseWheel" AutomationProperties.Name="收起技术详情">
+                            <Button x:Name="FloatingTechnicalCollapse" Content="{x:Static local:UiText.Conflict_Collapse}" Style="{StaticResource ConflictTechnicalButtonStyle}" Background="{StaticResource SurfaceBrush}" Visibility="Collapsed" Click="FloatingTechnicalCollapse_Click" PreviewMouseWheel="TechnicalOverlay_PreviewMouseWheel" AutomationProperties.Name="{x:Static local:UiText.Conflict_CollapseTechnicalDetails}">
                                 <Button.Template><ControlTemplate TargetType="Button">
                                     <Grid>
                                         <Border Background="{StaticResource SurfaceBrush}" IsHitTestVisible="False">
@@ -470,16 +470,16 @@
                                         </Grid>
                                     </Viewbox>
                                 </Button>
-                                <TextBlock Text="没查出冲突不代表没有冲突" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{StaticResource WarningTextBrush}" FontSize="11" />
+                                <TextBlock Text="{x:Static local:UiText.Conflict_NoConflictWarning}" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding ShowConflictWarning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{StaticResource WarningTextBrush}" FontSize="11" />
                                 <TextBlock x:Name="ConflictSelectionNote" Text="{Binding ConflictSelectionText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}"
                                            Visibility="{Binding IsConflictMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <TextBlock Text="{Binding ConflictFileActionStatusText}" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource DataTextStyle}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
                                 <Button x:Name="ConflictFileManagementLink" Command="{Binding OpenSettingsCommand}" CommandParameter="files"
                                     Visibility="{Binding ShowConflictFileManagementLink, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     Style="{StaticResource EntranceActionStyle}" Padding="0" Foreground="{StaticResource AccentLightBrush}" FontSize="10" VerticalAlignment="Center">
-                                    <TextBlock Text="去设置处理 →" TextDecorations="Underline" />
+                                    <TextBlock Text="{x:Static local:UiText.Conflict_GoToSettings}" TextDecorations="Underline" />
                                 </Button>
-                                <Button x:Name="UndoConflictDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="8,0,0,0" Padding="4,2" Visibility="{Binding CanUndoConflictDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button x:Name="UndoConflictDeleteButton" Content="{x:Static local:UiText.Conflict_Undo}" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}" Margin="8,0,0,0" Padding="4,2" Visibility="{Binding CanUndoConflictDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </WrapPanel>
                     </local:CheckSelectionBar>
                 </Grid>

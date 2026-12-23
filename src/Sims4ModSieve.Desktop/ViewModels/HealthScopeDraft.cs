@@ -21,14 +21,14 @@ internal sealed class HealthScopeSource(string kind, string? path, bool enabled)
             OnPropertiesChanged(nameof(Name), nameof(DisplayPath), nameof(AvailabilityText), nameof(HasAvailabilityWarning), nameof(CanRemove));
         }
     }
-    public string DisplayPath => Path ?? "未设置";
+    public string DisplayPath => Path ?? UiText.Health_PathNotSet;
     public bool IsEnabled { get => enabled; set => SetProperty(ref enabled, value); }
     public string Name => IsFixed ? Kind : GetFolderDisplayName(Path, Kind);
     public bool IsFixed => Kind is "Mods" or "Tray";
     public bool CanToggle => !IsFixed;
     public bool HasAvailabilityWarning => AvailabilityText.Length > 0;
     public bool CanRemove => !IsFixed && Path is not null;
-    public string AvailabilityText => Path is not null && !Directory.Exists(Path) ? "不可访问" : "";
+    public string AvailabilityText => Path is not null && !Directory.Exists(Path) ? UiText.Health_PathUnavailable : "";
 
     private static string GetFolderDisplayName(string? folderPath, string fallback)
     {
@@ -56,7 +56,7 @@ internal sealed class HealthScopeDraft : ObservableObject
         ChangePathCommand = new(value =>
         {
             if (value is not HealthScopeSource source) return;
-            var path = picker.PickFolder("选择" + source.Kind, source.Path);
+            var path = picker.PickFolder(string.Format(UiText.Health_ChooseNamedFolder, source.Kind), source.Path);
             if (path is not null)
             {
                 source.Path = path;
@@ -66,14 +66,14 @@ internal sealed class HealthScopeDraft : ObservableObject
         ChangeRootCommand = new(_ => ChangePathCommand.Execute(Sources[0]));
         AddCommand = new(_ =>
         {
-            var path = picker.PickFolder("选择要检查的文件夹", Sources[0].Path);
+            var path = picker.PickFolder(UiText.Health_ChooseFolderToCheck, Sources[0].Path);
             if (path is not null && !Sources.Any(source => StringComparer.OrdinalIgnoreCase.Equals(source.Path, path)))
-                Sources.Add(new("其他文件夹", path, true));
+                Sources.Add(new(UiText.Health_OtherFolder, path, true));
         });
         RemoveCommand = new(value =>
         {
             if (value is not HealthScopeSource { CanRemove: true } source) return;
-            if (source.Kind == "其他文件夹") Sources.Remove(source);
+            if (source.Kind == UiText.Health_OtherFolder) Sources.Remove(source);
             else { source.Path = null; source.IsEnabled = false; }
         });
     }

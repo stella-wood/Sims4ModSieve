@@ -144,7 +144,7 @@ public class CheckFileRow : Control
     public bool IsSelectionEnabled { get => (bool)GetValue(IsSelectionEnabledProperty); set => SetValue(IsSelectionEnabledProperty, value); }
 
     public static readonly DependencyProperty DeleteTooltipProperty = DependencyProperty.Register(
-        nameof(DeleteTooltip), typeof(string), typeof(CheckFileRow), new PropertyMetadata("删除到回收站"));
+        nameof(DeleteTooltip), typeof(string), typeof(CheckFileRow), new PropertyMetadata(UiText.CheckResults_DeleteToRecycleBin));
     public string DeleteTooltip { get => (string)GetValue(DeleteTooltipProperty); set => SetValue(DeleteTooltipProperty, value); }
 
     public event RoutedEventHandler? SelectionClick;

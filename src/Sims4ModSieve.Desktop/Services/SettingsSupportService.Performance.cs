@@ -34,7 +34,7 @@ public sealed partial class SettingsSupportService
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                latestScanTiming += "\n计时日志写入失败，本次汇总仍可复制";
+                latestScanTiming += UiText.ScanTiming_LogWriteFailed;
             }
             return latestScanTiming;
         }
@@ -54,15 +54,15 @@ public sealed partial class SettingsSupportService
             var buffer = new char[MaximumLogCharacters + 1];
             var count = await reader.ReadBlockAsync(buffer.AsMemory());
             var text = RedactDiagnosticPaths(new string(buffer, 0, Math.Min(count, MaximumLogCharacters)));
-            return count > MaximumLogCharacters ? text + "\n（计时汇总过长，仅显示／复制前 65536 个字符）" : text;
+            return count > MaximumLogCharacters ? text + UiText.ScanTiming_Truncated : text;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return "尚无扫描计时";
+            return UiText.ScanTiming_None;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return "无法读取扫描计时";
+            return UiText.ScanTiming_ReadFailed;
         }
     }
 

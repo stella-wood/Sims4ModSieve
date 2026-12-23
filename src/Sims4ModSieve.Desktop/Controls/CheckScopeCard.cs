@@ -16,7 +16,7 @@ public class CheckScopeCard : Control
     public bool RootWarning { get => (bool)GetValue(RootWarningProperty); set => SetValue(RootWarningProperty, value); }
 
     public static readonly DependencyProperty RootActionTextProperty = DependencyProperty.Register(
-        nameof(RootActionText), typeof(string), typeof(CheckScopeCard), new PropertyMetadata("更改"));
+        nameof(RootActionText), typeof(string), typeof(CheckScopeCard), new PropertyMetadata(UiText.Common_Change));
     public string RootActionText { get => (string)GetValue(RootActionTextProperty); set => SetValue(RootActionTextProperty, value); }
 
     public static readonly DependencyProperty SourcesProperty = DependencyProperty.Register(

@@ -63,7 +63,7 @@ public sealed partial class MainWindowViewModel
         RefreshConflictFilterChoices();
         if (IsConflictComplete) QueueConflictRowsRefresh();
     }
-    private string conflictStatus = "尚未扫描";
+    private string conflictStatus = UiText.Conflict_NotScanned;
     private string conflictPhase = string.Empty;
     private string conflictRunState = "initial";
     private int conflictCompleted;
@@ -87,8 +87,8 @@ public sealed partial class MainWindowViewModel
     public bool IsConflictUnavailable => IsConflictVisible && conflictSection is "logs" or "bisect";
     public string ConflictUnavailableTitle => conflictSection switch
     {
-        "logs" => "报错日志分析",
-        _ => "二分排查",
+        "logs" => UiText.Conflict_LogAnalysis,
+        _ => UiText.Conflict_BinarySearch,
     };
     public string ConflictView => conflictView;
     public string ConflictFilter => conflictFilter;
@@ -121,7 +121,7 @@ public sealed partial class MainWindowViewModel
     public bool IsIncompleteFilterSelected => conflictFilter == "incomplete";
     public string ConflictStatus => conflictProgressTotal is > 0 ? conflictStatus.TrimEnd('…') : conflictStatus;
     public string ConflictPhase => conflictPhase;
-    public string ConflictProgressText => conflictProgressTotal is { } total && total > 0 ? $"（{conflictCompleted}/{total}）…" : string.Empty;
+    public string ConflictProgressText => conflictProgressTotal is { } total && total > 0 ? string.Format(UiText.Conflict_ProgressCount, conflictCompleted, total) : string.Empty;
     public string ConflictRunState => conflictRunState;
     public bool IsConflictScanning => conflictRunState == "scanning";
     public bool IsConflictNotScanning => !IsConflictScanning;
@@ -166,17 +166,17 @@ public sealed partial class MainWindowViewModel
         ConflictSearch = search;
         OnPropertyChanged(nameof(ConflictSearch));
     }
-    public string ConflictSearchStatus => ConflictSearch.IsActive ? $"找到 {visibleConflictParentCount} 组" : "";
+    public string ConflictSearchStatus => ConflictSearch.IsActive ? string.Format(UiText.Conflict_FoundGroups, visibleConflictParentCount) : "";
     public bool ShowCollapseAllConflictIcon => conflictRows.Any(row => row.IsCardStart && row.IsExpandable)
         && conflictRows.Where(row => row.IsCardStart && row.IsExpandable).All(row => row.IsExpanded);
     public bool ShowExpandAllConflictIcon => !ShowCollapseAllConflictIcon;
-    public string ConflictExpandCollapseToolTip => ShowCollapseAllConflictIcon ? "一键收起" : "一键展开";
+    public string ConflictExpandCollapseToolTip => ShowCollapseAllConflictIcon ? UiText.Conflict_CollapseAll : UiText.Conflict_ExpandAll;
     public bool ShowEmptyConflictRows => IsConflictBasic && IsConflictComplete && visibleConflictParentCount == 0;
     private bool NoConflictModFiles => IsConflictComplete && !HasConflictMatches && !HasConflictProblems
         && conflictSession.PackageReport?.DiscoveredPackageCount == 0 && conflictSession.ScriptReport?.DiscoveredArchiveCount == 0;
-    public string EmptyConflictText => ConflictSearch.IsActive ? "没找到相关文件"
-        : HasActiveConflictFilter ? "没有符合筛选条件的结果"
-        : NoConflictModFiles ? "这个文件夹里没有找到 mod 文件" : "已分析范围未发现冲突";
+    public string EmptyConflictText => ConflictSearch.IsActive ? UiText.Conflict_SearchNoMatch
+        : HasActiveConflictFilter ? UiText.Conflict_FilterNoMatch
+        : NoConflictModFiles ? UiText.Conflict_NoModFiles : UiText.Conflict_NoConflictFound;
     public int ConflictCompleted => conflictCompleted;
     public int ConflictProgressMaximum => conflictProgressMaximum;
     public bool ConflictIndeterminate => conflictIndeterminate;
@@ -327,7 +327,7 @@ public sealed partial class MainWindowViewModel
         catch (Exception)
         {
             if (!ReferenceEquals(session, conflictSession) || request != conflictRowsRequest) return;
-            conflictPhase = "结果显示未完成，请重试";
+            conflictPhase = UiText.Conflict_ResultsNotShown;
             OnPropertyChanged(nameof(ConflictPhase));
         }
         finally
@@ -347,7 +347,7 @@ public sealed partial class MainWindowViewModel
             .Where(item => item.Disabled > 0).ToDictionary(item => item.Card.Key, item =>
             {
                 var ignored = item.Card.Files.Count(file => conflictSession.IsFileIgnored(file.Path));
-                return $"{item.Card.Files.Count} 文件 · {item.Disabled} 禁用" + (ignored > 0 ? $" · {ignored} 已忽略" : "");
+                return string.Format(UiText.Conflict_FileAndDisabledCount, item.Card.Files.Count, item.Disabled) + (ignored > 0 ? string.Format(UiText.Conflict_IgnoredCountSuffix, ignored) : "");
             });
         var publishedRows = rows.Select(row => row with
         {
@@ -395,7 +395,7 @@ public sealed partial class MainWindowViewModel
         conflictView = "all";
         conflictFilter = "all";
         conflictRunState = "initial";
-        conflictStatus = "尚未扫描";
+        conflictStatus = UiText.Conflict_NotScanned;
         conflictPhase = string.Empty;
         ResetConflictProgress();
         OnPropertyChanged(nameof(ConflictView));
@@ -442,14 +442,14 @@ public sealed partial class MainWindowViewModel
         var healthForScan = healthSession;
         healthForScan.CaptureSources(sources.Select(source => source.Path));
         healthForScan.State = HealthRunState.Scanning;
-        healthForScan.Status = "随基础排查检查中…";
+        healthForScan.Status = UiText.Conflict_HealthCheckingWithBasic;
         var generation = conflictGeneration;
         var scanningSession = conflictSession;
         var initialRequest = ++conflictRowsRequest;
         using var cancellation = new CancellationTokenSource();
         conflictCancellation = cancellation;
         conflictRunState = "scanning";
-        conflictStatus = "正在查找 package 文件…";
+        conflictStatus = UiText.Conflict_FindingPackages;
         IsBusy = true;
         RefreshConflictResults();
         var activeStage = 0;
@@ -469,11 +469,11 @@ public sealed partial class MainWindowViewModel
         }
 
         var packageProgress = new Progress<PackageConflictScanProgress>(p => Report(0,
-            p.Phase == PackageConflictScanPhase.Discovering ? "正在查找资源文件…" : "正在读取资源索引…", p.CompletedItems, p.TotalItems));
-        var contentProgress = new Progress<ResourceContentComparisonProgress>(p => Report(1, "正在比较资源…", p.CompletedResources,
+            p.Phase == PackageConflictScanPhase.Discovering ? UiText.Conflict_FindingResources : UiText.Conflict_ReadingResourceIndex, p.CompletedItems, p.TotalItems));
+        var contentProgress = new Progress<ResourceContentComparisonProgress>(p => Report(1, UiText.Conflict_ComparingResources, p.CompletedResources,
             p.Phase == ResourceContentComparisonPhase.ReadingContents ? p.TotalResources : null));
         var scriptProgress = new Progress<ScriptModuleScanProgress>(p => Report(2,
-            p.Phase == ScriptModuleScanPhase.Discovering ? "正在查找脚本文件…" : "正在比较同名脚本…", p.CompletedItems, p.TotalItems));
+            p.Phase == ScriptModuleScanPhase.Discovering ? UiText.Conflict_FindingScripts : UiText.Conflict_ComparingScripts, p.CompletedItems, p.TotalItems));
 
         var storage = new WindowsStorageProfile();
         var scanOptions = new ConflictScanOptions(DuplicateHashConcurrency, storage);
@@ -485,7 +485,7 @@ public sealed partial class MainWindowViewModel
             StorageProfile = storage,
             ObserveFile = modsRoot is null ? null : path => ObserveExternalDisabled(path, externalDisabledPaths),
         };
-        var duplicateProgress = new Progress<DuplicateScanProgress>(p => Report(3, "正在核对文件内容…", p.CompletedItems, p.TotalItems));
+        var duplicateProgress = new Progress<DuplicateScanProgress>(p => Report(3, UiText.Conflict_VerifyingFileContents, p.CompletedItems, p.TotalItems));
         var initialView = conflictView;
         var initialFilter = conflictFilter;
         var initialTypes = new HashSet<string>(conflictTypes, StringComparer.Ordinal);
@@ -508,7 +508,7 @@ public sealed partial class MainWindowViewModel
                     ? await ReadEvidenceAsync(null, contentHasher) : await cache.RunAsync(contentHasher, ReadEvidenceAsync, cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
                 Volatile.Write(ref activeStage, 4);
-                Report(4, "正在整理文件组…", 0, null);
+                Report(4, UiText.Conflict_OrganizingGroups, 0, null);
                 return BuildConflictScanResults(packages, contents, scripts, duplicates, sources, modsRoot, performance,
                     initialView, initialFilter, initialShowIgnored, initialTypes, cancellation.Token);
             }, cancellation.Token);
@@ -553,9 +553,9 @@ public sealed partial class MainWindowViewModel
             timingOutcome = "已取消";
             if (generation != conflictGeneration) return;
             conflictRunState = "cancelled";
-            conflictStatus = "扫描已取消";
+            conflictStatus = UiText.Conflict_ScanCancelled;
             ResetConflictProgress(notify: true);
-            conflictPhase = "本次分析未完成";
+            conflictPhase = UiText.Conflict_AnalysisIncomplete;
         }
         catch (ConflictGroupingTooLargeException exception)
         {
@@ -579,7 +579,7 @@ public sealed partial class MainWindowViewModel
                 if (ReferenceEquals(healthForScan, healthSession) && healthForScan.State == HealthRunState.Scanning)
                 {
                     healthForScan.State = cancellation.IsCancellationRequested ? HealthRunState.Cancelled : HealthRunState.Failed;
-                    healthForScan.Status = cancellation.IsCancellationRequested ? "检查已取消，本次检查未完成" : "健康检查没有完成，请重试";
+                    healthForScan.Status = cancellation.IsCancellationRequested ? UiText.Conflict_HealthCheckCancelled : UiText.Conflict_HealthCheckFailed;
                     RefreshHealthResults();
                 }
                 conflictCancellation = null;
@@ -679,11 +679,11 @@ public sealed partial class MainWindowViewModel
         PublishConflictRows(initialRows, parentCount);
         conflictRunState = "complete";
         PublishHealthReport(healthForScan, health);
-        conflictStatus = NoConflictModFiles ? "这个文件夹里没有找到 mod 文件"
-            : HasConflictMatches ? "扫描完成" : HasConflictProblems ? "扫描完成，部分项目未完成分析" : "已分析范围未发现冲突";
+        conflictStatus = NoConflictModFiles ? UiText.Conflict_NoModFiles
+            : HasConflictMatches ? UiText.Conflict_ScanComplete : HasConflictProblems ? UiText.Conflict_ScanCompleteWithProblems : UiText.Conflict_NoConflictFound;
         ResetConflictProgress(notify: true);
         conflictPhase = HasConflictProblems
-            ? $"{conflictSession.Problems.Count} 个文件未完成分析 · {conflictSession.RangeProblems.Count} 项范围问题"
+            ? string.Format(UiText.Conflict_ProblemCounts, conflictSession.Problems.Count, conflictSession.RangeProblems.Count)
             : string.Empty;
         RefreshConflictVisibility();
     }
@@ -691,12 +691,12 @@ public sealed partial class MainWindowViewModel
     private void ReportConflictFailure(Exception exception)
     {
         conflictRunState = "failed";
-        conflictStatus = exception is ConflictGroupingTooLargeException ? "扫描规模超限，已停止" : "扫描没有完成";
+        conflictStatus = exception is ConflictGroupingTooLargeException ? UiText.Conflict_ScanTooLarge : UiText.Conflict_ScanFailed;
         conflictPhase = exception switch
         {
             ConflictGroupingTooLargeException => string.Empty,
-            UnauthorizedAccessException or System.IO.IOException => "无法读取：" + exception.Message,
-            _ => "请重试扫描"
+            UnauthorizedAccessException or System.IO.IOException => string.Format(UiText.Conflict_CannotRead, exception.Message),
+            _ => UiText.Conflict_RetryScan
         };
         ResetConflictProgress();
         RefreshConflictResults();

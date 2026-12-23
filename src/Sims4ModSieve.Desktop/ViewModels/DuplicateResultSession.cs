@@ -42,7 +42,7 @@ public sealed class DuplicateResultSession : ObservableObject
     private string appliedDuplicatePathQuery = "";
     public PathSearch DuplicateSearch { get; private set; } = new("");
 
-    public string DuplicateSearchStatus => DuplicateSearch.IsActive ? $"找到 {VisibleDuplicateGroups.Count} 组" : "";
+    public string DuplicateSearchStatus => DuplicateSearch.IsActive ? string.Format(UiText.Duplicate_SearchGroupCount, VisibleDuplicateGroups.Count) : "";
 
     public int DuplicateGroupCount => Groups.Count;
 
@@ -60,7 +60,7 @@ public sealed class DuplicateResultSession : ObservableObject
 
     public bool ShowCollapseAllIcon => VisibleDuplicateGroups.Count > 0 && VisibleDuplicateGroups.All(group => group.IsExpanded);
 
-    public string ExpandCollapseToolTip => ShowCollapseAllIcon ? "一键收起" : "一键展开";
+    public string ExpandCollapseToolTip => ShowCollapseAllIcon ? UiText.Duplicate_CollapseAll : UiText.Duplicate_ExpandAll;
 
     public IReadOnlyList<DuplicateGroupViewModel> PrepareGroups(
         IReadOnlyList<DuplicateGroup> reportGroups,

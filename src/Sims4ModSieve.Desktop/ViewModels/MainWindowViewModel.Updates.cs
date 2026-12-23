@@ -24,8 +24,8 @@ public sealed partial class MainWindowViewModel
     private double updateProgress;
 
     public bool HasAvailableUpdate => availableUpdate is not null;
-    public string AvailableUpdateText => $"发现新版本 v{availableUpdate?.Version.Split('+')[0]}";
-    public string CurrentVersionText => $"当前版本 v{ProductVersion}";
+    public string AvailableUpdateText => string.Format(UiText.Update_NewVersion, availableUpdate?.Version.Split('+')[0]);
+    public string CurrentVersionText => string.Format(UiText.Update_CurrentVersion, ProductVersion);
     public string UpdateStatusText => updateStatusText;
     public double UpdateDownloadProgress => updateProgress;
     public bool IsUpdateDownloading => updateState == UpdateState.Downloading;
@@ -34,7 +34,7 @@ public sealed partial class MainWindowViewModel
     public bool IsManualUpdateChecking { get; private set; }
     public bool IsManualUpdateCurrent => manualUpdateCheckResult?.Status == UpdateCheckStatus.UpToDate;
     public string ManualUpdateCheckText => manualUpdateCheckResult?.FailureReason is { } reason
-        ? $"检查失败：{reason}" : string.Empty;
+        ? string.Format(UiText.Update_CheckFailed, reason) : string.Empty;
     public bool ShowManualUpdate => manualUpdateCheckResult?.Status == UpdateCheckStatus.Available && HasAvailableUpdate;
     public bool ShowUpdateReleasePage => manualUpdateCheckResult?.Status == UpdateCheckStatus.Failed;
     public AsyncRelayCommand CheckUpdateCommand { get; private set; } = null!;
@@ -48,12 +48,12 @@ public sealed partial class MainWindowViewModel
     {
         startUpdate = start ?? (download => UpdateCheckService.StartInstallerAsync(download, AppContext.BaseDirectory, updateLifetime.Token));
         CheckUpdateCommand = new(CheckManualUpdateAsync,
-            _ => SetManualUpdateCheckResult(new(UpdateCheckStatus.Failed, FailureReason: "暂时无法检查，请重试")),
+            _ => SetManualUpdateCheckResult(new(UpdateCheckStatus.Failed, FailureReason: UiText.Update_CannotCheckNow)),
             () => updateService is not null && !isCheckingForUpdates && !IsManualUpdateCurrent
                 && updateState is UpdateState.Available or UpdateState.Downloading or UpdateState.Ready);
         OpenUpdateReleasePageCommand = new(_ => RunSettingsOperation(
             () => settingsSupport.OpenReleasePage(UpdateCheckService.LatestReleaseUrl),
-            message => AboutFeedback = message, string.Empty, "无法打开发布页"));
+            message => AboutFeedback = message, string.Empty, UiText.Update_OpenReleasePageFailed));
         DownloadUpdateCommand = new(DownloadUpdateAsync, ShowUpdateError,
             () => availableUpdate is not null && !isCheckingForUpdates && updateState == UpdateState.Available);
         RestartUpdateCommand = new(RestartUpdateAsync, ShowUpdateError, () => updateState == UpdateState.Ready);
@@ -129,7 +129,7 @@ public sealed partial class MainWindowViewModel
     {
         if (availableUpdate is null || updateService is null) return;
         updateState = UpdateState.Downloading;
-        updateStatusText = "正在下载更新";
+        updateStatusText = UiText.Update_Downloading;
         updateProgress = 0;
         NotifyUpdateState();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token);
@@ -144,17 +144,17 @@ public sealed partial class MainWindowViewModel
             });
             downloadedUpdate = await updateService.DownloadAsync(availableUpdate, progress, cancellation.Token);
             updateState = UpdateState.Ready;
-            updateStatusText = "下载完成";
+            updateStatusText = UiText.Update_Downloaded;
         }
         catch (OperationCanceledException)
         {
             updateState = UpdateState.Available;
-            updateStatusText = cancellation.IsCancellationRequested ? "已取消下载" : "下载超时，请重试";
+            updateStatusText = cancellation.IsCancellationRequested ? UiText.Update_DownloadCanceled : UiText.Update_DownloadTimedOut;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or HttpRequestException or UnauthorizedAccessException)
         {
             updateState = UpdateState.Available;
-            updateStatusText = exception is InvalidDataException ? exception.Message : "下载失败，请重试";
+            updateStatusText = exception is InvalidDataException ? exception.Message : UiText.Update_DownloadFailed;
         }
         finally
         {
@@ -167,7 +167,7 @@ public sealed partial class MainWindowViewModel
     {
         if (downloadedUpdate is null) return;
         updateState = UpdateState.Waiting;
-        updateStatusText = "正在等待当前操作完成";
+        updateStatusText = UiText.Update_WaitingForOperation;
         NotifyUpdateState();
         if (IsBusy)
         {
@@ -182,7 +182,7 @@ public sealed partial class MainWindowViewModel
         }
         updateLifetime.Token.ThrowIfCancellationRequested();
         updateState = UpdateState.Starting;
-        updateStatusText = "正在准备更新";
+        updateStatusText = UiText.Update_Preparing;
         IsBusy = true;
         NotifyUpdateState();
         var handedOff = false;
@@ -196,7 +196,7 @@ public sealed partial class MainWindowViewModel
         {
             updateState = UpdateState.Ready;
             updateStatusText = exception is InvalidDataException or InvalidOperationException
-                ? exception.Message : "未能开始更新，请重试";
+                ? exception.Message : UiText.Update_StartFailed;
             if (exception is InvalidDataException)
             {
                 UpdateCheckService.DiscardDownload(downloadedUpdate.Path);
@@ -221,7 +221,7 @@ public sealed partial class MainWindowViewModel
 
     private void ShowUpdateError(Exception exception)
     {
-        updateStatusText = "更新未完成，请重试";
+        updateStatusText = UiText.Update_Incomplete;
         NotifyUpdateState();
     }
 

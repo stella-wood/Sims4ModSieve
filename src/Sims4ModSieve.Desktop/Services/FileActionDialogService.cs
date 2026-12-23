@@ -24,7 +24,7 @@ public sealed class FileActionDialogService : IFileActionDialogService
 {
     public void ShowResultRefreshNotice(int changedGroupCount)
     {
-        new WarningDialog("提示", "相关组文件有变动，点击刷新", closeLabel: "刷新", primaryCloseButton: true)
+        new WarningDialog(UiText.Dialog_NoticeTitle, UiText.Dialog_ResultsChanged, closeLabel: UiText.Common_Refresh, primaryCloseButton: true)
         {
             Owner = Application.Current?.MainWindow,
         }.ShowDialog();
@@ -40,7 +40,7 @@ public sealed class FileActionDialogService : IFileActionDialogService
             message = message.Replace("份）", "\u2060份）", StringComparison.Ordinal);
         }
 
-        var dialog = new WarningDialog("扫描未完成", message, duplicateCopies ? "前往重复检测" : null)
+        var dialog = new WarningDialog(UiText.Dialog_ScanIncompleteTitle, message, duplicateCopies ? UiText.Dialog_OpenDuplicateCheck : null)
         {
             Owner = Application.Current?.MainWindow,
         };
@@ -50,9 +50,9 @@ public sealed class FileActionDialogService : IFileActionDialogService
     public bool ConfirmDeletion(FileDeletionPreflight preflight)
     {
         if (preflight.Candidates.All(candidate => candidate.TargetKind == FileActionTargetKind.EmptyDirectory))
-            return ConfirmFiles("删除空文件夹", MultiFileConfirmationWindow.EmptyDirectoryConfirmationMessage(preflight.Candidates.Count));
-        return ConfirmFiles("删除文件", MultiFileConfirmationWindow.ConfirmationMessage(
-            "删除", preflight.Candidates.Count, closeGame: true));
+            return ConfirmFiles(UiText.Dialog_DeleteEmptyFoldersTitle, MultiFileConfirmationWindow.EmptyDirectoryConfirmationMessage(preflight.Candidates.Count));
+        return ConfirmFiles(UiText.Dialog_DeleteFilesTitle, MultiFileConfirmationWindow.ConfirmationMessage(
+            UiText.Common_Delete, preflight.Candidates.Count, closeGame: true));
     }
 
     public bool ConfirmFiles(string title, string message)
@@ -85,7 +85,7 @@ public sealed class FileActionDialogService : IFileActionDialogService
                     : $"• {failure.Path}{Environment.NewLine}  {failure.Message}"));
         if (failures.Count > 8)
         {
-            details += $"{Environment.NewLine}…另有 {failures.Count - 8} 项";
+            details += string.Format(UiText.Dialog_MoreFailures, Environment.NewLine, failures.Count - 8);
         }
 
         MessageBox.Show(

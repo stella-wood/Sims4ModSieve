@@ -92,7 +92,7 @@
                                            local:SearchHighlight.Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}" local:SearchHighlight.Brush="{StaticResource SearchFileNameHighlightBrush}"
                                            local:SearchHighlight.Query="{Binding SearchQuery, RelativeSource={RelativeSource TemplatedParent}}"
                                            Style="{StaticResource CheckFileNameTextStyle}" />
-                                <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="已禁用" Foreground="{StaticResource AbnormalBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="关系为本次扫描时的结果" /></Border>
+                                <Border Background="{StaticResource CheckBrushE4DFD7}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" Visibility="{Binding IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{x:Static local:UiText.CheckResults_Disabled}" Foreground="{StaticResource AbnormalBrush}" FontSize="{StaticResource CheckSize10}" ToolTip="{x:Static local:UiText.CheckResults_RelationshipSnapshotHint}" /></Border>
                                 <Border x:Name="FileTag" Background="{StaticResource CheckBrushEEE9F3}" CornerRadius="{StaticResource CheckCornerRadius2}" Padding="{StaticResource CheckThickness5_1}" Margin="{StaticResource CheckThickness8_1_0_0}" IsHitTestVisible="False" Visibility="{Binding HasTag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"><TextBlock Text="{Binding TagText, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{StaticResource CheckBrush8B769F}" FontSize="{StaticResource CheckSize10}" /></Border>
                                 <Border x:Name="AnnotationSurface" Background="Transparent" VerticalAlignment="Bottom" Margin="{TemplateBinding AnnotationMargin}" ToolTip="{Binding AnnotationTooltip, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasAnnotation, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <TextBlock x:Name="AnnotationText" Text="{Binding Annotation, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding AnnotationForeground}" FontSize="{StaticResource CheckSize11}" IsHitTestVisible="False" />
@@ -103,14 +103,14 @@
                                        ToolTip="{Binding FilePath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource FilePathBrush}" IsHitTestVisible="False" />
                             <WrapPanel>
                                 <TextBlock x:Name="MetadataText" Text="{Binding Metadata, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" IsHitTestVisible="False" />
-                                <TextBlock x:Name="IgnoredLabel" Text="已忽略" Margin="{StaticResource CheckThickness8_0_0_0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock x:Name="IgnoredLabel" Text="{x:Static local:UiText.CheckResults_Ignored}" Margin="{StaticResource CheckThickness8_0_0_0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" Visibility="{Binding IsFileIgnored, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Button Margin="{StaticResource CheckThickness18_0_0_0}" Style="{StaticResource EntranceActionStyle}" Padding="{StaticResource CheckThickness0}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource AccentLightBrush}" Content="{Binding CopiesLabel, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding HasCopies, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}"
                                         Command="{Binding JumpCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding DuplicateLink, RelativeSource={RelativeSource TemplatedParent}}" />
                             </WrapPanel>
                         </StackPanel>
                     </Grid>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开文件夹" AutomationProperties.Name="打开文件夹" Command="{Binding FolderCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
+                        <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="{x:Static local:UiText.Common_OpenFolder}" AutomationProperties.Name="{x:Static local:UiText.Common_OpenFolder}" Command="{Binding FolderCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}">
                             <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
                         </Button>
                         <Button x:Name="FileIgnoreButton" Style="{StaticResource ConflictRowActionStyle}" ToolTip="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.Name="{Binding IgnoreText, RelativeSource={RelativeSource TemplatedParent}}"  Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" CommandParameter="{Binding}"><Path Style="{StaticResource ConflictEyeStyle}" /></Button>
@@ -174,7 +174,7 @@
                           Style="{StaticResource ConflictGroupCheckBoxStyle}"
                           Visibility="Collapsed"
 
-                          AutomationProperties.Name="选择本组文件" />
+                          AutomationProperties.Name="{x:Static local:UiText.CheckResults_SelectGroupFiles}" />
                 <Button x:Name="ExpandButton" Grid.Column="2" Margin="{StaticResource ConflictCardTitleMargin}" Style="{StaticResource ConflictHeaderContentButtonStyle}"
                          >
                     <Grid>
@@ -213,12 +213,12 @@
                     <Grid>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="检查范围" FontSize="{StaticResource CheckSize18}" FontWeight="Normal" />
-                            <Button Grid.Column="1" Content="＋ 添加" Command="{Binding AddCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness12_7}" />
+                            <TextBlock Text="{x:Static local:UiText.CheckResults_ScopeTitle}" FontSize="{StaticResource CheckSize18}" FontWeight="Normal" />
+                            <Button Grid.Column="1" Content="{x:Static local:UiText.CheckResults_AddFolder}" Command="{Binding AddCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness12_7}" />
                         </Grid>
                         <Border Grid.Row="1" Margin="{StaticResource CheckThickness0_16_0_12}" Padding="{StaticResource CheckThickness12}" Background="{StaticResource SurfaceMutedBrush}" CornerRadius="{StaticResource CheckCornerRadius4}">
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0"><TextBlock Text="当前 Mods 文件夹" FontSize="{StaticResource CheckSize12}" FontWeight="Normal" /><TextBlock Text="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="不可访问" FontSize="{StaticResource CheckSize10}" Foreground="{StaticResource WarningTextBrush}" Visibility="{Binding RootWarning, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
+                                <StackPanel Grid.Column="0"><TextBlock Text="{x:Static local:UiText.CheckResults_CurrentModsFolder}" FontSize="{StaticResource CheckSize12}" FontWeight="Normal" /><TextBlock Text="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RootPath, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{x:Static local:UiText.CheckResults_Unavailable}" FontSize="{StaticResource CheckSize10}" Foreground="{StaticResource WarningTextBrush}" Visibility="{Binding RootWarning, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
                                 <Button Grid.Column="1" Content="{Binding RootActionText, RelativeSource={RelativeSource TemplatedParent}}" Command="{Binding ChangeRootCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource CheckSize12}" FontWeight="Normal" />
                             </Grid>
                         </Border>
@@ -227,10 +227,10 @@
                                 <Grid Margin="{StaticResource CheckThickness0_0_0_10}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <CheckBox Margin="{StaticResource CheckThickness0_3_10_0}" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanEditSources, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" />
                                     <StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" FontWeight="Normal" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource CheckSize11}" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding AvailabilityText}" Foreground="{StaticResource WarningTextBrush}" FontSize="{StaticResource CheckSize10}" Visibility="{Binding HasAvailabilityWarning, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
-                                    <Button Grid.Column="2" Content="更改" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}"
+                                    <Button Grid.Column="2" Content="{x:Static local:UiText.Common_Change}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness6_2}"
                                         Command="{Binding ChangePathCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}"
-                                        AutomationProperties.Name="更改路径" Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                                    <Button Grid.Column="3" Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="移除检查文件夹" Content="×" Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness8_2}" />
+                                        AutomationProperties.Name="{x:Static local:UiText.CheckResults_ChangePath}" Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Grid.Column="3" Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="{x:Static local:UiText.CheckResults_RemoveScopeFolder}" Content="×" Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}" Style="{StaticResource HeaderBackButtonStyle}" Padding="{StaticResource CheckThickness8_2}" />
                                 </Grid>
                             </DataTemplate></ListBox.ItemTemplate></ListBox>
 <ContentPresenter Grid.Row="3" Content="{TemplateBinding Footer}" />
@@ -256,9 +256,9 @@
 <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
                             <StackPanel Grid.Column="1" Margin="{StaticResource CheckThickness12_0_0_0}" Orientation="Horizontal" VerticalAlignment="Center"
                                         Visibility="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <Button x:Name="DeleteButton" Height="{StaticResource CheckSize32}" Content="删除" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Margin="{StaticResource CheckThickness0_0_8_0}" />
-                                <Button x:Name="DisableButton" Height="{StaticResource CheckSize32}" Content="禁用" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" />
-                                <Button Content="忽略" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Height="{StaticResource CheckSize32}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="忽略所选健康文件" />
+                                <Button x:Name="DeleteButton" Height="{StaticResource CheckSize32}" Content="{x:Static local:UiText.Common_Delete}" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Margin="{StaticResource CheckThickness0_0_8_0}" />
+                                <Button x:Name="DisableButton" Height="{StaticResource CheckSize32}" Content="{x:Static local:UiText.CheckResults_Disable}" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" />
+                                <Button Content="{x:Static local:UiText.CheckResults_Ignore}" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource CheckThickness16_8}" Height="{StaticResource CheckSize32}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="{x:Static local:UiText.CheckResults_IgnoreSelectedHealthFiles}" />
                             </StackPanel>
                         </Grid>
                     </Border></ControlTemplate></Setter.Value></Setter></Style>
@@ -310,9 +310,9 @@
                 <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
                 <StackPanel Grid.Column="1" Margin="{StaticResource CheckThickness12_0_0_0}" Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding IsMultiSelect, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Button x:Name="DeleteButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="删除" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness0_0_8_0}" />
-                    <Button x:Name="DisableButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="禁用" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" />
-                    <Button Content="忽略" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="忽略所选健康文件" />
+                    <Button x:Name="DeleteButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="{x:Static local:UiText.Common_Delete}" Command="{Binding DeleteCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness0_0_8_0}" />
+                    <Button x:Name="DisableButton" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Content="{x:Static local:UiText.CheckResults_Disable}" Command="{Binding DisableCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PrimaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" />
+                    <Button Content="{x:Static local:UiText.CheckResults_Ignore}" Height="{StaticResource HealthSelectionActionHeight}" FontSize="{StaticResource FontSizeBody}" Command="{Binding IgnoreCommand, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource SecondaryButtonStyle}" Padding="{StaticResource HealthSelectionActionPadding}" Margin="{StaticResource CheckThickness8_0_0_0}" Visibility="{Binding ShowIgnore, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BooleanToVisibilityConverter}}" AutomationProperties.Name="{x:Static local:UiText.CheckResults_IgnoreSelectedHealthFiles}" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -410,7 +410,7 @@
 </Style>
 <Thickness x:Key="ConflictOverviewActionInset">-9,0,0,0</Thickness>
 <Style x:Key="ConflictOverviewActionStyle" TargetType="Button" BasedOn="{StaticResource EntranceActionStyle}">
-    <Setter Property="Content" Value="进入排查 →" />
+    <Setter Property="Content" Value="{x:Static local:UiText.CheckResults_OpenInvestigation}" />
     <Setter Property="Margin" Value="{StaticResource ConflictOverviewActionInset}" />
     <Setter Property="Foreground" Value="{StaticResource AccentHoverBrush}" />
     <Setter Property="FontSize" Value="{StaticResource FontSizeBodyLarge}" />
@@ -469,8 +469,8 @@
 <Style x:Key="HealthScopeRemoveButtonStyle" TargetType="Button" BasedOn="{StaticResource ConflictRowActionStyle}">
     <Setter Property="Margin" Value="{StaticResource HealthScopeRemoveGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="ToolTip" Value="移除" />
-    <Setter Property="AutomationProperties.Name" Value="移除检查文件夹" />
+    <Setter Property="ToolTip" Value="{x:Static local:UiText.CheckResults_Remove}" />
+    <Setter Property="AutomationProperties.Name" Value="{x:Static local:UiText.CheckResults_RemoveScopeFolder}" />
     <Style.Triggers>
         <DataTrigger Binding="{Binding CanRemove}" Value="False">
             <Setter Property="Visibility" Value="Collapsed" />
@@ -509,9 +509,9 @@
                                         </StackPanel>
                                         <TextBlock Text="{Binding DisplayPath}" ToolTip="{Binding DisplayPath}" Margin="{StaticResource HealthScopePathMargin}" TextTrimming="CharacterEllipsis" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" />
                                     </StackPanel>
-                                    <Button Grid.Column="2" Content="更改" Style="{StaticResource HealthScopeChangeButtonStyle}"
+                                    <Button Grid.Column="2" Content="{x:Static local:UiText.Common_Change}" Style="{StaticResource HealthScopeChangeButtonStyle}"
                                             Command="{Binding ChangePathCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}"
-                                            AutomationProperties.Name="更改路径"
+                                            AutomationProperties.Name="{x:Static local:UiText.CheckResults_ChangePath}"
                                             Visibility="{Binding CanChangePaths, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <Button Grid.Column="3" Style="{StaticResource HealthScopeRemoveButtonStyle}"
                                             Command="{Binding RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CheckScopeCard}}" CommandParameter="{Binding}">

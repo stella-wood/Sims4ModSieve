@@ -56,8 +56,8 @@ public sealed partial class MainWindowViewModel
 
     public string? GameInstallRoot => gameIndexStatus?.GameRoot ?? savedGameRoot;
     public bool HasGameInstallRoot => GameInstallRoot is not null;
-    public string GameInstallRootDisplay => GameInstallRoot ?? "未设置";
-    public string ChooseGameRootText => GameInstallRoot is null ? "选择文件夹" : "更改";
+    public string GameInstallRootDisplay => GameInstallRoot ?? UiText.Settings_NotSet;
+    public string ChooseGameRootText => GameInstallRoot is null ? UiText.Settings_ChooseFolder : UiText.Common_Change;
     public bool CanEditGameIndexSettings => !IsBusy;
     public string GameIndexFeedback { get => gameIndexFeedback; private set => SetProperty(ref gameIndexFeedback, value); }
 
@@ -69,16 +69,16 @@ public sealed partial class MainWindowViewModel
             if (!UseGameBaseInfo || gameIndexStatus is not { Snapshot: { } snapshot } status)
                 return GameIndexStatus.NoInformation;
 
-            var version = status.OfflineNotice ?? $"版本 {snapshot.GameVersion ?? "未知"}";
-            var readTime = status.ReadAtUtc is { } time ? $" · 读取于 {time.ToLocalTime():yyyy-MM-dd HH:mm}" : string.Empty;
-            var complete = snapshot.IsComplete ? string.Empty : " · 快照不完整，未命中为未知。下次健康检查将复查";
+            var version = status.OfflineNotice ?? string.Format(UiText.Settings_Version, snapshot.GameVersion ?? UiText.Settings_UnknownVersion);
+            var readTime = status.ReadAtUtc is { } time ? string.Format(UiText.Settings_SnapshotReadAt, time.ToLocalTime()) : string.Empty;
+            var complete = snapshot.IsComplete ? string.Empty : UiText.Settings_SnapshotIncomplete;
             return version + readTime + complete;
         }
     }
 
     private void InitializeGameIndexSettings()
     {
-        ChooseGameRootCommand = SaveCommand(() => ChooseFolderAsync("Game", "选择游戏安装位置", GameInstallRoot));
+        ChooseGameRootCommand = SaveCommand(() => ChooseFolderAsync("Game", UiText.Settings_ChooseGameLocation, GameInstallRoot));
         OpenGameFolderCommand = SettingsCommand(() => RunFolderOperation("Game", () => settingsSupport.OpenFolder(GameInstallRoot ?? string.Empty)));
     }
 
@@ -113,7 +113,7 @@ public sealed partial class MainWindowViewModel
         var normalized = NormalizePathOrNull(path);
         if (!GamePackageInventory.IsInstallationAvailable(normalized))
         {
-            GameIndexFeedback = "请选择包含 Data 文件夹的游戏安装目录";
+            GameIndexFeedback = UiText.Settings_GameFolderNeedsData;
             return;
         }
         if (await TryUpdateSettingsAsync(settings => settings with { GameRoot = normalized, Sources = [] }))
@@ -157,7 +157,7 @@ public sealed partial class MainWindowViewModel
                 || status.Snapshot is { IsComplete: true } snapshot && (version is null || version == snapshot.GameVersion))
                 return status.Snapshot;
 
-            gameIndexProgress = status.Snapshot is null ? "第一次读取游戏本体信息，请耐心等待…" : "正在检查游戏本体…";
+            gameIndexProgress = status.Snapshot is null ? UiText.Settings_ReadingGameFirstTime : UiText.Settings_CheckingGame;
             session.Status = gameIndexProgress;
             OnPropertiesChanged(nameof(HealthPlaceholderText), nameof(HealthStatus), nameof(ConflictWorkStatus), nameof(GameIndexStatusText));
             var (prepared, build) = await Task.Run(() => index.PrepareAsync(status,
@@ -165,17 +165,17 @@ public sealed partial class MainWindowViewModel
             gameIndexStatus = prepared;
             if (build is null)
             {
-                GameIndexFeedback = "游戏安装目录已无法访问，未能读取游戏本体";
+                GameIndexFeedback = UiText.Settings_GameFolderLost;
                 return null;
             }
             if (build.Issues.Count != 0)
-                GameIndexFeedback = $"游戏本体未完整读取：{build.Issues[0]}";
+                GameIndexFeedback = string.Format(UiText.Settings_GameReadIncomplete, build.Issues[0]);
             return prepared.Snapshot;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException
             or System.Security.SecurityException or ArgumentException)
         {
-            GameIndexFeedback = $"无法读取游戏本体：{exception.Message}";
+            GameIndexFeedback = string.Format(UiText.Settings_GameReadFailed, exception.Message);
             return null;
         }
         finally

@@ -110,11 +110,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         AddSourceCommand = new RelayCommand(_ => AddSource(), _ => !IsBusy);
         ScanLinkTargetCommand = new RelayCommand(ScanLinkTarget,
             parameter => !IsBusy && parameter is string target && CanAddLinkTarget(target, ActiveSources));
-        ChangeModsRootCommand = new AsyncRelayCommand(ChangeModsRootAsync, exception => ReportUnexpectedError("设置未保存", exception), () => !IsBusy);
+        ChangeModsRootCommand = new AsyncRelayCommand(ChangeModsRootAsync, exception => ReportUnexpectedError(UiText.Main_SettingsNotSaved, exception), () => !IsBusy);
         RemoveSourceCommand = new RelayCommand(RemoveSource, _ => !IsBusy);
         StartScanCommand = new AsyncRelayCommand(
             StartScanAsync,
-            exception => ReportUnexpectedError("扫描没有完成", exception),
+            exception => ReportUnexpectedError(UiText.Duplicate_ScanFailed, exception),
             CanStartScan);
         CancelScanCommand = new RelayCommand(_ => scanCancellation?.Cancel(), _ => IsBusy);
         ApplySuggestionsCommand = new RelayCommand(_ => this.resultSession.ApplySuggestions(), _ => VisibleDuplicateGroups.Count > 0 && !IsBusy);
@@ -122,11 +122,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ToggleAllGroupsCommand = new RelayCommand(_ => ToggleAllGroups(), _ => VisibleDuplicateGroups.Count > 0 && !IsBusy);
         DeleteSelectedCommand = new AsyncRelayCommand(
             DeleteSelectedAsync,
-            exception => ReportUnexpectedError("删除没有完成", exception),
+            exception => ReportUnexpectedError(UiText.Duplicate_DeleteFailed, exception),
             () => SelectedFileCount > 0 && !IsBusy);
         UndoLastDeleteCommand = new AsyncRelayCommand(
             UndoLastDeleteAsync,
-            exception => ReportUnexpectedError("撤回没有完成", exception),
+            exception => ReportUnexpectedError(UiText.Main_UndoFailed, exception),
             () => this.fileActionService.CanUndoLastDelete && !IsBusy);
 
         LoadSettings();
@@ -261,11 +261,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public string ModsRootDisplay => string.IsNullOrWhiteSpace(ModsRoot) ? "未设置" : ModsRoot;
+    public string ModsRootDisplay => string.IsNullOrWhiteSpace(ModsRoot) ? UiText.Main_NotSet : ModsRoot;
 
     public bool HasModsRoot => !string.IsNullOrWhiteSpace(ModsRoot);
 
-    public string ModsRootActionText => HasModsRoot ? "更改" : "选择";
+    public string ModsRootActionText => HasModsRoot ? UiText.Common_Change : UiText.Main_ChooseFolder;
 
     public bool IsModsRootAvailable
     {
@@ -290,8 +290,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    public string DuplicatePlaceholderText => DuplicateSearch.IsActive ? "没找到相关文件"
-        : IsStatusVisible ? StatusText : "尚未扫描";
+    public string DuplicatePlaceholderText => DuplicateSearch.IsActive ? UiText.Duplicate_NoSearchResults
+        : IsStatusVisible ? StatusText : UiText.Duplicate_NotScanned;
 
     public string StatusDetail
     {
@@ -388,7 +388,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            SettingsFeedback = "无法读取已保存的设置";
+            SettingsFeedback = UiText.Main_SettingsLoadFailed;
         }
     }
 
@@ -425,7 +425,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void AddSource()
     {
-        var path = folderPicker.PickFolder("选择要检查的文件夹", ModsRoot);
+        var path = folderPicker.PickFolder(UiText.Duplicate_PickScanFolder, ModsRoot);
         if (path is not null)
         {
             AddSource(ActiveSources, path);
@@ -435,7 +435,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task ChangeModsRootAsync()
     {
-        var path = folderPicker.PickFolder("选择当前游戏的 Mods 文件夹", ModsRoot);
+        var path = folderPicker.PickFolder(UiText.Main_PickModsFolder, ModsRoot);
         var normalizedPath = NormalizePathOrNull(path);
         if (normalizedPath is null)
         {
@@ -444,7 +444,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         if (!await TrySaveFolderAsync("Mods", normalizedPath))
         {
-            fileActionDialogs.ShowProblems("设置未保存", [new FileActionFailure(string.Empty, SettingsFeedback)]);
+            fileActionDialogs.ShowProblems(UiText.Main_SettingsNotSaved, [new FileActionFailure(string.Empty, SettingsFeedback)]);
             return;
         }
 
@@ -543,7 +543,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IsBusy = true;
         IsProgressIndeterminate = true;
         IsStatusVisible = true;
-        StatusText = "正在准备扫描…";
+        StatusText = UiText.Duplicate_PreparingScan;
         StatusDetail = string.Empty;
 
         var progressGate = new object();
@@ -573,7 +573,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
 
             if (generation != resultGeneration) return;
-            StatusText = "正在整理结果…";
+            StatusText = UiText.Duplicate_PreparingResults;
             IsProgressIndeterminate = true;
             IReadOnlyList<DuplicateGroupViewModel> resultGroups;
             using (var preparationTiming = ScanPerformance.Measure("界面 · 生成重复结果模型"))
@@ -596,7 +596,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             timingOutcome = "已取消";
             if (generation == resultGeneration)
             {
-                StatusText = "扫描已取消";
+                StatusText = UiText.Duplicate_ScanCancelled;
                 StatusDetail = string.Empty;
             }
         }
@@ -605,7 +605,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             timingOutcome = "失败";
             if (generation == resultGeneration)
             {
-                StatusText = "扫描没有完成";
+                StatusText = UiText.Duplicate_ScanFailed;
                 StatusDetail = exception.Message;
             }
         }
@@ -639,16 +639,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IssueCount = report.Issues.Count;
         DiscoveredFileCount = report.DiscoveredFileCount;
         StatusText = report.DiscoveredFileCount == 0 && report.Issues.Count == 0
-            ? "这个文件夹里没有找到 mod 文件"
-            : report.DiscoveredFileCount == 0 ? "扫描未完成，请查看原因" : report.Groups.Count == 0
-            ? "扫描完成，没有发现重复文件"
-            : $"扫描完成，发现 {report.Groups.Count} 组重复文件";
+            ? UiText.Duplicate_NoModFiles
+            : report.DiscoveredFileCount == 0 ? UiText.Duplicate_ScanIncomplete : report.Groups.Count == 0
+            ? UiText.Duplicate_NoDuplicates
+            : string.Format(UiText.Duplicate_FoundGroups, report.Groups.Count);
         var firstIssue = report.Issues.FirstOrDefault();
         DuplicateLinkTarget = firstIssue?.LinkTarget;
         StatusDetail = firstIssue is null
-            ? $"共查看 {report.DiscoveredFileCount:N0} 个文件，结果完整。"
-            : $"共查看 {report.DiscoveredFileCount:N0} 个文件；有 {report.Issues.Count} 项未完成检查。\n"
-                + (firstIssue.Code.EndsWith("-failed", StringComparison.Ordinal) ? "无法读取：" : "未完成检查：")
+            ? string.Format(UiText.Duplicate_ScanSummaryComplete, report.DiscoveredFileCount)
+            : string.Format(UiText.Duplicate_ScanSummaryIncomplete, report.DiscoveredFileCount, report.Issues.Count)
+                + (firstIssue.Code.EndsWith("-failed", StringComparison.Ordinal) ? UiText.Duplicate_IssueUnreadablePrefix : UiText.Duplicate_IssueIncompletePrefix)
                 + $"{firstIssue.Path}\n{firstIssue.Message}";
     }
 
@@ -666,7 +666,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         StatusDetail = progress.Phase switch
         {
-            DuplicateScanPhase.Discovering => $"已经找到 {progress.DiscoveredFileCount:N0} 个候选文件",
+            DuplicateScanPhase.Discovering => string.Format(UiText.Duplicate_DiscoveredFiles, progress.DiscoveredFileCount),
             DuplicateScanPhase.Hashing => string.Empty,
             _ => StatusDetail,
         };
@@ -711,7 +711,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var preflight = await Task.Run(() => fileActionService.Preflight(selectedFiles, fullySelectedGroups));
             if (!preflight.CanExecute)
             {
-                fileActionDialogs.ShowProblems("暂时不能删除", preflight.Problems);
+                fileActionDialogs.ShowProblems(UiText.Duplicate_CannotDelete, preflight.Problems);
                 return;
             }
             if (!fileActionDialogs.ConfirmDeletion(preflight)) return;
@@ -734,7 +734,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                     {
                         if (deletionGeneration == resultGeneration) resultSession.RemoveCompletedPaths(snapshot, removed);
                     });
-                    FileActionStatusText = $"已移入回收站 {result.CompletedPaths.Count} 个文件";
+                    FileActionStatusText = string.Format(UiText.Duplicate_MovedToRecycleBin, result.CompletedPaths.Count);
                 }
             }
 
@@ -851,10 +851,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private static string RestorationFeedback(FileActionBatchResult result, int directoryCount)
     {
-        var targetLabel = directoryCount == result.CompletedPaths.Count ? "空文件夹" : directoryCount > 0 ? "项目" : "文件";
+        var targetLabel = directoryCount == result.CompletedPaths.Count ? UiText.Main_RestoredEmptyFolders : directoryCount > 0 ? UiText.Main_RestoredItems : UiText.Main_RestoredFiles;
         return result.Failures.Count == 0
-            ? $"已撤回，恢复 {result.CompletedPaths.Count} 个{targetLabel}"
-            : $"已恢复 {result.CompletedPaths.Count} 个{targetLabel}，部分项目仍需处理";
+            ? string.Format(UiText.Main_Restored, result.CompletedPaths.Count, targetLabel)
+            : string.Format(UiText.Main_RestoredPartly, result.CompletedPaths.Count, targetLabel);
     }
 
     private void ShowFileActionFailures(FileActionBatchResult result, string action)
@@ -863,13 +863,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (result.Failures.Count == 0) return;
         if (result.CompletedPaths.Count == 0)
         {
-            fileActionDialogs.ShowFileActionResultProblems($"未能{action}", result.Failures);
+            fileActionDialogs.ShowFileActionResultProblems(string.Format(UiText.Main_ActionFailed, action), result.Failures);
             return;
         }
 
         var completed = result.CompletedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var hasFailedFiles = result.Failures.Any(failure => failure.Path.Length > 0 && !completed.Contains(failure.Path));
-        fileActionDialogs.ShowFileActionResultProblems(hasFailedFiles ? $"部分文件未能{action}" : $"{action}中有项目需要处理", result.Failures);
+        fileActionDialogs.ShowFileActionResultProblems(hasFailedFiles ? string.Format(UiText.Main_ActionFailedForSome, action) : string.Format(UiText.Main_ActionNeedsAttention, action), result.Failures);
     }
 
     private void OnSourcesChanged(object? sender, NotifyCollectionChangedEventArgs eventArgs)
@@ -984,7 +984,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            SettingsFeedback = "设置未保存，请检查配置文件和目录权限";
+            SettingsFeedback = UiText.Main_SettingsSaveFailedHint;
             return false;
         }
         finally

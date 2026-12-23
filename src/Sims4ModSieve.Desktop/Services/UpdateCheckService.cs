@@ -34,15 +34,15 @@ public sealed partial class UpdateCheckService(HttpClient client)
             {
                 return new(UpdateCheckStatus.Failed, FailureReason: response.StatusCode switch
                 {
-                    HttpStatusCode.Forbidden => "GitHub 拒绝了请求",
-                    HttpStatusCode.TooManyRequests => "GitHub 请求过于频繁",
-                    _ => $"GitHub 返回了意外响应（{(int)response.StatusCode}）",
+                    HttpStatusCode.Forbidden => UiText.Update_GitHubForbidden,
+                    HttpStatusCode.TooManyRequests => UiText.Update_GitHubTooManyRequests,
+                    _ => string.Format(UiText.Update_GitHubUnexpectedResponse, (int)response.StatusCode),
                 });
             }
 
             if (response.Headers.Location is not { } location || !Uri.TryCreate(request.RequestUri!, location, out var release)
                 || GetReleaseTag(release.AbsoluteUri) is not { } tag || !TryCompareVersions(tag, currentVersion, out var comparison))
-                return new(UpdateCheckStatus.Failed, FailureReason: "无法读取发布页版本");
+                return new(UpdateCheckStatus.Failed, FailureReason: UiText.Update_CannotReadVersion);
 
             if (comparison <= 0) return new(UpdateCheckStatus.UpToDate);
 
@@ -52,11 +52,11 @@ public sealed partial class UpdateCheckService(HttpClient client)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(UpdateCheckStatus.Failed, FailureReason: "连接 GitHub 超时");
+            return new(UpdateCheckStatus.Failed, FailureReason: UiText.Update_GitHubTimeout);
         }
         catch (HttpRequestException)
         {
-            return new(UpdateCheckStatus.Failed, FailureReason: "无法连接 GitHub");
+            return new(UpdateCheckStatus.Failed, FailureReason: UiText.Update_GitHubUnreachable);
         }
     }
 

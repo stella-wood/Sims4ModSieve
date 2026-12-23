@@ -28,7 +28,7 @@
                     Metadata="{Binding Issue.EntryName}" Annotation="{Binding AnnotationText}" HasAnnotation="{Binding HasSummary}" AnnotationMargin="{StaticResource CheckThickness12_0_0_0}"
                     IsDisabled="{Binding IsDisabled}" IsFileIgnored="{Binding IsFileIgnored}" IsIgnored="{Binding IsIgnored}"
                     IsSelectable="{Binding IsSelectableFile}" IsSelectionEnabled="{Binding DataContext.CanEditSources, RelativeSource={RelativeSource AncestorType=UserControl}}" ExcludeUnselectable="True" HasRelationships="False"
-                    CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="删除"
+                    CanIgnore="{Binding CanOfferIgnore}" CanDelete="{Binding CanOfferDelete}" IgnoreText="{Binding IgnoreMenuText}" DeleteText="{x:Static local:UiText.Common_Delete}"
                     IsMultiSelect="{Binding DataContext.IsHealthMultiSelect, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     FolderCommand="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     IgnoreCommand="{Binding DataContext.IgnoreHealthCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -48,11 +48,11 @@
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False" />
                         </Grid>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="打开文件夹" AutomationProperties.Name="打开文件夹"
+                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="{x:Static local:UiText.Common_OpenFolder}" AutomationProperties.Name="{x:Static local:UiText.Common_OpenFolder}"
                                     Command="{Binding DataContext.OpenHealthFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                 <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M1,4 L6,4 L8,6 L15,6 L15,14 L1,14 Z M1,6 L1,2 L6,2 L8,4 L14,4 L14,6" />
                             </Button>
-                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="删除到回收站" AutomationProperties.Name="删除"
+                            <Button Style="{StaticResource ConflictRowActionStyle}" ToolTip="{x:Static local:UiText.Health_DeleteToRecycleBin}" AutomationProperties.Name="{x:Static local:UiText.Common_Delete}"
                                     Command="{Binding DataContext.DeleteHealthFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
                                 <Path Width="{StaticResource CheckSize16}" Height="{StaticResource CheckSize16}" IsHitTestVisible="False" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="{StaticResource CheckSize1_2}" Data="M2,4 L14,4 M6,4 L6,2 L10,2 L10,4 M4,4 L5,14 L11,14 L12,4 M7,6 L7,12 M9,6 L9,12" />
                             </Button>
@@ -93,7 +93,7 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayHeader}">
             <local:CheckGroupHeader Title="{Binding Title}" CountText="{Binding ItemCountText}" State="{Binding Severity}"
-                ShowGroupLabel="False" Padding="{StaticResource HealthGroupChevronInset}" FolderAction="True" ActionTooltip="打开 Tray 文件夹" ExpandClick="HealthTrayGroup_Click"
+                ShowGroupLabel="False" Padding="{StaticResource HealthGroupChevronInset}" FolderAction="True" ActionTooltip="{x:Static local:UiText.Health_OpenTrayFolder}" ExpandClick="HealthTrayGroup_Click"
                 ActionCommand="{Binding DataContext.OpenHealthTrayFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayNotice}">
@@ -104,11 +104,11 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayNoGameInfoNotice}">
             <StackPanel Background="{StaticResource SurfaceBrush}" Orientation="Horizontal" Margin="{StaticResource CheckNoticeInset}">
-                <TextBlock Text="无游戏本体信息，暂无法判断，" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{x:Static local:UiText.Health_NoGameInfoHint}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
                 <Button x:Name="TrayGoToSettingsButton" Style="{StaticResource HealthInlineLinkStyle}"
                         Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="game"
-                        AutomationProperties.Name="去设置">
-                    <TextBlock Text="去设置" TextDecorations="Underline" />
+                        AutomationProperties.Name="{x:Static local:UiText.Health_GoToSettings}">
+                    <TextBlock Text="{x:Static local:UiText.Health_GoToSettings}" TextDecorations="Underline" />
                 </Button>
                 <TextBlock Text="→" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
             </StackPanel>
@@ -155,8 +155,8 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Text}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    <Button Grid.Column="1" Content="复制编号" Style="{StaticResource HealthInlineLinkStyle}" Foreground="{StaticResource AccentLightBrush}"
-                            Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="复制编号"
+                    <Button Grid.Column="1" Content="{x:Static local:UiText.Health_CopyId}" Style="{StaticResource HealthInlineLinkStyle}" Foreground="{StaticResource AccentLightBrush}"
+                            Margin="{StaticResource HealthItemGap}" AutomationProperties.Name="{x:Static local:UiText.Health_CopyId}"
                             Command="{Binding DataContext.CopyHealthTrayReferenceCommand, RelativeSource={RelativeSource AncestorType=local:HealthPage}}"
                             CommandParameter="{Binding}" />
                 </Grid>
@@ -164,7 +164,7 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HealthTrayMaterialNote}">
             <Border Style="{StaticResource ConflictFileSurfaceStyle}" Background="{StaticResource SurfaceBrush}">
-                <TextBlock Text="墙纸、地板等建筑材质暂不检查" Style="{StaticResource ConflictProblemReasonStyle}" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Static local:UiText.Health_BuildMaterialsNotChecked}" Style="{StaticResource ConflictProblemReasonStyle}" TextWrapping="Wrap" />
             </Border>
         </DataTemplate>
     </UserControl.Resources>
@@ -172,9 +172,9 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid Margin="{StaticResource HealthToolbarMargin}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="{StaticResource HealthSidebarColumn}" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Button Content="← 返回" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" AutomationProperties.Name="返回冲突检测" />
-            <TextBlock x:Name="HealthTitle" Grid.Column="1" Text="健康性检查" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeLarge}" VerticalAlignment="Bottom" Margin="{StaticResource HealthTitleInset}" />
-            <ToggleButton x:Name="HealthFilterButton" Grid.Column="2" VerticalAlignment="Bottom" Margin="{StaticResource HealthItemGap}" ToolTip="筛选结果" AutomationProperties.Name="健康检查筛选" IsEnabled="{Binding IsConflictWorkNotScanning}">
+            <Button Content="{x:Static local:UiText.Health_Back}" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" AutomationProperties.Name="{x:Static local:UiText.Health_BackToConflicts}" />
+            <TextBlock x:Name="HealthTitle" Grid.Column="1" Text="{x:Static local:UiText.Settings_HealthCheck}" Style="{StaticResource SectionTitleTextStyle}" FontSize="{StaticResource FontSizeLarge}" VerticalAlignment="Bottom" Margin="{StaticResource HealthTitleInset}" />
+            <ToggleButton x:Name="HealthFilterButton" Grid.Column="2" VerticalAlignment="Bottom" Margin="{StaticResource HealthItemGap}" ToolTip="{x:Static local:UiText.Health_FilterResults}" AutomationProperties.Name="{x:Static local:UiText.Health_FilterName}" IsEnabled="{Binding IsConflictWorkNotScanning}">
                 <ToggleButton.Style><Style TargetType="ToggleButton" BasedOn="{StaticResource ConflictFilterButtonStyle}">
                     <Style.Triggers><DataTrigger Binding="{Binding HasActiveHealthFilter}" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></DataTrigger></Style.Triggers>
                 </Style></ToggleButton.Style>
@@ -192,11 +192,11 @@
                                 <ColumnDefinition Width="Auto" MinWidth="{StaticResource HealthFilterMinColumnWidth}" SharedSizeGroup="HealthFilterCol1" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="HealthFilterCol2" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Row="0" Grid.Column="0" x:Name="HealthAllSeverityFilter" Content="全部" IsChecked="{Binding IncludeAllHealthSeverities}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="全部评级" />
-                            <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HealthAbnormalSeverityFilter" Content="异常" IsChecked="{Binding IncludeHealthAbnormal}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="异常" />
-                            <CheckBox Grid.Row="0" Grid.Column="2" x:Name="HealthRiskSeverityFilter" Content="有隐患" IsChecked="{Binding IncludeHealthRisk}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="有隐患" />
-                            <CheckBox Grid.Row="1" Grid.Column="0" x:Name="HealthNoEffectSeverityFilter" Content="不影响" IsChecked="{Binding IncludeHealthNoEffect}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="不影响" />
-                            <CheckBox Grid.Row="1" Grid.Column="1" x:Name="HealthIncompleteSeverityFilter" Content="未分析" IsChecked="{Binding IncludeHealthIncomplete}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="未分析" />
+                            <CheckBox Grid.Row="0" Grid.Column="0" x:Name="HealthAllSeverityFilter" Content="{x:Static local:UiText.Health_All}" IsChecked="{Binding IncludeAllHealthSeverities}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_AllSeverities}" />
+                            <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HealthAbnormalSeverityFilter" Content="{x:Static local:UiText.Health_SeverityAbnormal}" IsChecked="{Binding IncludeHealthAbnormal}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SeverityAbnormal}" />
+                            <CheckBox Grid.Row="0" Grid.Column="2" x:Name="HealthRiskSeverityFilter" Content="{x:Static local:UiText.Health_SeverityRisk}" IsChecked="{Binding IncludeHealthRisk}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SeverityRisk}" />
+                            <CheckBox Grid.Row="1" Grid.Column="0" x:Name="HealthNoEffectSeverityFilter" Content="{x:Static local:UiText.Health_SeverityNoEffect}" IsChecked="{Binding IncludeHealthNoEffect}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SeverityNoEffect}" />
+                            <CheckBox Grid.Row="1" Grid.Column="1" x:Name="HealthIncompleteSeverityFilter" Content="{x:Static local:UiText.Health_SeverityIncomplete}" IsChecked="{Binding IncludeHealthIncomplete}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SeverityIncomplete}" />
                         </Grid>
                         <Border Style="{StaticResource CheckFilterSeparatorStyle}" />
                         <Grid x:Name="HealthSectionChoices">
@@ -206,16 +206,16 @@
                                 <ColumnDefinition Width="Auto" MinWidth="{StaticResource HealthFilterMinColumnWidth}" SharedSizeGroup="HealthFilterCol1" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="HealthFilterCol2" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox Grid.Row="0" Grid.Column="0" x:Name="HealthAllSectionFilter" Content="全部" IsChecked="{Binding IncludeAllHealthSections}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="全部板块" />
-                            <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HealthStructureSectionFilter" Content="文件结构" IsChecked="{Binding IncludeHealthStructureSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="文件结构" />
-                            <CheckBox Grid.Row="0" Grid.Column="2" x:Name="HealthUnreadableSectionFilter" Content="无法读取" IsChecked="{Binding IncludeHealthUnreadableSection}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="无法读取" />
-                            <CheckBox Grid.Row="1" Grid.Column="0" x:Name="HealthArchiveSectionFilter" Content="下载与压缩包" IsChecked="{Binding IncludeHealthArchiveSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="下载与压缩包" />
-                            <CheckBox Grid.Row="1" Grid.Column="1" x:Name="HealthCacheSectionFilter" Content="游戏缓存" IsChecked="{Binding IncludeHealthCacheSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="游戏缓存" />
-                            <CheckBox Grid.Row="1" Grid.Column="2" x:Name="HealthEnvironmentSectionFilter" Content="环境" IsChecked="{Binding IncludeHealthEnvironmentSection}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="环境" />
-                            <CheckBox Grid.Row="2" Grid.Column="0" x:Name="HealthTraySectionFilter" Content="Tray 检测" IsChecked="{Binding IncludeHealthTraySection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="Tray 检测" />
+                            <CheckBox Grid.Row="0" Grid.Column="0" x:Name="HealthAllSectionFilter" Content="{x:Static local:UiText.Health_All}" IsChecked="{Binding IncludeAllHealthSections}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_AllSections}" />
+                            <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HealthStructureSectionFilter" Content="{x:Static local:UiText.Health_SectionStructure}" IsChecked="{Binding IncludeHealthStructureSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionStructure}" />
+                            <CheckBox Grid.Row="0" Grid.Column="2" x:Name="HealthUnreadableSectionFilter" Content="{x:Static local:UiText.Health_SectionUnreadable}" IsChecked="{Binding IncludeHealthUnreadableSection}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionUnreadable}" />
+                            <CheckBox Grid.Row="1" Grid.Column="0" x:Name="HealthArchiveSectionFilter" Content="{x:Static local:UiText.Health_SectionArchive}" IsChecked="{Binding IncludeHealthArchiveSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionArchive}" />
+                            <CheckBox Grid.Row="1" Grid.Column="1" x:Name="HealthCacheSectionFilter" Content="{x:Static local:UiText.Health_SectionCache}" IsChecked="{Binding IncludeHealthCacheSection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionCache}" />
+                            <CheckBox Grid.Row="1" Grid.Column="2" x:Name="HealthEnvironmentSectionFilter" Content="{x:Static local:UiText.Health_SectionEnvironment}" IsChecked="{Binding IncludeHealthEnvironmentSection}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionEnvironment}" />
+                            <CheckBox Grid.Row="2" Grid.Column="0" x:Name="HealthTraySectionFilter" Content="{x:Static local:UiText.Health_SectionTray}" IsChecked="{Binding IncludeHealthTraySection}" Margin="{StaticResource HealthFilterChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_SectionTray}" />
                         </Grid>
                         <Border Style="{StaticResource CheckFilterSeparatorStyle}" />
-                        <CheckBox x:Name="ShowIgnoredHealthToggle" Content="显示已忽略" IsChecked="{Binding ShowIgnoredHealth, Mode=OneWay}" Command="{Binding ToggleShowIgnoredHealthCommand}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="显示已忽略" />
+                        <CheckBox x:Name="ShowIgnoredHealthToggle" Content="{x:Static local:UiText.Health_ShowIgnored}" IsChecked="{Binding ShowIgnoredHealth, Mode=OneWay}" Command="{Binding ToggleShowIgnoredHealthCommand}" Margin="{StaticResource HealthChoiceMargin}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_ShowIgnored}" />
                     </StackPanel>
                 </Border>
             </local:CheckFilterPopup>
@@ -223,13 +223,13 @@
                 <Grid MaxWidth="{StaticResource HealthToolbarPathWidth}" Margin="{StaticResource HealthPathInset}" VerticalAlignment="Center">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Mods：" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
+                    <TextBlock Text="{x:Static local:UiText.Health_ModsPathLabel}" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
                     <local:TailPathText Grid.Column="1" FullPath="{Binding ModsRootDisplay}" />
-                    <TextBlock Grid.Row="1" Text="Tray：" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
+                    <TextBlock Grid.Row="1" Text="{x:Static local:UiText.Health_TrayPathLabel}" Style="{StaticResource CheckToolbarPathLabelStyle}" Margin="{StaticResource CheckThickness0}" />
                     <local:TailPathText Grid.Row="1" Grid.Column="1" FullPath="{Binding TrayRootDisplay}" />
                 </Grid>
-                <Button Content="更改" Click="ChangeScope_Click" IsEnabled="{Binding CanEditSources}" Style="{StaticResource HeaderBackButtonStyle}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" AutomationProperties.Name="更改检查范围" />
-                <Button x:Name="HealthRescanButton" Content="重新检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthRescanInset}"
+                <Button Content="{x:Static local:UiText.Common_Change}" Click="ChangeScope_Click" IsEnabled="{Binding CanEditSources}" Style="{StaticResource HeaderBackButtonStyle}" Foreground="{StaticResource AccentLightBrush}" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static local:UiText.Health_ChangeScope}" />
+                <Button x:Name="HealthRescanButton" Content="{x:Static local:UiText.Health_Rescan}" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthRescanInset}"
                     Padding="{StaticResource HealthRescanPadding}" VerticalAlignment="Center"
                     Visibility="{Binding ShowHealthRescan, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
@@ -243,7 +243,7 @@
                         <ListBox x:Name="HealthSectionNav" ItemsSource="{Binding HealthSections}" VerticalAlignment="Top"
                             Background="{StaticResource SurfaceBrush}" BorderThickness="{StaticResource HealthZeroInset}" Padding="{StaticResource HealthSidebarPadding}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                            KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="健康检查板块">
+                            KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="{x:Static local:UiText.Health_SectionsName}">
                             <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
                                 <Setter Property="Focusable" Value="False" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
@@ -280,7 +280,7 @@
                     <Grid x:Name="HealthResultsBody" ClipToBounds="True">
                         <ListBox x:Name="HealthRowsList" Padding="{StaticResource HealthResultsListPadding}" ItemsSource="{Binding HealthRows}"
                                  Style="{StaticResource VirtualListBoxStyle}" VirtualizingPanel.ScrollUnit="Pixel"
-                                 ScrollViewer.VerticalScrollBarVisibility="Visible" AutomationProperties.Name="健康检查结果">
+                                 ScrollViewer.VerticalScrollBarVisibility="Visible" AutomationProperties.Name="{x:Static local:UiText.Health_ResultsName}">
                             <ListBox.Resources>
                                 <Style TargetType="ScrollBar" BasedOn="{StaticResource ResultVerticalScrollBarStyle}">
                                     <Setter Property="MinWidth" Value="{StaticResource CheckSize12}" />
@@ -289,7 +289,7 @@
                         </ListBox>
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowHealthPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="{Binding HealthPlaceholderText}" Visibility="{Binding IsConflictWorkNotScanning, Converter={StaticResource BooleanToVisibilityConverter}}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" />
-                            <Button x:Name="HealthStartButton" Content="开始检查" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
+                            <Button x:Name="HealthStartButton" Content="{x:Static local:UiText.Health_StartScan}" Command="{Binding StartHealthScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center"
                                 Visibility="{Binding ShowHealthStart, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </StackPanel>
                         <Grid HorizontalAlignment="Center" Width="{StaticResource HealthProgressWidth}"
@@ -302,10 +302,10 @@
                             <TextBlock Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                        Margin="{StaticResource HealthProgressStatusInset}" Style="{StaticResource SectionTitleTextStyle}"
                                        TextAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding ConflictWorkStatus, Mode=OneWay}" /><Run Text="{Binding ConflictWorkProgressText, Mode=OneWay}" /></TextBlock>
-                            <ProgressBar Grid.Row="1" Height="{StaticResource HealthProgressHeight}" AutomationProperties.Name="健康检查进度"
+                            <ProgressBar Grid.Row="1" Height="{StaticResource HealthProgressHeight}" AutomationProperties.Name="{x:Static local:UiText.Health_ProgressName}"
                                          Maximum="{Binding ConflictWorkMaximum, Mode=OneWay}" Value="{Binding ConflictWorkCompleted, Mode=OneWay}"
                                          IsIndeterminate="{Binding ConflictWorkIndeterminate, Mode=OneWay}" />
-                            <Button Grid.Row="2" Content="取消扫描" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}"
+                            <Button Grid.Row="2" Content="{x:Static local:UiText.Health_CancelScan}" Command="{Binding CancelHealthScanCommand}" Style="{StaticResource HeaderBackButtonStyle}"
                                     VerticalAlignment="Top" Margin="{StaticResource HealthStartInset}" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
                         </Grid>
                     </Grid>
@@ -319,7 +319,7 @@
                                 AutomationProperties.Name="{Binding HealthMultiSelectText}" />
                             <TextBlock Text="{Binding HealthSelectionText}" Style="{StaticResource CheckSelectionTextStyle}" Visibility="{Binding IsHealthMultiSelect, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <TextBlock Text="{Binding HealthFileActionStatusText}" Style="{StaticResource CheckSelectionTextStyle}" />
-                            <Button x:Name="UndoHealthDeleteButton" Content="撤回" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}"
+                            <Button x:Name="UndoHealthDeleteButton" Content="{x:Static local:UiText.Health_Undo}" Command="{Binding UndoLastDeleteCommand}" Style="{StaticResource HeaderBackButtonStyle}"
                                 Visibility="{Binding CanUndoHealthDelete, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </WrapPanel>
                     </local:CheckSelectionBar>

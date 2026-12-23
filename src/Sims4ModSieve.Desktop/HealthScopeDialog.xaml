@@ -2,20 +2,20 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Sims4ModSieve.Desktop"
-        Title="检查范围" Width="{StaticResource HealthScopeWidth}" Height="{StaticResource HealthScopeHeight}"
+        Title="{x:Static local:UiText.Health_ScopeTitle}" Width="{StaticResource HealthScopeWidth}" Height="{StaticResource HealthScopeHeight}"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource SurfaceBrush}">
     <Border Background="{StaticResource SurfaceBrush}" Padding="{StaticResource HealthScopePadding}">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <TextBlock x:Name="ScopeTitle" Text="检查范围" FontSize="{StaticResource FontSizeSectionTitle}" FontWeight="Normal" Foreground="{StaticResource InkBrush}" Margin="{StaticResource HealthScopeRowMargin}" />
+            <TextBlock x:Name="ScopeTitle" Text="{x:Static local:UiText.Health_ScopeTitle}" FontSize="{StaticResource FontSizeSectionTitle}" FontWeight="Normal" Foreground="{StaticResource InkBrush}" Margin="{StaticResource HealthScopeRowMargin}" />
             <local:CheckScopeCard Grid.Row="1" VerticalAlignment="Stretch" Style="{StaticResource HealthScopeCardStyle}" Sources="{Binding Sources}" RootPath="{Binding RootPath}" RootWarning="{Binding RootWarning}"
                 ChangeRootCommand="{Binding ChangeRootCommand}" AddCommand="{Binding AddCommand}" RemoveCommand="{Binding RemoveCommand}" ChangePathCommand="{Binding ChangePathCommand}" CanChangePaths="True" />
             <Grid Grid.Row="2" Margin="{StaticResource HealthScopeFooterMargin}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Button Content="＋ 添加" Command="{Binding AddCommand}" Style="{StaticResource HealthScopeAddButtonStyle}" HorizontalAlignment="Left" AutomationProperties.Name="添加检查文件夹" />
+                <Button Content="{x:Static local:UiText.Health_AddFolder}" Command="{Binding AddCommand}" Style="{StaticResource HealthScopeAddButtonStyle}" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static local:UiText.Health_AddFolderName}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="取消" IsCancel="True" Style="{StaticResource HealthScopeSecondaryActionStyle}" Margin="{StaticResource HealthScopeActionGap}" />
-                    <Button Content="确定" IsDefault="True" Click="Confirm_Click" Style="{StaticResource HealthScopePrimaryActionStyle}" />
+                    <Button Content="{x:Static local:UiText.Health_Cancel}" IsCancel="True" Style="{StaticResource HealthScopeSecondaryActionStyle}" Margin="{StaticResource HealthScopeActionGap}" />
+                    <Button Content="{x:Static local:UiText.Health_Confirm}" IsDefault="True" Click="Confirm_Click" Style="{StaticResource HealthScopePrimaryActionStyle}" />
                 </StackPanel>
             </Grid>
         </Grid>

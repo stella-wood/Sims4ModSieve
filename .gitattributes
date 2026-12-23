@@ -1,0 +1,2 @@
+# 资源文字里的换行会原样显示，Windows 检出时不能变成 CRLF
+*.resx text eol=lf

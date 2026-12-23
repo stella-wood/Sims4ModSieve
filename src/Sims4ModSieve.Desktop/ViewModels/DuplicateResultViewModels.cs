@@ -82,20 +82,20 @@ public sealed class DuplicateGroupViewModel : ObservableObject
         }
     }
 
-    public string GroupLabel => $"第 {Index} 组";
+    public string GroupLabel => string.Format(UiText.Duplicate_GroupLabel, Index);
 
     public string Title => System.IO.Path.GetFileName(Model.SuggestedKeepPath);
 
-    public string CopyCountText => $"{Files.Count} 份相同";
+    public string CopyCountText => string.Format(UiText.Duplicate_CopyCount, Files.Count);
 
-    public string Detail => $"{FormatBytes(Model.FileSize)} / 份 · 可清理 {FormatBytes(Model.ReclaimableBytes)}";
+    public string Detail => string.Format(UiText.Duplicate_GroupSize, FormatBytes(Model.FileSize), FormatBytes(Model.ReclaimableBytes));
 
     public string SectionTitle => Model.Section switch
     {
-        DuplicateSection.FocusCrossScope => "重点目录与其他位置重复",
-        DuplicateSection.FocusInternal => "重点目录内部重复",
-        DuplicateSection.ReferenceInternal => "参照目录内部重复",
-        _ => "普通重复",
+        DuplicateSection.FocusCrossScope => UiText.Duplicate_SectionFocusCrossScope,
+        DuplicateSection.FocusInternal => UiText.Duplicate_SectionFocusInternal,
+        DuplicateSection.ReferenceInternal => UiText.Duplicate_SectionReferenceInternal,
+        _ => UiText.Duplicate_SectionOrdinary,
     };
 
     public bool HasSectionLabel => Model.Section is DuplicateSection.FocusInternal or DuplicateSection.ReferenceInternal;
