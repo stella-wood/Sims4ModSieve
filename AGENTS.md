@@ -160,7 +160,7 @@ ViewModel → IFileActionService → IRecycleBinAdapter → Windows Shell
 视觉、尺寸、颜色、字体见 `docs/design/UI设计风格规范-v1.md`。最常被改坏的几条：
 
 - 气质：克制、温暖、清楚，有工具感。不用默认蓝、大圆角、大面积渐变或玻璃效果。
-- 桌面界面文字写在 `src/Sims4ModSieve.Desktop/UiText.resx`，XAML 用 `{x:Static local:UiText.键名}`，C# 用 `UiText.键名`，带变量的用 `string.Format`。整句放一条，变量用 `{0}`，不拆成几段拼接。写进日志或计时文件的内容、标识和测试比对用的文字不放进去。
+- 桌面界面文字写在 `src/Sims4ModSieve.Desktop/UiText.resx`，XAML 用 `{x:Static local:UiText.键名}`，C# 用 `UiText.键名`，带变量的用 `string.Format`。整句放一条，变量用 `{0}`，不拆成几段拼接。写进日志或计时文件的内容、标识和测试比对用的文字不放进去。守卫 B10 会拦直接写在代码里的中文。
 - 文案用短语，按钮不加句号，不写防御性说明，不把标题、按钮和提示重复说三遍。
 - 完整路径必须含文件名，可以截断显示，Tooltip 给全文。
 - 首页随窗口舒展，字号和图标不放大；不用 Viewbox 整页缩放。

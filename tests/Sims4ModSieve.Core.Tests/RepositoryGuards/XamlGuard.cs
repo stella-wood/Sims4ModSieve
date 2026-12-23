@@ -97,7 +97,7 @@ internal static class XamlGuard
     }
 
     // 使用元素类型和命名范围，插入正常兄弟节点不会挪动旧例外；同键重复项按数量逐条消耗。
-    private static string XmlPath(XElement element) => string.Join("/", element.AncestorsAndSelf().Reverse().Select(node =>
+    internal static string XmlPath(XElement element) => string.Join("/", element.AncestorsAndSelf().Reverse().Select(node =>
         node.Name.LocalName + (node.Attribute(Xaml + "Key") is { } key ? "[@Key=" + key.Value + "]"
             : node.Attribute(Xaml + "Name") is { } name ? "[@Name=" + name.Value + "]" : "")));
 }

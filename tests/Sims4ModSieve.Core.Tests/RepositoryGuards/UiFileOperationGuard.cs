@@ -43,7 +43,7 @@ internal static class UiFileOperationGuard
         return findings;
     }
 
-    private static SyntaxTree ParseAllBranches(string path)
+    internal static SyntaxTree ParseAllBranches(string path)
     {
         var text = File.ReadAllText(path);
         var parsed = CSharpSyntaxTree.ParseText(text, path: path);

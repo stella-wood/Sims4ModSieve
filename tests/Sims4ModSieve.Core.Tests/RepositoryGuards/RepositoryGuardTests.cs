@@ -33,6 +33,9 @@ public sealed class RepositoryGuardTests
     [TestMethod]
     public void B9_AiGuideHasNoRepositoryDocuments() => Check("B9");
 
+    [TestMethod]
+    public void B10_DesktopChineseTextLivesInResources() => Check("B10");
+
     internal static List<GuardFinding> Scan(string root, string rule) => rule switch
     {
         "B1" => DependencyBoundaryGuard.Scan(root),
@@ -42,6 +45,7 @@ public sealed class RepositoryGuardTests
         "B6" => ThemeResourceGuard.Scan(root),
         "B8" => GoldenPathGuard.Scan(root),
         "B9" => AiGuideGuard.Scan(root),
+        "B10" => UiTextGuard.Scan(root),
         _ => throw new ArgumentOutOfRangeException(nameof(rule)),
     };
 

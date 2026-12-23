@@ -67,6 +67,49 @@ public sealed class GuardDetectionTests
     }
 
     [TestMethod]
+    public void UiTextGuardFindsChineseInCodeAndXaml()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("src/Sims4ModSieve.Desktop/Probe.cs", """
+            class Probe {
+                string Plain = "删除";
+                string Escaped = "\u5220";
+                string Count(int n) => $"共 {n} 个";
+                string Nested(bool b) => $"{(b ? "是" : "no")}";
+            }
+            """);
+        repository.Write("src/Sims4ModSieve.Desktop/Probe.xaml", Xaml("""
+            <StackPanel>
+              <TextBlock Text="标题" />
+              <TextBlock>正文</TextBlock>
+              <Style><Setter Property="Text" Value="样式" /></Style>
+            </StackPanel>
+            """));
+        var findings = RepositoryGuardTests.Scan(repository.Root, "B10");
+        Assert.HasCount(4, findings.Where(finding => finding.File.EndsWith(".cs", StringComparison.Ordinal)));
+        Assert.HasCount(3, findings.Where(finding => finding.File.EndsWith(".xaml", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void UiTextGuardIgnoresCommentsFontNamesResourcesAndOtherProjects()
+    {
+        using var repository = new TemporaryRepository();
+        repository.Write("src/Sims4ModSieve.Desktop/Probe.cs", """
+            /// <summary>说明</summary>
+            class Probe { /* 注释 */ string Text = UiText.Common_Delete; string Icon = "delete"; } // 注释
+            """);
+        repository.Write("src/Sims4ModSieve.Desktop/Probe.xaml", Xaml("""
+            <StackPanel>
+              <!-- 注释 -->
+              <TextBlock FontFamily="等线" Text="{x:Static local:UiText.Common_Delete}" />
+              <Style><Setter Property="FontFamily" Value="Segoe UI, 等线" /></Style>
+            </StackPanel>
+            """).Replace("<StackPanel>", "<StackPanel xmlns:local='clr-namespace:Sims4ModSieve.Desktop'>"));
+        repository.Write("src/Sims4ModSieve.Core/Probe.cs", "class Probe { string Text = \"底层\"; }");
+        Assert.IsEmpty(RepositoryGuardTests.Scan(repository.Root, "B10"));
+    }
+
+    [TestMethod]
     public void XamlGuardAllowsColorTokensButRejectsPageTemplateAndSetterLiterals()
     {
         using var repository = new TemporaryRepository();
