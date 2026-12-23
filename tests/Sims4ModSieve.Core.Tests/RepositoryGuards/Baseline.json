@@ -446,5 +446,810 @@
     "Line": 17,
     "Key": "../../artifacts/conflict-grouping-v2-statistics.json",
     "Reason": "用户确认将实施时检出的旧断链逐条记入基线，不修改现有文档；原问题：链接 ../../artifacts/conflict-grouping-v2-statistics.json：目标不存在、大小写不符或超出仓库：artifacts/conflict-grouping-v2-statistics.json"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/DuplicateRunService.cs",
+    "Line": 41,
+    "Key": "DuplicateRunService.RunAsync|$\"目录 {index + 1}\"",
+    "Reason": "扫描来源的内部编号，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/FileActionDialogService.cs",
+    "Line": 40,
+    "Key": "FileActionDialogService.ShowConflictGroupingWarning|\"份）\"",
+    "Reason": "在 Core 生成的提示语里定位「份）」，插入不换行标记；须与 Core 的文字一致。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/FileActionDialogService.cs",
+    "Line": 40,
+    "Key": "FileActionDialogService.ShowConflictGroupingWarning|\"\\u2060份）\"",
+    "Reason": "在 Core 生成的提示语里定位「份）」，插入不换行标记；须与 Core 的文字一致。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 33,
+    "Key": "InstallerChecks.CheckPath|\"安装位置\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 35,
+    "Key": "InstallerChecks.CheckPath|\"游戏用户目录\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 36,
+    "Key": "InstallerChecks.CheckPath|\"工具数据目录\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 37,
+    "Key": "InstallerChecks.CheckPath|\"文档中的《模拟人生 4》文件夹\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 41,
+    "Key": "InstallerChecks.CheckPath|\"Mods：没有可用的自定义位置\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 43,
+    "Key": "InstallerChecks.CheckPath|\"Tray：没有可用的自定义位置\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 45,
+    "Key": "InstallerChecks.CheckPath|$\"命中受保护目录：{match}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 60,
+    "Key": "InstallerChecks.CheckPath|$\"{name}：按完整路径匹配\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 73,
+    "Key": "InstallerChecks.ReadSettings|\"无法定位旧设置：工具数据目录没有上一级目录\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 82,
+    "Key": "InstallerChecks.ReadSettings|$\"无法定位设置：{exception.Message}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 90,
+    "Key": "InstallerChecks.ReadSettings|\"设置为空或缺少 Sources 字段\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 91,
+    "Key": "InstallerChecks.ReadSettings|$\"读取设置：{file}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 96,
+    "Key": "InstallerChecks.ReadSettings|$\"设置不存在：{file}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 100,
+    "Key": "InstallerChecks.ReadSettings|$\"跳过设置：{file}。{exception.Message}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 118,
+    "Key": "InstallerChecks.CheckDirectory|$\"{name}：{path}。解析失败，{exception.Message}。\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 119,
+    "Key": "InstallerChecks.CheckDirectory|\"无可用的完整路径\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/InstallerChecks.cs",
+    "Line": 119,
+    "Key": "InstallerChecks.CheckDirectory|$\"使用完整路径 {full}\"",
+    "Reason": "安装检查命令写到控制台日志的内容，不属于桌面界面。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.cs",
+    "Line": 102,
+    "Key": "SettingsSupportService.RedactDiagnosticPaths|\"\\\\\\\\<用户>\"",
+    "Reason": "诊断日志里替换用户名的占位文字，不属于界面文字。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.cs",
+    "Line": 103,
+    "Key": "SettingsSupportService.RedactDiagnosticPaths|\"\\\\<用户>\"",
+    "Reason": "诊断日志里替换用户名的占位文字，不属于界面文字。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.cs",
+    "Line": 106,
+    "Key": "SettingsSupportService.RedactDiagnosticPaths|\"$1<用户>\"",
+    "Reason": "诊断日志里替换用户名的占位文字，不属于界面文字。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.cs",
+    "Line": 125,
+    "Key": "SettingsSupportService.OpenFolder|\"文件夹不可访问\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/SettingsSupportService.cs",
+    "Line": 142,
+    "Key": "SettingsSupportService.OpenLicenseDocument|\"未知的许可文件\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UnexpectedErrorHandler.cs",
+    "Line": 24,
+    "Key": "UnexpectedErrorHandler.Report|\"发生了未预期的问题，请重试。\"",
+    "Reason": "资源读取失败时也要能弹出这条提示，不能依赖 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UnexpectedErrorHandler.cs",
+    "Line": 27,
+    "Key": "UnexpectedErrorHandler.Report|\"\\n\\n详细信息已写入本地日志。\"",
+    "Reason": "资源读取失败时也要能弹出这条提示，不能依赖 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UnexpectedErrorHandler.cs",
+    "Line": 39,
+    "Key": "UnexpectedErrorHandler.LogProtectedPath|\"已拒绝修改程序目录\"",
+    "Reason": "错误日志的标题，日志不翻译。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 105,
+    "Key": "UpdateCheckService.GetAssetAsync|\"更新下载失败\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 109,
+    "Key": "UpdateCheckService.GetAssetAsync|\"更新下载跳转过多\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 138,
+    "Key": "UpdateCheckService.StartInstallerAsync|\"无法启动更新安装包\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 142,
+    "Key": "UpdateCheckService.StartInstallerAsync|\"更新安装包已退出，当前版本未关闭\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/UpdateCheckService.Download.cs",
+    "Line": 143,
+    "Key": "UpdateCheckService.StartInstallerAsync|\"更新安装包未能及时启动，请重试\"",
+    "Reason": "异常自带的说明，不显示在界面上；界面显示的是 UiText 里的统一提示。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 28,
+    "Key": "WindowsStorageProfile.GetVolume|\"当前平台不支持卷探测\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 39,
+    "Key": "WindowsStorageProfile.GetVolume|\"无法打开来源目录\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 47,
+    "Key": "WindowsStorageProfile.GetVolume|\"无法解析本地卷（可能是网络位置）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 52,
+    "Key": "WindowsStorageProfile.GetVolume|\"无法识别本地卷\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 65,
+    "Key": "WindowsStorageProfile.Describe|$\"卷 {index + 1} \"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 67,
+    "Key": "WindowsStorageProfile.Describe|\"有寻道惩罚（通常为 HDD）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 68,
+    "Key": "WindowsStorageProfile.Describe|\"无寻道惩罚（通常为 SSD）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 69,
+    "Key": "WindowsStorageProfile.Describe|$\"SSD/HDD 未知（{volume.UnknownReason}）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 70,
+    "Key": "WindowsStorageProfile.Describe|$\"SSD/HDD 未知（{reason}）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 71,
+    "Key": "WindowsStorageProfile.Describe|\"未探测（手动档或没有参与哈希的来源）\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 84,
+    "Key": "WindowsStorageProfile.QueryVolume|\"无法打开存储卷\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Services/WindowsStorageProfile.cs",
+    "Line": 89,
+    "Key": "WindowsStorageProfile.QueryVolume|\"设备未返回寻道惩罚\"",
+    "Reason": "本文件由 CLI 链接编译，不能引用桌面项目的 UiText；内容是存储探测说明。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/ConflictResultSession.Groups.cs",
+    "Line": 464,
+    "Key": "ConflictResultSession.AddGroupFileRows|\"内容完全相同\"",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/ConflictResultSession.Groups.cs",
+    "Line": 466,
+    "Key": "ConflictResultSession.AddGroupFileRows|\"已被包含\"",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/ConflictResultSession.Groups.cs",
+    "Line": 466,
+    "Key": "ConflictResultSession.AddGroupFileRows|\"存在不同\"",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictActions.cs",
+    "Line": 51,
+    "Key": "MainWindowViewModel.ObserveFileRowActionAsync|\"文件操作遇到异常，请核对文件状态\"",
+    "Reason": "弹窗标题同时写进错误日志，日志不翻译；翻译界面前要把标题和日志文字分开。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictActions.cs",
+    "Line": 253,
+    "Key": "MainWindowViewModel.DeleteResultFileAsync|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictActions.cs",
+    "Line": 258,
+    "Key": "MainWindowViewModel.DeleteResultFileAsync|\"删除没有完成\"",
+    "Reason": "弹窗标题同时写进错误日志，日志不翻译；翻译界面前要把标题和日志文字分开。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictSelection.cs",
+    "Line": 46,
+    "Key": "MainWindowViewModel.InitializeConflictSelection|\"删除没有完成\"",
+    "Reason": "弹窗标题同时写进错误日志，日志不翻译；翻译界面前要把标题和日志文字分开。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictSelection.cs",
+    "Line": 48,
+    "Key": "MainWindowViewModel.InitializeConflictSelection|\"禁用没有完成\"",
+    "Reason": "弹窗标题同时写进错误日志，日志不翻译；翻译界面前要把标题和日志文字分开。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictSelection.cs",
+    "Line": 179,
+    "Key": "MainWindowViewModel.DeleteSelectedConflictFilesAsync|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ConflictSelection.cs",
+    "Line": 181,
+    "Key": "MainWindowViewModel.DeleteSelectedConflictFilesAsync|\"删除没有完成\"",
+    "Reason": "弹窗标题同时写进错误日志，日志不翻译；翻译界面前要把标题和日志文字分开。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 438,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"冲突检测\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 439,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"未完成\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 524,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"界面 · 同步扫描期间的筛选\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 547,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"完成\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 553,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"已取消\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 562,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"未完成\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 571,
+    "Key": "MainWindowViewModel.StartConflictScanAsync|\"失败\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 638,
+    "Key": "MainWindowViewModel.BuildConflictScanResults|\"界面 · 生成冲突会话和结果行\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 647,
+    "Key": "MainWindowViewModel.BuildConflictScanResults|\"整文件核对 · 枚举目录和文件信息\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Conflicts.cs",
+    "Line": 670,
+    "Key": "MainWindowViewModel.PublishConflictScanResults|\"界面 · 生成冲突会话和结果行\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.FileManagement.cs",
+    "Line": 240,
+    "Key": "MainWindowViewModel.DeleteIgnoredFilesAsync|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.FileManagement.cs",
+    "Line": 386,
+    "Key": "MainWindowViewModel.DeleteDisabledFilesAsync|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.FileManagement.cs",
+    "Line": 535,
+    "Key": "MainWindowViewModel.RestoreManagedFilesAsync|\"恢复\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Health.cs",
+    "Line": 613,
+    "Key": "MainWindowViewModel.DeleteHealthFileAsync|\"健康检查\"",
+    "Reason": "待删除文件的来源标识，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.HealthSelection.cs",
+    "Line": 72,
+    "Key": "MainWindowViewModel.HealthSelectionCandidates|\"健康检查\"",
+    "Reason": "待删除文件的来源标识，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 24,
+    "Key": "MainWindowViewModel.FormatScanTiming|@\"总耗时[:：]\\s*(?<ms>\\d+(?:\\.\\d+)?) ms\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 35,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"总耗时\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 36,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"扫描范围：\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 41,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"阶段外调度/收尾：\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 43,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"阶段外调度/收尾：\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 65,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"文件\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 65,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"总字节\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 65,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"索引资源条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 78,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"并发上限\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 79,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"文件\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 79,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"输入字节\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 80,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"资源/模块条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 80,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"资源/模块条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 82,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"读取条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 82,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"解压尝试\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 83,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"未完成条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 85,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"读取条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 85,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"解压尝试\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 85,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"解压成功\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 86,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"未进入解压\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 86,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"未完成条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 88,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"处理字节\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 90,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"整文件 SHA-256\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 91,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"处理字节\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 93,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"跳过文件\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 93,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"跳过文件\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 94,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"结果项\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 94,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"结果项\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 100,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"候选比较条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 101,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"候选比较条目\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.ScanTiming.cs",
+    "Line": 101,
+    "Key": "MainWindowViewModel.FormatScanTiming|\"未进入候选比较\"",
+    "Reason": "解析扫描计时文本用的字段名，须与写入时逐字一致，不显示在界面上。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Settings.cs",
+    "Line": 434,
+    "Key": "MainWindowViewModel.BeginResultRenderingTiming|\"界面 · 绑定、首屏布局和绘制提交\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.Settings.cs",
+    "Line": 435,
+    "Key": "MainWindowViewModel.BeginResultRenderingTiming|\"界面 · 结果绑定（无可见窗口，未测渲染）\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 537,
+    "Key": "MainWindowViewModel.StartScanAsync|\"重复检测\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 538,
+    "Key": "MainWindowViewModel.StartScanAsync|\"未完成\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 579,
+    "Key": "MainWindowViewModel.StartScanAsync|\"界面 · 生成重复结果模型\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 589,
+    "Key": "MainWindowViewModel.StartScanAsync|\"完成\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 596,
+    "Key": "MainWindowViewModel.StartScanAsync|\"已取消\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 605,
+    "Key": "MainWindowViewModel.StartScanAsync|\"失败\"",
+    "Reason": "写进扫描计时或扫描记录的阶段名、状态名，日志内容不翻译；同一文字若要显示在界面上，另走 UiText。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 741,
+    "Key": "MainWindowViewModel.DeleteSelectedAsync|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 796,
+    "Key": "MainWindowViewModel.UndoLastDeleteAsync|\"恢复\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/ViewModels/MainWindowViewModel.cs",
+    "Line": 862,
+    "Key": "MainWindowViewModel.ShowFileActionFailures|\"删除\"",
+    "Reason": "动作名参与判断（ShowFileActionFailures 按「删除」同步健康检查结果）；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Themes/CheckResults.xaml",
+    "Line": 158,
+    "Key": "ResourceDictionary/Style/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/@Value=内容完全相同",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Themes/CheckResults.xaml",
+    "Line": 159,
+    "Key": "ResourceDictionary/Style/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/@Value=存在不同",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
+  },
+  {
+    "Rule": "B10",
+    "File": "src/Sims4ModSieve.Desktop/Themes/CheckResults.xaml",
+    "Line": 160,
+    "Key": "ResourceDictionary/Style/Setter/Setter.Value/ControlTemplate/ControlTemplate.Triggers/Trigger/@Value=已被包含",
+    "Reason": "CheckResults.xaml 的触发器按这几个词选颜色，两边须逐字一致；翻译界面前改成枚举。"
   }
 ]
