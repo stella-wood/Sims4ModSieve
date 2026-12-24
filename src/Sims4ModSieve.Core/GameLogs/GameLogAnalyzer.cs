@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Security;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
-using System.Xml.Linq;
 
 namespace Sims4ModSieve.Core.GameLogs;
 
@@ -81,9 +81,8 @@ public static partial class GameLogAnalyzer
                     continue;
 
                 // Add each complete report so an interrupted write only loses the unfinished tail.
-                using var subtree = reader.ReadSubtree();
-                var report = XElement.Load(subtree, LoadOptions.PreserveWhitespace);
-                var raw = report.Element("desyncdata")?.Value ?? "";
+                var report = ReadFields(reader);
+                var raw = report.GetValueOrDefault("desyncdata", "");
                 var original = RedactUserPaths(raw);
                 var categoryId = ReadField(report, "categoryid")?.Trim();
                 var (key, firstLine, interactionId) = GameLogEntryParser.Parse(original, isUi,
@@ -103,6 +102,34 @@ public static partial class GameLogAnalyzer
         {
             return GameLogFileStatus.ReadFailed;
         }
+    }
+
+    // XElement.Load takes quadratic time on deep nesting, so only the text of each direct child is collected.
+    private static Dictionary<string, string> ReadFields(XmlReader reader)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        var text = new StringBuilder();
+        string? name = null;
+        using var report = reader.ReadSubtree();
+        while (report.Read())
+        {
+            if (report.Depth == 1 && report.NodeType == XmlNodeType.Element)
+            {
+                name = report.NamespaceURI.Length == 0 ? report.LocalName : null;
+                text.Clear();
+                if (name is not null && report.IsEmptyElement)
+                    fields.TryAdd(name, "");
+            }
+            else if (report.Depth == 1 && report.NodeType == XmlNodeType.EndElement)
+            {
+                if (name is not null)
+                    fields.TryAdd(name, text.ToString());
+            }
+            else if (report.Depth > 1 && report.NodeType is XmlNodeType.Text or XmlNodeType.CDATA
+                or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+                text.Append(report.Value);
+        }
+        return fields;
     }
 
     private static GameLogClue BuildClue(GameLogKey key, GameLogOccurrence[] occurrences)
@@ -128,8 +155,8 @@ public static partial class GameLogAnalyzer
         Path.GetFileName(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         && Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase);
 
-    private static string? ReadField(XElement report, string field) =>
-        report.Element(field) is { } element ? RedactUserPaths(element.Value) : null;
+    private static string? ReadField(Dictionary<string, string> report, string field) =>
+        report.TryGetValue(field, out var value) ? RedactUserPaths(value) : null;
 
     private static Version? ReadVersion(string? signature) =>
         signature is not null && Version.TryParse(BuildVersion().Match(signature).Value, out var version) ? version : null;

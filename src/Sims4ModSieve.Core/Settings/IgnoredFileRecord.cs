@@ -21,7 +21,8 @@ public sealed record IgnoredFileRecord(string Path, long Size, DateTime IgnoredA
             return Validate(ignored.Deserialize<IgnoredFileRecord[]>());
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return []; }
-        catch (JsonException exception)
+        // TryGetProperty throws InvalidOperationException for a property name with a broken Unicode escape.
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             throw new InvalidDataException($"忽略列表格式无效：{path}", exception);
         }

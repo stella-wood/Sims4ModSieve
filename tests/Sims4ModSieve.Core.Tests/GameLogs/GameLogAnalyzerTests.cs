@@ -241,6 +241,51 @@ public sealed class GameLogAnalyzerTests
             GameLogAnalyzer.RedactUserPaths($"'{profile}' or '{archive}'"));
     }
 
+    [TestMethod]
+    [Timeout(30_000)]
+    public void ReadsStackFrameWithVeryLongPathInLinearTime()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        WriteScript(mods, "first.ts4script", "addon/utils.pyc");
+        var folders = string.Concat(Enumerable.Repeat("a/", 1_000_000));
+        WriteLog(temp, "lastException.txt", Report($"ValueError: invalid value\n  File \"{folders}addon/utils.py\", line 1"));
+
+        var frame = GameLogAnalyzer.Analyze(temp.Path, mods).Clues.Single().Occurrences.Single().Frames.Single();
+
+        StringAssert.EndsWith(frame.ScriptMods.Single(), "first.ts4script");
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void ReadsReportWithDeeplyNestedElementsInLinearTime()
+    {
+        using var temp = new TempDirectory();
+        const int depth = 300_000;
+        temp.WriteFile("lastException.txt", "<root><report><extra>" + string.Concat(Enumerable.Repeat("<a>", depth))
+            + string.Concat(Enumerable.Repeat("</a>", depth)) + "</extra><desyncdata>Unsupported wording</desyncdata></report></root>");
+
+        var report = GameLogAnalyzer.Analyze(temp.Path);
+
+        Assert.AreEqual(GameLogFileStatus.Read, report.Files.Single().Status);
+        Assert.AreEqual("Unsupported wording", report.Clues.Single().FirstLine);
+    }
+
+    [TestMethod]
+    public void ReadsFirstFieldTextIncludingNestedElementsAndCData()
+    {
+        using var temp = new TempDirectory();
+        temp.WriteFile("lastUIException.txt", "<root><report xmlns:x=\"urn:x\"><x:desyncdata>other</x:desyncdata>"
+            + "<extra><desyncdata>nested field</desyncdata></extra>"
+            + "<desyncdata>Type<b>Error<i>:</i></b><!-- note --><![CDATA[ a < b]]> <b> </b>end</desyncdata>"
+            + "<desyncdata>second</desyncdata><categoryid/></report><report/></root>");
+
+        var occurrences = GameLogAnalyzer.Analyze(temp.Path).UiClues.SelectMany(clue => clue.Occurrences).ToArray();
+
+        CollectionAssert.AreEquivalent(new[] { "TypeError: a < b  end", "" },
+            occurrences.Select(item => item.OriginalText).ToArray());
+    }
+
     private static XElement Report(string data, string time = "2026-01-01 13:00:00", string? category = null) =>
         new("report", new XElement("createtime", time),
             new XElement("buildsignature", "Local.Sample.Sample.1.126.73.1030-1.200.000.714.Release"),

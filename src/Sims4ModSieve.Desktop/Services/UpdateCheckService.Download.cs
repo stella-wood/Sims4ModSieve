@@ -90,9 +90,8 @@ public sealed partial class UpdateCheckService
             var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
             {
-                var next = location.IsAbsoluteUri ? location : new Uri(uri, location);
                 response.Dispose();
-                if (next.Scheme != "https" || !next.IsDefaultPort || next.UserInfo.Length != 0
+                if (!Uri.TryCreate(uri, location, out var next) || next.Scheme != "https" || !next.IsDefaultPort || next.UserInfo.Length != 0
                     || next.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
                     throw new InvalidDataException(UiText.Update_InvalidRedirect);
                 uri = next;

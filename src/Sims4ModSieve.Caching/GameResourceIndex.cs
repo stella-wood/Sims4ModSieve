@@ -281,7 +281,8 @@ public sealed class GameResourceIndex(string dataDirectory)
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT inventory_issues, package_issues FROM snapshot WHERE id = 1;";
                 using var row = command.ExecuteReader();
-                if (!row.Read() || JsonSerializer.Deserialize<string[]>(row.GetString(0)) is not { } savedInventoryIssues
+                if (!row.Read() || row.IsDBNull(0) || row.IsDBNull(1)
+                    || JsonSerializer.Deserialize<string[]>(row.GetString(0)) is not { } savedInventoryIssues
                     || !savedInventoryIssues.SequenceEqual(inventory.Issues, StringComparer.Ordinal)
                     || JsonSerializer.Deserialize<PackageReadIssue[]>(row.GetString(1)) is not { } packageIssues
                     || packageIssues.Any(issue => issue is null))
@@ -402,7 +403,8 @@ public sealed class GameResourceIndex(string dataDirectory)
         if (schemaVersion is not (2 or 3 or SchemaVersion)) return null;
         command.CommandText = "SELECT game_root, game_version, package_fingerprint, is_complete FROM snapshot WHERE id = 1;";
         using var row = command.ExecuteReader();
-        if (!row.Read()) return null;
+        // 列虽声明 NOT NULL，文件损坏后仍可能读出 NULL。
+        if (!row.Read() || row.IsDBNull(0) || row.IsDBNull(2) || row.IsDBNull(3)) return null;
         // 旧快照可能漏了三位数资料包，只能确认已经命中的资源。
         var isComplete = row.GetBoolean(3) && schemaVersion == SchemaVersion;
         return new(row.GetString(0), row.IsDBNull(1) ? null : row.GetString(1), row.GetString(2), isComplete);

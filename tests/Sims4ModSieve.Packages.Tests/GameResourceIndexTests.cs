@@ -180,6 +180,46 @@ public sealed class GameResourceIndexTests
     }
 
     [TestMethod]
+    [DataRow("game_root")]
+    [DataRow("package_fingerprint")]
+    [DataRow("is_complete")]
+    [DataRow("inventory_issues")]
+    [DataRow("package_issues")]
+    public async Task SnapshotWithMissingRequiredValueIsTreatedAsInvalidAndRebuilt(string column)
+    {
+        using var temp = new TempDirectory();
+        var game = temp.CreateDirectory("game");
+        var data = temp.CreateDirectory("data");
+        var key = new ResourceKey(1, 0, 1);
+        WritePackage(temp, "game/Data/base.package", key);
+        // An unreadable package keeps the snapshot incomplete, so the saved issue lists are read as well.
+        temp.WriteFile("game/Data/broken.package", "broken");
+        var index = new GameResourceIndex(data);
+        var reader = LlamaLogicPackageIndexReader.CreateDefault();
+        await index.RefreshAsync(game, reader);
+        using (var connection = new SqliteConnection($"Data Source={Path.Combine(data, "cache", "game-index.sqlite3")};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            // Damaged pages can return NULL even though the original table forbids it.
+            command.CommandText = "CREATE TABLE damaged AS SELECT * FROM snapshot; DROP TABLE snapshot; "
+                + $"ALTER TABLE damaged RENAME TO snapshot; UPDATE snapshot SET {column} = NULL;";
+            command.ExecuteNonQuery();
+        }
+
+        if (column is "game_root" or "package_fingerprint" or "is_complete")
+        {
+            Assert.IsNull(index.Inspect(game).Snapshot);
+            Assert.IsNull(index.FindPresent([key]));
+        }
+        var rebuilt = await index.RefreshAsync(game, reader);
+
+        Assert.AreEqual(1, rebuilt.ResourceCount);
+        Assert.IsNotNull(index.Inspect(game).Snapshot);
+        Assert.Contains(key, index.FindPresent([key])!.PresentKeys);
+    }
+
+    [TestMethod]
     public async Task RefreshRereadsEveryPackageWhenPathSizeTimestampOrGameVersionChanges()
     {
         using var temp = new TempDirectory();

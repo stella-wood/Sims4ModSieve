@@ -95,6 +95,17 @@ public sealed class UpdateDownloadTests
     }
 
     [TestMethod]
+    public async Task MalformedRedirectIsReportedAsInvalidDownload()
+    {
+        using var files = new Scenario();
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+            { Headers = { Location = new Uri("//[", UriKind.Relative) } }));
+        using var client = new HttpClient(handler);
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => new UpdateCheckService(client).DownloadAsync(Update(), temporaryRoot: files.Root));
+        Assert.IsFalse(Directory.EnumerateFileSystemEntries(files.Root).Any());
+    }
+
+    [TestMethod]
     public async Task DownloadWithoutLengthStopsAtSizeLimitAndDiscardsPartialFile()
     {
         using var files = new Scenario();
