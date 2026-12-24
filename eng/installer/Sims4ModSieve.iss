@@ -41,6 +41,8 @@ UninstallDisplayIcon={app}\Sims4ModSieve.exe
 OutputDir={#OutputDirectory}
 OutputBaseFilename=Sims4ModSieve-{#AppVersion}-setup
 Compression=lzma2
+; 桌面版和 CLI 各带一份相同的 .NET 运行时，在压缩流里相距约 130 MiB；字典要大于这个距离才能只存一份。安装时占用同样大小的内存。
+LZMADictionarySize=196608
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=no
