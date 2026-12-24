@@ -102,11 +102,25 @@ public static class InstallerReviewWindows {
 '@
 
 function Update-ReviewProcesses {
-    $processes = @(Get-CimInstance Win32_Process | Where-Object Name -ne 'explorer.exe' | Select-Object ProcessId,ParentProcessId)
-    $ids = @($script:reviewProcess.Id)
-    for ($level = 0; $level -lt 6; $level++) { $ids += @($processes | Where-Object { $_.ParentProcessId -in $ids } | ForEach-Object { [int]$_.ProcessId }) }
-    [InstallerReviewWindows]::ProcessIds = [int[]]($ids | Select-Object -Unique)
-    return @($processes | Where-Object { $_.ProcessId -in $ids }).Count -gt 0
+    $processes = @(Get-CimInstance Win32_Process | Where-Object Name -ne 'explorer.exe' | Select-Object ProcessId,ParentProcessId,CreationDate,Name)
+    # ParentProcessId 在父进程退出后不会清空，编号又会被 Windows 重新分配；创建时间早于“父进程”的不是它的子进程。
+    if (-not [object]::ReferenceEquals($script:startedProcess, $script:reviewProcess)) {
+        $script:reviewStart = $script:reviewProcess.StartTime
+        if (-not $script:reviewStart) { throw "Cannot read the start time of process $($script:reviewProcess.Id)." }
+        $script:startedProcess = $script:reviewProcess
+    }
+    $started = @{ [int]$script:reviewProcess.Id = $script:reviewStart }
+    for ($level = 0; $level -lt 6; $level++) {
+        foreach ($process in $processes) {
+            $parentStart = $started[[int]$process.ParentProcessId]
+            if ($parentStart -and -not $started.ContainsKey([int]$process.ProcessId) -and $process.CreationDate -ge $parentStart) {
+                $started[[int]$process.ProcessId] = $process.CreationDate
+            }
+        }
+    }
+    [InstallerReviewWindows]::ProcessIds = [int[]]@($started.Keys)
+    $script:reviewRunning = @($processes | Where-Object { $started.ContainsKey([int]$_.ProcessId) })
+    return $script:reviewRunning.Count -gt 0
 }
 
 function Wait-ReviewExit {
@@ -162,6 +176,8 @@ function Stop-ReviewOnTimeout([string]$Message) {
             $Message
             Get-PSCallStack | Select-Object -Skip 1 | ForEach-Object { "$($_.FunctionName) $($_.Location)" }
         )
+        $details += "Review process $($script:reviewProcess.Id) started $($script:reviewStart.ToString('o')); now $([DateTime]::Now.ToString('o'))"
+        $details += $script:reviewRunning | ForEach-Object { "Running: $($_.Name) pid=$($_.ProcessId) parent=$($_.ParentProcessId) created=$($_.CreationDate.ToString('o'))" }
         $windows = [InstallerReviewWindows]::Windows($true)
         if ($windows.Count -eq 0) { $details += 'No visible installer windows.' }
         for ($i = 0; $i -lt $windows.Count; $i++) {
