@@ -107,8 +107,7 @@ public sealed class SharedCheckControlsTests
     {
         var delete = new RelayCommand(_ => { });
         var disable = new RelayCommand(_ => { });
-        var ignore = new RelayCommand(_ => { });
-        var bar = new CheckSelectionBar { ShowIgnore = true, DeleteCommand = delete, DisableCommand = disable, IgnoreCommand = ignore };
+        var bar = new CheckSelectionBar { DeleteCommand = delete, DisableCommand = disable };
         var window = new Window { Content = bar, Width = 700, Height = 200 };
         WpfTestHost.ShowOffScreen(window);
         try
@@ -117,7 +116,7 @@ public sealed class SharedCheckControlsTests
             Assert.IsFalse(Descendants<Button>(bar).Any(button => button.IsVisible));
             bar.IsMultiSelect = true;
             await WpfTestHost.LayoutAsync(window);
-            CollectionAssert.AreEqual(new object[] { delete, disable, ignore },
+            CollectionAssert.AreEqual(new object[] { delete, disable },
                 Descendants<Button>(bar).Where(button => button.IsVisible).Select(button => (object)button.Command).ToArray());
         }
         finally { window.Close(); }

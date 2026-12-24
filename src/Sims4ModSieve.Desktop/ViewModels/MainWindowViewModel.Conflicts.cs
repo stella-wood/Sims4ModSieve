@@ -84,12 +84,6 @@ public sealed partial class MainWindowViewModel
     public string ConflictSection => conflictSection;
     public bool IsConflictOverview => IsConflictVisible && conflictSection == "overview";
     public bool IsConflictBasic => IsConflictVisible && conflictSection == "basic";
-    public bool IsConflictUnavailable => IsConflictVisible && conflictSection is "logs" or "bisect";
-    public string ConflictUnavailableTitle => conflictSection switch
-    {
-        "logs" => UiText.Conflict_LogAnalysis,
-        _ => UiText.Conflict_BinarySearch,
-    };
     public string ConflictView => conflictView;
     public string ConflictFilter => conflictFilter;
     public bool IncludeAllConflictStates { get => conflictFilter == "all"; set => SelectConflictFilter(value ? "all" : string.Empty); }
@@ -216,7 +210,7 @@ public sealed partial class MainWindowViewModel
 
     private void SelectConflictSection(string? section)
     {
-        if (section is not ("overview" or "basic" or "logs" or "health" or "bisect")) return;
+        if (section is not ("overview" or "basic" or "health")) return;
         conflictSection = section;
         OnPropertyChanged(nameof(ConflictSection));
         RefreshConflictVisibility();
@@ -225,8 +219,8 @@ public sealed partial class MainWindowViewModel
     private void RefreshConflictVisibility()
     {
         RefreshHealthResults();
-        OnPropertiesChanged(nameof(IsConflictOverview), nameof(IsConflictBasic), nameof(IsConflictUnavailable),
-            nameof(ConflictUnavailableTitle), nameof(ShowEmptyConflictRows), nameof(EmptyConflictText),
+        OnPropertiesChanged(nameof(IsConflictOverview), nameof(IsConflictBasic),
+            nameof(ShowEmptyConflictRows), nameof(EmptyConflictText),
             nameof(ShowConflictPlaceholder));
     }
 

@@ -30,12 +30,6 @@
   <data name="CheckResults_Disabled" xml:space="preserve">
     <value>已禁用</value>
   </data>
-  <data name="CheckResults_Ignore" xml:space="preserve">
-    <value>忽略</value>
-  </data>
-  <data name="CheckResults_IgnoreSelectedHealthFiles" xml:space="preserve">
-    <value>忽略所选健康文件</value>
-  </data>
   <data name="CheckResults_Ignored" xml:space="preserve">
     <value>已忽略</value>
   </data>
@@ -591,9 +585,6 @@ SHA256 {0} · 资源解压大小 {1} 字节</value>
   </data>
   <data name="Conflict_SearchNoMatch" xml:space="preserve">
     <value>没找到相关文件</value>
-  </data>
-  <data name="Conflict_SectionNotOpen" xml:space="preserve">
-    <value>尚未开放</value>
   </data>
   <data name="Conflict_SelectedAlreadyDisabled" xml:space="preserve">
     <value>所选文件都已禁用</value>
