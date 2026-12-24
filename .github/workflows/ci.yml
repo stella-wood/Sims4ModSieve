@@ -64,13 +64,15 @@ jobs:
         env:
           DESKTOP_TEST_SHARD: ${{ matrix.shard }}
         run: |
-          # These four classes account for half of the Desktop baseline time.
-          # Update this list when any of these classes are renamed or split.
+          # These five classes account for half of the Desktop test time (measured from CI trx files).
+          # Shard 2 runs everything not listed, so new or renamed classes are never dropped.
+          # Update this list when any of these classes are renamed or split, or the shards drift apart.
           $classes = @(
             'ConflictPageVirtualizationTests'
             'CreditsTests'
             'ConflictMultiSelectTests'
             'ConflictTechnicalDetailsTests'
+            'ResultGroupExpandCollapseTests'
           )
           if ($env:DESKTOP_TEST_SHARD -eq '1') {
             $filter = ($classes | ForEach-Object { "FullyQualifiedName~.${_}." }) -join '|'
@@ -128,8 +130,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # 与测试同时跑；测试通过前只上传中间产物，正式名字的安装包由 installer 作业上传。
   package:
-    needs: [test-desktop, test-core]
     runs-on: windows-latest
     timeout-minutes: 15
 
@@ -255,10 +257,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload installer and hash
+      - name: Upload installer awaiting test results
         uses: actions/upload-artifact@v7
         with:
-          name: Sims4ModSieve-win-x64
+          name: installer-awaiting-tests
           path: |
             artifacts/release/Sims4ModSieve-*-setup.exe
             artifacts/release/Sims4ModSieve-*-setup.exe.sha256
@@ -284,4 +286,25 @@ jobs:
           name: test-failure-diagnostics-package
           path: artifacts/ci/
           if-no-files-found: ignore
+          retention-days: 7
+
+  # 测试和打包全部通过后，才有 Sims4ModSieve-win-x64；release.yml 只认这个名字。
+  installer:
+    needs: [test-desktop, test-core, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Download tested installer
+        uses: actions/download-artifact@v7
+        with:
+          name: installer-awaiting-tests
+          path: dist
+
+      - name: Upload installer and hash
+        uses: actions/upload-artifact@v7
+        with:
+          name: Sims4ModSieve-win-x64
+          path: dist/
+          if-no-files-found: error
           retention-days: 7
