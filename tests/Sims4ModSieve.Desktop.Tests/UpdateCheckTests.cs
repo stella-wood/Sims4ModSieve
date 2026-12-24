@@ -376,6 +376,8 @@ public sealed class UpdateCheckTests
         await WpfTestHost.MoveMouseAsync(download);
         SaveScreenshot(window, popup, "home-update-download-hover.png");
         await WpfTestHost.ClickAsync(download);
+        // 点击只是开始下载，下载和写盘在后台线程完成
+        await WpfTestHost.WaitForAsync(() => model.ShowUpdateRestart, "点击下载后更新包应下载完成");
         await WpfTestHost.LayoutAsync(window);
         Assert.IsNull(opened);
         Assert.IsTrue(model.ShowUpdateRestart);
@@ -388,16 +390,13 @@ public sealed class UpdateCheckTests
         Assert.IsTrue(window.IsVisible);
         keybd_event(0x1B, 0, 0, UIntPtr.Zero);
         keybd_event(0x1B, 0, 2, UIntPtr.Zero);
-        await Task.Delay(100);
-        Assert.IsFalse(popup.IsOpen);
+        await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "Escape 应关闭更新弹层");
         await WpfTestHost.ClickAsync(icon);
         Assert.IsTrue(popup.IsOpen);
         var outside = ((FrameworkElement)window.Content).PointToScreen(new Point(30, 100));
         Assert.IsTrue(SetCursorPos((int)outside.X, (int)outside.Y));
-        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-        await Task.Delay(150);
-        Assert.IsFalse(popup.IsOpen);
+        await WpfTestHost.LeftClickAsync();
+        await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "点击弹层外部应关闭更新弹层");
         window.Width = 920;
         window.Height = 640;
         await WpfTestHost.LayoutAsync(window);
@@ -419,9 +418,6 @@ public sealed class UpdateCheckTests
 
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);
-
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
 
     private static void AssertPopupInsideWindow(Window window, Popup popup)
     {

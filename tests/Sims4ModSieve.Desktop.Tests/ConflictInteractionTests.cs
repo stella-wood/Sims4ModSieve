@@ -308,8 +308,7 @@ public sealed class ConflictInteractionTests
             Assert.IsTrue(choice.IsKeyboardFocused);
             keybd_event(0x1B, 0, 0, UIntPtr.Zero);
             keybd_event(0x1B, 0, 0x0002, UIntPtr.Zero);
-            await Task.Delay(150);
-            Assert.IsFalse(popup.IsOpen, "焦点在弹层内部时 Escape 应关闭弹层");
+            await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "焦点在弹层内部时 Escape 应关闭弹层");
         }
         finally { toggle.IsChecked = false; SetCursorPos(previous.X, previous.Y); }
     });
