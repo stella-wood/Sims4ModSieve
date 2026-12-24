@@ -257,9 +257,14 @@ try {
     if ((Get-FileHash -LiteralPath (Join-Path $app 'README.md')).Hash -ne (Get-FileHash -LiteralPath (Join-Path $source 'README.md')).Hash) { throw 'Upgrade did not replace program content.' }
     if ((Get-Content -LiteralPath (Join-Path $data 'duplicate-settings.json') -Raw) -ne $settingsBefore) { throw 'Upgrade changed settings.' }
     $lockPath = (Join-Path $data 'application.lock').Replace("'", "''")
+    # 时间线写进单独的日志：READY 没等到时，据此区分子进程没启动完、没拿到锁，还是输出没送到。
     $childCommand = @"
+function Note([string]`$Text) { [IO.File]::AppendAllText(`$env:SIEVE_TEST_CHILD_LOG, [DateTime]::Now.ToString('o') + ' ' + `$Text + "``n") }
+Note 'script started'
 `$stream = [IO.File]::Open('$lockPath', 'OpenOrCreate', 'ReadWrite', 'None')
+Note "lock held: `$(`$null -ne `$stream)"
 [Console]::Out.WriteLine('READY')
+Note 'READY written'
 [Console]::In.ReadLine() | Out-Null
 `$stream.Dispose()
 [Console]::Out.WriteLine('RELEASED')
@@ -273,9 +278,22 @@ try {
     $childStart.RedirectStandardInput = $true
     $childStart.RedirectStandardOutput = $true
     foreach ($pathCheckFailure in @('none', 'start')) {
+        $childLog = Join-Path $case "running-lock-child-$pathCheckFailure.log"
+        $childStart.Environment['SIEVE_TEST_CHILD_LOG'] = $childLog
+        $childClock = [Diagnostics.Stopwatch]::StartNew()
         $child = [Diagnostics.Process]::Start($childStart)
         try {
-            if ($child.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult() -ne 'READY') { throw 'Test child did not acquire running lock.' }
+            try {
+                $ready = $child.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(10)).GetAwaiter().GetResult()
+            } catch {
+                if ($_.Exception.InnerException -isnot [TimeoutException]) { throw }
+                $child.Refresh()
+                $state = if ($child.HasExited) { "exited with code $($child.ExitCode)" } else { "running, CPU $($child.TotalProcessorTime.TotalMilliseconds) ms, $($child.Threads.Count) threads" }
+                $timeline = if (Test-Path -LiteralPath $childLog) { (Get-Content -LiteralPath $childLog) -join '; ' } else { 'script never started' }
+                throw "Test child did not report READY within 10 seconds. Now $([DateTime]::Now.ToString('o')); process $state; timeline: $timeline"
+            }
+            if ($ready -ne 'READY') { throw 'Test child did not acquire running lock.' }
+            Write-Host "Test child ready after $($childClock.ElapsedMilliseconds) ms"
             if ($pathCheckFailure -eq 'none') {
                 Run-Setup 'RunningAppBlocksManualInstall' $app $false
                 Run-Uninstall 'RunningAppBlocksUninstall' $false
