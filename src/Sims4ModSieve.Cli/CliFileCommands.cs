@@ -279,7 +279,7 @@ internal sealed class CliFileCommands(DuplicateSettingsStore settings, IRecycleB
             throw new IOException("程序目录不能通过空文件夹历史恢复");
         if (!ModDisableService.IsExternalFilePath(path))
             throw new IOException("不支持设备路径、备用数据流或含有末尾空格或点的路径");
-        if (!historicalDirectory && !ModDisableService.IsModPath(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
+        if (!historicalDirectory && !ModFileKinds.IsModFile(path) && !(allowDisabled && ModDisableService.TryGetExternalOriginalPath(path, out _)))
             throw new IOException("只能操作 .package 或 .ts4script 文件；.off 请用 restore");
         if (allowedRoots is not null && !IsWithinAnyRoot(path, allowedRoots))
             throw new IOException(OutsideRootsError);

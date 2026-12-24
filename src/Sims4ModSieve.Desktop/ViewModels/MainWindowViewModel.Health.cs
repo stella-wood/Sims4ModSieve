@@ -580,7 +580,7 @@ public sealed partial class MainWindowViewModel
     private async Task ToggleHealthFileEnabledAsync(object? value)
     {
         if (!TryHealthAction(value, out var issue)) return;
-        if (issue.TargetKind != HealthTargetKind.File || Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script"))
+        if (issue.TargetKind != HealthTargetKind.File || !ModFileKinds.IsModFile(issue.Path))
         { ShowHealthActionError(UiText.Health_DisableUnsupported); return; }
         if (issue.Stamp is not { Identity: not null } stamp)
         { ShowHealthActionError(UiText.Health_IdentityUnavailableForAction); return; }

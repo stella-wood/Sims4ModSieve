@@ -14,7 +14,7 @@ internal sealed class HealthDiscoveryCollector(string applicationDirectory, bool
         const FileAttributes recallOnOpen = (FileAttributes)0x00040000;
         const FileAttributes recallOnDataAccess = (FileAttributes)0x00400000;
         if ((attributes & (recallOnOpen | recallOnDataAccess)) != 0 && !attributes.HasFlag(FileAttributes.Directory)
-            && Path.GetExtension(path).ToLowerInvariant() is ".package" or ".ts4script")
+            && ModFileKinds.IsModFile(path))
             onlineOnly.Add(path);
     }
 

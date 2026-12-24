@@ -571,7 +571,7 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
 {
     public ConflictSelectionCell Selection { get; init; } = new();
     public bool IsSelectableFile => Issue.TargetKind == HealthTargetKind.File
-        && (Path.GetExtension(Issue.Path).ToLowerInvariant() is ".package" or ".ts4script"
+        && (ModFileKinds.IsModFile(Issue.Path)
             || Issue.Kind is HealthIssueKind.DownloadResidue or HealthIssueKind.UnextractedArchive);
     public bool IsIgnored { get; init; }
     public bool IsDisabled { get; init; }

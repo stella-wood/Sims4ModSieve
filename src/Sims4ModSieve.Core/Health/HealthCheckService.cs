@@ -40,7 +40,7 @@ public sealed class HealthCheckService
                 var target = kind == HealthIssueKind.EmptyDirectory || kind == HealthIssueKind.ScanScope
                     && (issue.Code is "source-not-found" or "invalid-source-path" or "invalid-source-id" or "source-is-reparse-point"
                         or "directory-enumeration-failed" or "source-metadata-failed" or "health-mods-root-unavailable" or "health-discovery-unavailable"
-                        || Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script" or ".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
+                        || !ModFileKinds.IsModFile(issue.Path) && Path.GetExtension(issue.Path).ToLowerInvariant() is not (".zip" or ".rar" or ".7z" or ".part" or ".crdownload" or ".tmp" or ".download"))
                     ? HealthTargetKind.Directory : issue.TargetKind;
                 issues.Add(issue with { Kind = kind, Severity = severity, Stamp = stamp, TargetKind = target,
                     Certainty = kind == HealthIssueKind.DownloadResidue ? HealthIssueCertainty.Possible : issue.Certainty });
@@ -145,7 +145,7 @@ public sealed class HealthCheckService
                 if (root is null || !PathRules.IsStrictDescendant(file.Path, root)) continue;
                 if (extension is ".zip" or ".rar" or ".7z")
                     Add(new(HealthIssueGroup.Unfinished, "health-unextracted-archive", file.Path, "Mods 文件夹里有未解压的压缩包"));
-                if (extension is not (".package" or ".ts4script")) continue;
+                if (!ModFileKinds.IsModFile(file.Path)) continue;
                 var relativeDirectory = Path.GetRelativePath(root, Path.GetDirectoryName(file.Path)!);
                 var depth = relativeDirectory == "." ? 0 : relativeDirectory.Split(
                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Length;
