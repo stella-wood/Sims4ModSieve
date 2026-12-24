@@ -365,7 +365,6 @@ public sealed partial class MainWindowViewModel
         var options = new ConflictScanOptions(DuplicateHashConcurrency, new WindowsStorageProfile());
         ResetHealthSession(preserveCompleted: true);
         var session = healthSession;
-        session.CaptureSources(sources.Select(source => source.Path));
         using var cancellation = new CancellationTokenSource();
         healthCancellation = cancellation;
         session.State = HealthRunState.Scanning;

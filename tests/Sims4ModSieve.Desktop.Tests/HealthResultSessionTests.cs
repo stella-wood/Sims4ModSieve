@@ -311,7 +311,6 @@ public sealed class HealthResultSessionTests
         var issue = Finding(Path.Combine(inner, "文件.package"), HealthIssueKind.EmptyPackage, HealthIssueSeverity.Risk);
         var outside = Finding(Path.GetFullPath("Elsewhere/out.package"), HealthIssueKind.DamagedFile, HealthIssueSeverity.Abnormal);
         var session = new HealthResultSession();
-        session.CaptureSources([root, inner]);
         session.ReplaceReport(new([issue, issue with { Code = "other-reason" }, outside], true), new HashSet<string>());
         var header = session.Rows.OfType<HealthGroupHeader>().Single(header => header.Kind == HealthIssueKind.EmptyPackage);
         Assert.AreEqual("1 文件", header.ItemCountText);

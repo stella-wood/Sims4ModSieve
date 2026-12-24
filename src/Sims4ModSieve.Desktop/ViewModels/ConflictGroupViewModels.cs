@@ -1,4 +1,3 @@
-using System.IO;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Packages;
@@ -31,7 +30,6 @@ public sealed record ConflictCard(string Key, string Type, string Title, Conflic
 public sealed record ConflictTechnicalCell(string FileName, string Version, string Evidence, ConflictTechnicalTableState? Table = null)
 {
     public bool IsType { get; init; }
-    public bool IsHeader { get; init; }
     public bool IsRelated { get; init; }
     public bool IsIdenticalVersion { get; init; }
     public bool IsFile => !IsType && !IsRelated;

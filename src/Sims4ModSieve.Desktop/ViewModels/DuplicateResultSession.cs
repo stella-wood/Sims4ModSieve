@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.IO;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Reporting;
 using Sims4ModSieve.Desktop.Infrastructure;
@@ -189,16 +188,6 @@ public sealed class DuplicateResultSession : ObservableObject
             .Select(group => RebuildGroup(
                 group,
                 group.Files.Where(file => !removedPaths.Contains(file.Path)).ToArray())));
-    }
-
-    public void RestoreExistingPaths(IReadOnlyList<DuplicateGroup> snapshot)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-
-        ReplaceFromModels(snapshot
-            .Select(group => RebuildGroup(
-                group,
-                group.Files.Where(file => File.Exists(file.Path)).ToArray())));
     }
 
     public void SynchronizeDeletedPaths(IEnumerable<string> paths)

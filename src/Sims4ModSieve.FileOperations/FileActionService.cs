@@ -26,10 +26,6 @@ public sealed record FileDeletionPreflight(
     IReadOnlyList<string> FullySelectedGroups)
 {
     public bool CanExecute => Candidates.Count > 0 && Problems.Count == 0;
-
-    public int FileCount => Candidates.Count;
-
-    public long TotalBytes => Candidates.Sum(candidate => candidate.ExpectedSize);
 }
 
 public sealed record FileActionBatchResult(

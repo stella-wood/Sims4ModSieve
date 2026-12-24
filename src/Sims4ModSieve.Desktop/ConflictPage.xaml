@@ -2,9 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Sims4ModSieve.Desktop"
-             xmlns:vm="clr-namespace:Sims4ModSieve.Desktop.ViewModels"
-             xmlns:health="clr-namespace:Sims4ModSieve.Core.Health;assembly=Sims4ModSieve.Core"
-             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:infra="clr-namespace:Sims4ModSieve.Desktop.Infrastructure">
     <UserControl.Resources>
         <Style x:Key="ConflictOverviewMainColumnStyle" TargetType="ColumnDefinition">
@@ -208,10 +205,6 @@
             <Button Content="{x:Static local:UiText.Conflict_CopyDetails}" Style="{StaticResource ConflictTechnicalButtonStyle}" Margin="26,4,0,6" HorizontalAlignment="Right"
                     Command="{Binding DataContext.CopyConflictDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
         </DataTemplate>
-        <DataTemplate x:Key="ConflictReferenceTemplate">
-            <Button Content="{Binding Title}" Style="{StaticResource ConflictTechnicalButtonStyle}" Margin="26,3,0,3" HorizontalAlignment="Left"
-                    Command="{Binding DataContext.JumpToConflictGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding RelatedLink}" />
-        </DataTemplate>
         <DataTemplate x:Key="ConflictRowTemplate">
             <Border x:Name="Row" Background="{StaticResource SurfaceBrush}">
                 <Grid x:Name="RowContent">
@@ -230,7 +223,6 @@
                                 <DataTrigger Binding="{Binding Kind}" Value="TechnicalScroll"><Setter Property="ContentTemplate" Value="{StaticResource ConflictTechnicalScrollTemplate}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding IsTechnicalToggle}" Value="True"><Setter Property="ContentTemplate" Value="{StaticResource ConflictTechnicalToggleTemplate}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="CopyDetails"><Setter Property="ContentTemplate" Value="{StaticResource ConflictCopyTemplate}" /></DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="GroupReference"><Setter Property="ContentTemplate" Value="{StaticResource ConflictReferenceTemplate}" /></DataTrigger>
                                 <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Kind}" Value="Technical" /><Condition Binding="{Binding TechnicalEntry}" Value="{x:Null}" /><Condition Binding="{Binding IsExpandable}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="ContentTemplate" Value="{StaticResource ConflictTextTemplate}" /></MultiDataTrigger>
                             </Style.Triggers>
                         </Style></ContentControl.Style>

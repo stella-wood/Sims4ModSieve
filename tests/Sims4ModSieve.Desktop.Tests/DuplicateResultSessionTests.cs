@@ -85,24 +85,6 @@ public sealed class DuplicateResultSessionTests
         Assert.AreEqual(0, selectionNotifications);
     }
 
-    [TestMethod]
-    public void RestoringSnapshotUsesOnlyFilesThatExistNow()
-    {
-        using var temporary = new TemporaryDirectory();
-        var first = temporary.WriteFile("first.package");
-        var second = temporary.WriteFile("second.package");
-        var missing = System.IO.Path.Combine(temporary.Path, "missing.package");
-        var model = CreateGroup(File(first), File(second), File(missing));
-        var session = new DuplicateResultSession();
-
-        session.RestoreExistingPaths([model]);
-
-        Assert.AreEqual(1, session.DuplicateGroupCount);
-        CollectionAssert.AreEquivalent(
-            new[] { first, second },
-            session.Groups[0].Files.Select(file => file.Path).ToArray());
-    }
-
     private static DuplicateGroup CreateGroup(params DuplicateFile[] files)
     {
         var selection = new DuplicateSelectionService().Select(files);
@@ -126,30 +108,4 @@ public sealed class DuplicateResultSessionTests
         ["source"],
         isInsideMods,
         depth);
-
-    private sealed class TemporaryDirectory : IDisposable
-    {
-        public TemporaryDirectory()
-        {
-            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"s4ms-results-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
-
-        public string Path { get; }
-
-        public string WriteFile(string fileName)
-        {
-            var path = System.IO.Path.Combine(Path, fileName);
-            System.IO.File.WriteAllText(path, "same");
-            return path;
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-            {
-                Directory.Delete(Path, recursive: true);
-            }
-        }
-    }
 }
