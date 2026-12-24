@@ -244,6 +244,10 @@ jobs:
           }
           ./eng/test-installer.ps1 -ReviewUi @upgradeArguments
 
+      - name: Install the release installer once
+        shell: pwsh
+        run: ./eng/test-release-installer.ps1
+
       - name: Upload installer test logs on failure
         if: failure()
         uses: actions/upload-artifact@v7
