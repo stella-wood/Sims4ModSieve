@@ -93,7 +93,7 @@ Get-Content -LiteralPath "<报告文件路径>" -Encoding utf8 | Select-Object -
 **其他安全性问题：**
 
 - 游戏与 mod 版本是否对应，去 mod 作者的发布页核对。
-- mod 是否放得太深（`.ts4script` 最多放在 Mods 下一层文件夹里，`.package` 最多五层）。拿文件路径相对 Mods 根目录数层数；报告里的 `directoryDepth` 是从盘符算起的总层数，不是相对 Mods 的，要减去 Mods 根目录自己的层数
+- mod 是否放得太深：`check-health` 会列出来，`depth` 是文件夹相对 Mods 根目录的层数。`.ts4script` 最多放在 Mods 下一层文件夹里；`.package` 能放几层看 Mods 根目录的 `Resource.cfg`，识别不出时按五层，超过十层按十层判断。`scan-duplicates` 报告里的 `directoryDepth` 是从盘符算起的总层数，不是相对 Mods 的，要减去 Mods 根目录自己的层数
 - 是否存在未解压的压缩包
 
 根据玩家需求协同排查。
@@ -201,7 +201,7 @@ Sims4ModSieve.Cli.exe check-health --mods-root "D:\Mods" --tray --tray-root "D:\
 - 重复组的每个文件还带：`size`、`lastWriteTimeUtc`（修改时间）、`sourceIds` / `primarySourceIds`（来自哪个扫描来源）、`isInsideMods`（是否在 Mods 根目录里面）、`directoryDepth`（所在文件夹从盘符算起的总层数）、`identity`（磁盘上的文件身份，同一个文件的硬链接会相同）。组本身有 `section`：`focusCrossScope` 重点范围和参照范围之间的重复，`focusInternal` 重点范围内部的重复，`referenceInternal` 参照范围内部的重复，`ordinary` 普通重复。只扫 Mods 时一般都是 `ordinary`。
 - 冲突组（`resource_conflict`、`suspected_same_mod`、`bundle_containment`）的每个文件带：`size`、`lastWriteTimeUtc`、`sha256`、`duplicateSha256`（它同时属于某个重复组时，那个组的哈希）、`isBundle`（是不是合集）、`containedContentIdentical`（单件被合集包含时，内容是否完全一样，`null` 表示不适用）、`resourceCount`、`sharedResourceCount`（与组里其他文件共有的资源数）、`uniqueResourceCount`（自己独有的资源数）。组本身带 `bundlePath`、`bundleUniqueResourceCount`（合集独有的资源数），以及 `relations`：两两之间的 `firstPath`、`secondPath`、`overlap`、`differentResourceCount`、`identicalResourceCount`、`incompleteResourceCount`。
 - package 组的 `resourceKeys` 是完整 TGI 字符串数组，格式为 `Type:Group:Instance`。名称用 TGI 的 Type 编号查同组的 `resourceTypes`：每个 Type 一项，`type` 是带 `0x` 的十六进制编号，`typeName` 是程序给出的名字，和桌面版技术详情显示的一致。
-- `severity` 目前会出现三级：`abnormal` 异常，`risk` 有隐患，`incomplete` 未分析。`no_effect`（不影响）是预留的一级，现在不会输出，汇总里它总是 0，不代表没有只影响显示的覆盖，要看 `resourceTypes` 自己判断。`certainty` 标出确定（`confirmed`）和可能（`possible`）。`kind` 是结果的具体类型。
+- `scan-*` 的 `severity` 目前会出现三级：`abnormal` 异常，`risk` 有隐患，`incomplete` 未分析。`no_effect`（不影响）是预留的一级，现在不会输出，汇总里它总是 0，不代表没有只影响显示的覆盖，要看 `resourceTypes` 自己判断。`check-health` 四级都会输出，缩略图缓存和空文件夹是 `no_effect`。`certainty` 标出确定（`confirmed`）和可能（`possible`）。`kind` 是结果的具体类型。
 - 相同内容、已经比较出差异和未比完要分开说明。部分内容不同时，仍可能有未比完的条目。
 - `ignored: true` 表示玩家以前忽略过此文件，默认会显示。汇总的 `ignoredCount` 按结果中不同的文件路径计数。
 - `script-pyc-python-mismatch` 表示脚本按与游戏不符的 Python 版本编译、无法加载，评级为 `abnormal`、确定程度为 `confirmed`，只在同一模块没有可用回退候选时由健康检查报告（`kind=script_not_loadable`，归在 `read_status`「无法读取」段，桌面版为其中的「无法加载」组）；关系扫描视为游戏不会加载的模块，不参与碰撞，不报告此条，也不计为未分析。

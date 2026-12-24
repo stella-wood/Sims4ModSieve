@@ -4,7 +4,7 @@
 
 重复、Package 和 Script 扫描共用文件发现入口，只跳过以下程序内容，不跳过整个程序目录：
 
-- 程序顶层的 `Sims4ModSieve.exe`、`createdump.exe`、DLL、PDB、`*.runtimeconfig.json`、`*.deps.json`、`BUILD-INFO.txt`、`SHA256SUMS.txt`、`LICENSE`、`README.md` 和 `THIRD-PARTY-NOTICES.md`。
+- 程序顶层的 `Sims4ModSieve.exe`、`Sims4ModSieve.Cli.exe`、`AI-GUIDE.md`、`createdump.exe`、DLL、PDB、`*.runtimeconfig.json`、`*.deps.json`、`BUILD-INFO.txt`、`SHA256SUMS.txt`、`LICENSE`、`README.md` 和 `THIRD-PARTY-NOTICES.md`。
 - 程序顶层由 Inno Setup 生成的 `uninsNNN.exe`、`uninsNNN.dat`、`uninsNNN.msg`（`NNN` 为三位数字）。
 - 程序顶层的 `Assets/`、`licenses/` 和语言资源目录（`cs`、`de`、`en`、`en-US`、`es`、`fr`、`it`、`ja`、`ko`、`pl`、`pt-BR`、`ru`、`tr`、`zh-Hans`、`zh-Hant`）及其内容。
 
