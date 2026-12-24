@@ -166,7 +166,7 @@ public sealed class ConflictInteractionTests
                 link = Descendants<Button>(dialog).First(button => button.IsVisible && button.DataContext is ConflictGroupLink group && group.Key == targetKey);
             }
             link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Task.Delay(230);
+            await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsNull(model.ConflictRelationships);
         }
