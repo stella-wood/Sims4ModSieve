@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
-using Sims4ModSieve.Core.Packages;
 using Sims4ModSieve.Packages;
 
 namespace Sims4ModSieve.Benchmarks;

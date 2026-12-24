@@ -9,7 +9,6 @@
 <Thickness x:Key="CheckThickness0_0_10_0">0,0,10,0</Thickness>
 <Thickness x:Key="CheckThickness8_1_0_0">8,1,0,0</Thickness>
 <Thickness x:Key="CheckThickness10_0_0_0">10,0,0,0</Thickness>
-<Thickness x:Key="CheckThickness10_3_0_0">10,3,0,0</Thickness>
 <Thickness x:Key="CheckThickness8_0_0_0">8,0,0,0</Thickness>
 <Thickness x:Key="CheckThickness18_0_0_0">18,0,0,0</Thickness>
 <Thickness x:Key="CheckThickness20_0_0_12">20,0,0,12</Thickness>
@@ -47,17 +46,7 @@
 <sys:Double x:Key="CheckSize48">48</sys:Double>
 <sys:Double x:Key="CheckSize54">54</sys:Double>
 <Thickness x:Key="CheckThickness12_10_16_10">12,10,16,10</Thickness>
-<GridLength x:Key="CheckColumn14">14</GridLength>
-<GridLength x:Key="CheckColumn10">10</GridLength>
-<GridLength x:Key="CheckColumn11">11</GridLength>
-<GridLength x:Key="CheckColumn16">16</GridLength>
-<GridLength x:Key="CheckColumn1_2">1.2</GridLength>
 <GridLength x:Key="CheckColumn24">24</GridLength>
-<GridLength x:Key="CheckColumn18">18</GridLength>
-<GridLength x:Key="CheckColumn12">12</GridLength>
-<GridLength x:Key="CheckColumn32">32</GridLength>
-<GridLength x:Key="CheckColumn48">48</GridLength>
-<GridLength x:Key="CheckColumn54">54</GridLength>
 <Style x:Key="CheckFileNameTextStyle" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="等线" /><Setter Property="FontSize" Value="{StaticResource CheckSize14}" />
     <Setter Property="FontWeight" Value="Normal" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="IsHitTestVisible" Value="False" />
@@ -264,7 +253,6 @@
                     </Border></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="CheckFilterSurfaceStyle" TargetType="Border"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness1}" /><Setter Property="CornerRadius" Value="{StaticResource CheckCornerRadius4}" /><Setter Property="Padding" Value="{StaticResource CheckThickness12_10_16_10}" /></Style>
 <Thickness x:Key="CheckNoticeInset">47,6,0,6</Thickness>
-<GridLength x:Key="CheckFilterColumn">72</GridLength>
 <Thickness x:Key="CheckFilterSeparatorMargin">0,8,0,4</Thickness>
 <Style x:Key="CheckFilterSeparatorStyle" TargetType="Border">
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" /><Setter Property="BorderThickness" Value="{StaticResource CheckThickness0_1_0_0}" />
@@ -422,8 +410,6 @@
         </Border>
     </ControlTemplate></Setter.Value></Setter>
 </Style>
-<SolidColorBrush x:Key="HealthScopeDividerBrush" Color="#ECE9E5" />
-<sys:Double x:Key="HealthScopeListMaxHeight">320</sys:Double>
 <sys:Double x:Key="HealthScopeActionMinWidth">72</sys:Double>
 <Thickness x:Key="HealthScopeFooterMargin">0,12,0,0</Thickness>
 <Thickness x:Key="HealthScopeActionGap">0,0,8,0</Thickness>

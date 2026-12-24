@@ -3,7 +3,6 @@ using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Settings;
 using Sims4ModSieve.Desktop.Infrastructure;
-using Sims4ModSieve.Desktop.Services;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 

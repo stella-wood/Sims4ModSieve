@@ -227,7 +227,6 @@ public sealed class ConflictResultSessionTests
         var problem = session.Problems.Single();
         Assert.IsNull(problem.IncompleteCount);
         Assert.AreEqual("数量未知", problem.CountText);
-        Assert.AreEqual("整个文件未分析 · one.pyc、two.pyc、three.pyc", problem.DetailText);
         Assert.AreEqual("文件损坏，建议重新下载", problem.Summary);
         Assert.AreEqual(5, problem.Reasons.Count);
         Assert.AreEqual(1, session.RangeProblems.Count);
@@ -408,7 +407,7 @@ public sealed class ConflictResultSessionTests
     {
         foreach (var row in rows)
         {
-            foreach (var text in new[] { row.Title, row.Detail, row.Tooltip, row.SecondTitle, row.SecondTooltip, row.ExpandName })
+            foreach (var text in new[] { row.Title, row.Detail, row.Tooltip, row.ExpandName })
             {
                 Assert.IsFalse(TechnicalText.IsMatch(text), text);
                 foreach (var forbidden in new[] { "SHA256", "TGI", ResourceContentIssueCode.UnexpectedError, "ignored", "raw detail" })

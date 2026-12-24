@@ -396,7 +396,7 @@ public sealed partial class ConflictResultSession
     }
 
     private void AddGroupCards(List<(ConflictPairPriority Priority, string Key, bool Included, int Rank, Action Build)> cards,
-        Func<ConflictResultRow, bool> add, string view, IReadOnlySet<string> expanded, bool showIgnored,
+        Func<ConflictResultRow, bool> add, string view, bool showIgnored,
         IReadOnlySet<string>? types, PathSearch search, CancellationToken token)
     {
         foreach (var card in Cards)
@@ -515,9 +515,9 @@ public sealed partial class ConflictResultSession
         else
         {
             var table = new ConflictTechnicalTableState(card.Files.Count, entries.Any(entry => entry.RelatedGroups.Count > 0));
-            ConflictTechnicalCell[] headers = [new(UiText.Conflict_ColumnType, "", "", table) { IsType = true, IsHeader = true },
-                .. card.Files.Select(file => new ConflictTechnicalCell(file.Name, "", file.Path, table) { IsHeader = true }),
-                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new(UiText.Conflict_RelatedGroups, "", "", table) { IsRelated = true, IsHeader = true } } : []];
+            ConflictTechnicalCell[] headers = [new(UiText.Conflict_ColumnType, "", "", table) { IsType = true },
+                .. card.Files.Select(file => new ConflictTechnicalCell(file.Name, "", file.Path, table)),
+                .. table.HasRelatedGroups ? new ConflictTechnicalCell[] { new(UiText.Conflict_RelatedGroups, "", "", table) { IsRelated = true } } : []];
             var headerRow = new ConflictResultRow(technicalKey + "/header", ConflictRowKind.TechnicalHeader, 1, UiText.Conflict_IdentifierHeader, OwnerKey: card.Key,
                 IsIgnored: ignored, TechnicalEntry: new(UiText.Conflict_IdentifierHeader, UiText.Conflict_ColumnType, headers), TechnicalTable: table);
             table.HeaderRow = headerRow;

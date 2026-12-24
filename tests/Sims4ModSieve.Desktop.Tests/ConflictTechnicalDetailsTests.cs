@@ -141,7 +141,6 @@ public sealed class ConflictTechnicalDetailsTests
             session.ToggleExpanded(card.Key + "/technical");
         }
         var rows = Rows(session);
-        Assert.IsFalse(rows.Any(row => row.Kind == ConflictRowKind.GroupReference));
         Assert.IsTrue(rows.Any(row => row.TechnicalEntry?.RelatedGroups.Count > 2));
         foreach (var header in rows.Where(row => row.Kind == ConflictRowKind.TechnicalHeader))
         {

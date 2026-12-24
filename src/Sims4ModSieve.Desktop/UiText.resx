@@ -275,10 +275,6 @@
   <data name="Conflict_Enable" xml:space="preserve">
     <value>启用</value>
   </data>
-  <data name="Conflict_EntryNamesAndMore" xml:space="preserve">
-    <value>{0} 等 {1} 项</value>
-    <comment>{0} 为前三个条目名；{1} 为条目总数</comment>
-  </data>
   <data name="Conflict_ExpandAll" xml:space="preserve">
     <value>一键展开</value>
   </data>
@@ -704,10 +700,6 @@ SHA256 {0} · 资源解压大小 {1} 字节</value>
   <data name="Conflict_ViewGroup" xml:space="preserve">
     <value>查看第 {0} 组 →</value>
   </data>
-  <data name="Conflict_WholeFileNotAnalyzedEntries" xml:space="preserve">
-    <value>整个文件未分析 · {0}</value>
-    <comment>{0} 为条目名列表</comment>
-  </data>
   <data name="Credits_Afdian" xml:space="preserve">
     <value>爱发电：</value>
   </data>
@@ -1109,9 +1101,6 @@ SHA256 {0} · 资源解压大小 {1} 字节</value>
     <value>禁用</value>
     <comment>操作名称，填进确认和失败提示</comment>
   </data>
-  <data name="Health_Disabled" xml:space="preserve">
-    <value>已禁用</value>
-  </data>
   <data name="Health_EmptyFolderTooltip" xml:space="preserve">
     <value>包括其中的空子文件夹</value>
   </data>
@@ -1234,9 +1223,6 @@ SHA256 {0} · 资源解压大小 {1} 字节</value>
   <data name="Health_IgnoreVerb" xml:space="preserve">
     <value>忽略</value>
     <comment>操作名称，填进确认和完成提示</comment>
-  </data>
-  <data name="Health_Ignored" xml:space="preserve">
-    <value>已忽略</value>
   </data>
   <data name="Health_InvalidFolderPath" xml:space="preserve">
     <value>文件夹路径无效</value>

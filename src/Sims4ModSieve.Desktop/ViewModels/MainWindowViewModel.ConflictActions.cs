@@ -1,9 +1,7 @@
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Desktop.Infrastructure;
-using Sims4ModSieve.Desktop.Services;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 

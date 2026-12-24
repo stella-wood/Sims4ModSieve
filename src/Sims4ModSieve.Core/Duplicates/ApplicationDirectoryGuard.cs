@@ -35,8 +35,6 @@ public sealed class ApplicationDirectoryGuard(string? directory = null, Action<s
 
     public bool IsLocatedWithin(string root) => PathRules.IsWithin(DirectoryPath, PathRules.Normalize(root));
 
-    public bool IsLocatedAt(string root) => PathRules.Comparer.Equals(DirectoryPath, PathRules.Normalize(root));
-
     public void EnsureAllowed(string path)
     {
         if (!Contains(path)) return;
