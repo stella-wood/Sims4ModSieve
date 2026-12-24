@@ -558,12 +558,10 @@
         <Thickness x:Key="AiPromptPadding">14,10</Thickness>
         <Thickness x:Key="AiStepInset">0,10</Thickness>
         <Thickness x:Key="AiActionInset">0,8</Thickness>
-        <Thickness x:Key="AiContentInset">36,26,36,12</Thickness>
         <Thickness x:Key="AiTitleGap">0,0,0,14</Thickness>
         <Thickness x:Key="AiPromptGap">0,10,0,0</Thickness>
         <Thickness x:Key="AiCopyPadding">12,8</Thickness>
         <Thickness x:Key="AiFeedbackGap">0,0,12,0</Thickness>
-        <sys:Double x:Key="AiContentMaxWidth">796</sys:Double>
         <sys:Double x:Key="AiPromptLineHeight">19</sys:Double>
         <Geometry x:Key="AiPointer">M0,0 L0,19 L5,14.5 L8.5,22 L11.5,20.6 L8,13.2 L14.5,13.2 Z</Geometry>
         <Geometry x:Key="AiSheet">M8,0 H78 L100,22 V116 a8,8 0 0 1 -8,8 H8 a8,8 0 0 1 -8,-8 V8 a8,8 0 0 1 8,-8 Z</Geometry>
@@ -687,17 +685,7 @@
             <ScrollViewer.Resources>
                 <Style TargetType="ScrollBar" BasedOn="{StaticResource PageVerticalScrollBarStyle}" />
             </ScrollViewer.Resources>
-            <Grid>
-                <Grid.Style>
-                    <Style TargetType="Grid">
-                        <Setter Property="Margin" Value="88,52,88,50" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsAiSettings}" Value="True">
-                                <Setter Property="Margin" Value="{StaticResource AiContentInset}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Grid.Style>
+            <Grid Margin="88,52,88,50">
                 <StackPanel x:Name="FileManagementPanel" Visibility="{Binding IsFileManagementSettings, Converter={StaticResource BooleanToVisibilityConverter}}" IsEnabled="{Binding CanEditFileManagement}">
                     <Grid Margin="0,0,0,38">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -957,7 +945,7 @@
                     <TextBlock Text="{x:Static local:UiText.Settings_FeedbackHint}" Style="{StaticResource SettingsDescription}" />
                     <Button Content="{x:Static local:UiText.Settings_OpenFeedback}" Style="{StaticResource SettingsTextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Command="{Binding OpenFeedbackCommand}" />
                 </StackPanel>
-                <StackPanel x:Name="AiContent" MaxWidth="{StaticResource AiContentMaxWidth}" Visibility="{Binding IsAiSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel x:Name="AiContent" Visibility="{Binding IsAiSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock Text="{x:Static local:UiText.Settings_AiTitle}" Style="{StaticResource SettingsTitle}" Margin="{StaticResource AiTitleGap}" />
                     <Border Style="{StaticResource SettingsGroup}">
                         <DockPanel Margin="{StaticResource AiActionInset}">
