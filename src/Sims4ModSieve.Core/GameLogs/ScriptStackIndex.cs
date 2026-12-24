@@ -10,6 +10,7 @@ internal sealed partial class ScriptStackIndex
     private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
     private readonly Dictionary<string, HashSet<string>> archivesBySuffix = new(PathComparer);
     private readonly List<string> skippedArchives = [];
+    private int longestSuffix;
     private bool hasModsRoot;
 
     public int ArchivesRead { get; private set; }
@@ -52,6 +53,7 @@ internal sealed partial class ScriptStackIndex
                     {
                         archives = new HashSet<string>(PathComparer);
                         index.archivesBySuffix.Add(suffix, archives);
+                        index.longestSuffix = Math.Max(index.longestSuffix, suffix.Length);
                     }
                     archives.Add(displayPath);
                 }
@@ -98,7 +100,8 @@ internal sealed partial class ScriptStackIndex
         HashSet<string>? matches = null;
         for (var slash = suffix.IndexOf('/'); slash >= 0; slash = suffix.IndexOf('/'))
         {
-            if (lookup.TryGetValue(suffix, out var archives))
+            // Each lookup hashes the whole suffix; a damaged path with huge depth would take quadratic time.
+            if (suffix.Length <= longestSuffix && lookup.TryGetValue(suffix, out var archives))
             {
                 matches ??= new HashSet<string>(PathComparer);
                 matches.UnionWith(archives);

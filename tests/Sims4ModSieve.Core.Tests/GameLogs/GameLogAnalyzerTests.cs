@@ -241,6 +241,21 @@ public sealed class GameLogAnalyzerTests
             GameLogAnalyzer.RedactUserPaths($"'{profile}' or '{archive}'"));
     }
 
+    [TestMethod]
+    [Timeout(30_000)]
+    public void ReadsStackFrameWithVeryLongPathInLinearTime()
+    {
+        using var temp = new TempDirectory();
+        var mods = temp.CreateDirectory("Mods");
+        WriteScript(mods, "first.ts4script", "addon/utils.pyc");
+        var folders = string.Concat(Enumerable.Repeat("a/", 1_000_000));
+        WriteLog(temp, "lastException.txt", Report($"ValueError: invalid value\n  File \"{folders}addon/utils.py\", line 1"));
+
+        var frame = GameLogAnalyzer.Analyze(temp.Path, mods).Clues.Single().Occurrences.Single().Frames.Single();
+
+        StringAssert.EndsWith(frame.ScriptMods.Single(), "first.ts4script");
+    }
+
     private static XElement Report(string data, string time = "2026-01-01 13:00:00", string? category = null) =>
         new("report", new XElement("createtime", time),
             new XElement("buildsignature", "Local.Sample.Sample.1.126.73.1030-1.200.000.714.Release"),
