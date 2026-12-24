@@ -60,17 +60,17 @@
 | `AbnormalBrush` | `#D33C2E` | 异常 | 已有 |
 | `RiskBrush` | `#D99316` | 有隐患 | 已有 |
 | `IncompleteBrush` | 同 `SubtleBrush` | 未分析 | 已有 |
-| `NoEffectBrush` | `#58966B` | 不影响 | `ConflictPage.xaml` 健康性检查的结果卡圆点 |
-| `HealthAbnormalTextBrush` | `#AA4036` | 异常的文件提示 | 健康性检查 |
-| `HealthRiskTextBrush` | `#8B5914` | 有隐患的文件提示 | 健康性检查 |
-| `HealthNoEffectTextBrush` | `#386B47` | 不影响的文件提示 | 健康性检查 |
-| `HealthIncompleteTextBrush` | `#69645F` | 未分析的文件提示 | 健康性检查 |
+| `NoEffectBrush` | `#58966B` | 不影响 | 已有 |
+| `HealthAbnormalTextBrush` | `#AA4036` | 异常的文件提示 | 已有 |
+| `HealthRiskTextBrush` | `#8B5914` | 有隐患的文件提示 | 已有 |
+| `HealthNoEffectTextBrush` | `#386B47` | 不影响的文件提示 | 已有 |
+| `HealthIncompleteTextBrush` | `#69645F` | 未分析的文件提示 | 已有 |
 | `WarningTextBrush` | `#9A6A32` | 「不可访问」这类提示文字 | 已有 |
-| `UpdateFailureToastBrush` | `#F8EFED` | 关于页及健康检查错误提示底色 | `App.xaml` 共享资源 |
-| `UpdateFailureToastTextBrush` | `#9F4944` | 关于页及健康检查错误提示文字 | `App.xaml` 共享资源 |
+| `UpdateFailureToastBrush` | `#F8EFED` | 关于页及健康检查错误提示底色 | 已有 |
+| `UpdateFailureToastTextBrush` | `#9F4944` | 关于页及健康检查错误提示文字 | 已有 |
 | `UpdateReleaseLinkBrush` | `#8068A3` | 「打开发布页」文字 | 已有（关于页局部资源） |
 
-`#F8EFED`、`#F8F3E8`、`#88774E`、`#FBF8FC` 各只出现一两次，迁移时逐个看是并入上面的令牌还是新增，新增要先写进本表。
+`#F8F3E8`、`#88774E`、`#FBF8FC` 各只出现一两次，迁移时逐个看是并入上面的令牌还是新增，新增要先写进本表。
 
 ## 字号
 
@@ -78,7 +78,7 @@
 
 | 令牌 | 值 | 用在 |
 |---|---|---|
-| `FontSizeTiny` | 10 | 技术值、小标签、建议保留 |
+| `FontSizeTiny`（**待迁移**） | 10 | 技术值、小标签、建议保留 |
 | `FontSizeSmall` | 11 | 路径、组编号、统计数字 |
 | `FontSizeBody` | 12 | 文件名、「选择 / 更改」、当前 Mods 标题 |
 | `FontSizeBodyLarge` | 14 | 对话框正文、首页说明 |
@@ -87,7 +87,7 @@
 | `FontSizeSectionTitle` | 18 | 工作区标题 |
 | `FontSizeCardTitle` | 22 | 首页功能卡标题 |
 | `FontSizeLarge` | 28 | 设置页、感谢名单的页面大标题 |
-| `FontSizeDisplay` | 35 | 首页展示标题 |
+| `FontSizeDisplay`（**待迁移**） | 35 | 首页展示标题 |
 
 现在代码里还零星用了 13、17、19、23、26，迁移时就近并到上面的档位。
 
@@ -97,7 +97,7 @@
 
 一把尺子，以 4 为步长，另留 2 和 6 给特别紧凑的地方：
 
-| 令牌 | 值 | 典型用法 |
+| 令牌（**均待迁移**） | 值 | 典型用法 |
 |---|---|---|
 | `Space2XS` | 2 | 文字和紧贴它的小标记 |
 | `SpaceXS` | 4 | 行与行的上下间隙 |
@@ -115,16 +115,16 @@
 
 | 令牌 | 值 | 用在 |
 |---|---|---|
-| `RadiusS` | 2 | 小标签、细条 |
+| `RadiusS` | 2 | 小标签、细条（现在只定义在 `SettingsPage.xaml`） |
 | `RadiusM` | 4 | 按钮、输入框，默认用这个 |
 | `RadiusL` | 6 | 卡片、对话框 |
-| `RadiusPill` | 24 | 胶囊形按钮、圆点外框 |
+| `RadiusPill`（**待迁移**） | 24 | 胶囊形按钮、圆点外框 |
 
 代码里的 3 并入 4。
 
 ## 组件
 
-现有的样式就是我们的组件库，都在 `App.xaml`。新页面先找这里有没有，没有再加，加了要写进这张表。
+现有的样式就是我们的组件库，都在 `Themes/Base.xaml`。新页面先找这里有没有，没有再加，加了要写进这张表。
 
 | 组件 | 样式 | 用在 |
 |---|---|---|
