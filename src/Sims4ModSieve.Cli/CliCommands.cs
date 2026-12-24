@@ -220,7 +220,7 @@ internal static class CliCommands
         var sources = paths.Select((path, index) => new ScanSource($"source-{index + 1}", path, Order: index, Label: path)).ToArray();
         var ignored = IgnoredFileRecord.Read(settings.DataDirectory)
             .Select(record => NormalizePath(record.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var extensions = options.Extensions.Count > 0 || explicitSources ? options.Extensions : [".package", ".ts4script"];
+        var extensions = options.Extensions.Count > 0 || explicitSources ? options.Extensions : [.. ModFileKinds.Extensions];
         var stdoutJson = options.JsonPath == "-";
         var summary = options.JsonPath is not null ? error : output;
         var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
@@ -316,7 +316,7 @@ internal static class CliCommands
         if (fullPath[(Path.GetPathRoot(fullPath)?.Length ?? 0)..].Contains(':')
             || Path.GetFileName(fullPath).ToLowerInvariant() is "duplicate-settings.json" or "file-management.json" or "disabled-mods.json"
                 or CliFileCommands.LogFileName or ".file-management.lock"
-            || Path.GetExtension(fullPath).ToLowerInvariant() is ".package" or ".ts4script" or ".off"
+            || ModFileKinds.IsModFile(fullPath) || Path.GetExtension(fullPath).Equals(".off", StringComparison.OrdinalIgnoreCase)
             || ModDisableService.TryGetExternalOriginalPath(fullPath, out _))
             throw new ArgumentException($"报告路径必须使用报告文件名：{fullPath}");
         return fullPath;

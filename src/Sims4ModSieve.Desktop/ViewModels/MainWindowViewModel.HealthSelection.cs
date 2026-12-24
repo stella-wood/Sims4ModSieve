@@ -60,7 +60,7 @@ public sealed partial class MainWindowViewModel
         var candidates = new List<FileDeletionCandidate>();
         foreach (var issue in healthSession.SelectedIssues)
         {
-            if (disable && Path.GetExtension(issue.Path).ToLowerInvariant() is not (".package" or ".ts4script"))
+            if (disable && !ModFileKinds.IsModFile(issue.Path))
             { failures.Add(new(issue.Path, UiText.Health_DisableUnsupported)); continue; }
             if (issue.Stamp is not { Identity: not null } stamp)
             { failures.Add(new(issue.Path, UiText.Health_IdentityUnavailable)); continue; }

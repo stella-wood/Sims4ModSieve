@@ -26,8 +26,6 @@ public interface IDuplicateRunService
 
 public sealed class DuplicateRunService(DuplicateScanner scanner) : IDuplicateRunService
 {
-    private static readonly string[] IncludedExtensions = [".package", ".ts4script"];
-
     public Task<DuplicateReport> RunAsync(
         DuplicateRunInput input,
         IProgress<DuplicateScanProgress>? progress = null,
@@ -46,7 +44,7 @@ public sealed class DuplicateRunService(DuplicateScanner scanner) : IDuplicateRu
 
         var runScanner = input.FileHasher is { } hasher ? DuplicateScanner.CreateDefault(hasher) : scanner;
         return runScanner.ScanAsync(
-            new DuplicateScanRequest(sources, input.ModsRoot, IncludedExtensions)
+            new DuplicateScanRequest(sources, input.ModsRoot, ModFileKinds.Extensions)
             {
                 HashConcurrency = input.HashConcurrency,
                 StorageProfile = input.StorageProfile ?? new WindowsStorageProfile(),

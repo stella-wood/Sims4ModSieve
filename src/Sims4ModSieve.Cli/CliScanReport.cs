@@ -133,7 +133,7 @@ internal sealed class CliScanReport(string command, string sourceOrigin, string?
             if (packages is not null && contents is not null)
             {
                 var scannedHashes = new Dictionary<string, StableFileHash>(StringComparer.OrdinalIgnoreCase);
-                var report = await duplicateScanner.ScanAsync(DuplicateRequest([".package", ".ts4script"]) with
+                var report = await duplicateScanner.ScanAsync(DuplicateRequest(ModFileKinds.Extensions) with
                 {
                     Discovery = discovery,
                     ObserveHash = scannedHashes.Add,

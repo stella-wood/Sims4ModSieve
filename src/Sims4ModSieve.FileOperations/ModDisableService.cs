@@ -49,7 +49,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
     {
         foreach (var suffix in ExternalSuffixes)
         {
-            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && IsModPath(path[..^suffix.Length]))
+            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && ModFileKinds.IsModFile(path[..^suffix.Length]))
             {
                 original = path[..^suffix.Length];
                 return true;
@@ -340,7 +340,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                     var original = Path.GetFullPath(path);
                     applicationGuard.EnsureAllowed(original);
                     if (!seen.Add(original)) continue;
-                    if (!IsModPath(original)) throw new InvalidDataException("只能禁用 .package 或 .ts4script 文件");
+                    if (!ModFileKinds.IsModFile(original)) throw new InvalidDataException("只能禁用 .package 或 .ts4script 文件");
                     if (activePaths.Contains(original))
                         throw new IOException("该文件已有禁用记录，请先处理原记录");
                     var stamp = ReadStamp(original);
@@ -534,7 +534,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
 
     public static bool IsValidRecord(DisabledModRecord record) => Guid.TryParseExact(record.Id, "N", out _)
         && !string.IsNullOrWhiteSpace(record.OriginalPath) && Path.IsPathFullyQualified(record.OriginalPath)
-        && IsModPath(record.OriginalPath) && record.Size >= 0
+        && ModFileKinds.IsModFile(record.OriginalPath) && record.Size >= 0
         && StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(record.OriginalPath), record.OriginalPath)
         && (record.Source == DisabledModRecord.SieveSource && record.DisabledSuffix is null
             || record.IsExternal && record.DisabledSuffix is not null
@@ -564,9 +564,6 @@ public sealed class ModDisableService(string? directory = null, string? applicat
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
-
-    internal static bool IsModPath(string path) => Path.GetExtension(path).Equals(".package", StringComparison.OrdinalIgnoreCase)
-        || Path.GetExtension(path).Equals(".ts4script", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsFileException(Exception exception) => exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
 
