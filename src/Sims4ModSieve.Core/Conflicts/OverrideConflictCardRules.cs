@@ -1,5 +1,4 @@
 using Sims4ModSieve.Core.Duplicates;
-using Sims4ModSieve.Core.Packages;
 
 namespace Sims4ModSieve.Core.Conflicts;
 
