@@ -123,8 +123,14 @@ internal static class CliHealthCommands
             }, cancellationToken: cancellationToken);
         var scripts = await new ScriptModuleScanner(fileSystem, applicationDirectory: applicationDirectory)
             .ScanAsync(new(sources), cancellationToken: cancellationToken);
-        var report = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellationToken,
-            ReadEnvironment(modsRoot));
+        var environment = ReadEnvironment(modsRoot);
+        // 手动层数跟着设置里的 Mods 文件夹走；检查别的文件夹时仍看它自己的 Resource.cfg。
+        var settingsRoot = saved?.ModsRoot ?? DuplicateSettingsStore.FindDefaultFolder("Mods", documentsDirectory);
+        if (HealthCheckService.NormalizePackageDepthOverride(saved?.PackageDepthOverride) is { } manualDepth
+            && settingsRoot is not null
+            && string.Equals(CliCommands.NormalizePath(settingsRoot), modsRoot, StringComparison.OrdinalIgnoreCase))
+            environment = environment with { PackageDepth = manualDepth };
+        var report = new HealthCheckService().Analyze(packages, scripts, modsRoot, cancellationToken, environment);
         if (checkTray)
         {
             var gameIndex = new GameResourceIndex(settings.DataDirectory);

@@ -426,6 +426,30 @@ public sealed class CliReadOnlyTests
     }
 
     [TestMethod]
+    [DataRow("settings", 0, true)]
+    [DataRow("argument", 0, true)]
+    [DataRow("settings", 1, false)]
+    [DataRow("other-folder", 0, false)]
+    public async Task HealthCommandUsesManualPackageDepthForSavedModsFolderOnly(string origin, int depth, bool tooDeep)
+    {
+        using var temp = new TempDirectory();
+        temp.WriteFile("Mods/Resource.cfg", "PackedFile */*.package");
+        var package = temp.WriteBytes("Mods/One/normal.package", new DbpfFixtureBuilder().AddResource().Build());
+        var mods = Path.Combine(temp.Path, "Mods");
+        var settings = new DuplicateSettingsStore(Path.Combine(temp.Path, "data"));
+        settings.Save(new(origin == "other-folder" ? temp.CreateDirectory("OtherMods") : mods, []) { PackageDepthOverride = depth });
+
+        string[] args = ["check-health", "--json", "-"];
+        var scan = await Run(settings, origin == "settings" ? args : [.. args, "--mods-root", mods]);
+
+        using var document = JsonDocument.Parse(scan.Output);
+        var deep = document.RootElement.GetProperty("sections").EnumerateArray()
+            .SelectMany(section => section.GetProperty("issues").EnumerateArray())
+            .Where(issue => Read(issue, "code") == "health-package-too-deep").Select(issue => Read(issue, "path")).ToArray();
+        CollectionAssert.AreEqual(tooDeep ? [package] : Array.Empty<string>(), deep, scan.Output);
+    }
+
+    [TestMethod]
     public async Task HealthCommandPrintsSummaryAndWritesOnlyExplicitNewReport()
     {
         using var temp = new TempDirectory();

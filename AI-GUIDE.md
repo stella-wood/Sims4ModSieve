@@ -93,7 +93,7 @@ Get-Content -LiteralPath "<报告文件路径>" -Encoding utf8 | Select-Object -
 **其他安全性问题：**
 
 - 游戏与 mod 版本是否对应，去 mod 作者的发布页核对。
-- mod 是否放得太深：`check-health` 会列出来，`depth` 是文件夹相对 Mods 根目录的层数。`.ts4script` 最多放在 Mods 下一层文件夹里；`.package` 能放几层看 Mods 根目录的 `Resource.cfg`，识别不出时按五层，超过十层按十层判断。`scan-duplicates` 报告里的 `directoryDepth` 是从盘符算起的总层数，不是相对 Mods 的，要减去 Mods 根目录自己的层数
+- mod 是否放得太深：`check-health` 会列出来，`depth` 是文件夹相对 Mods 根目录的层数。`.ts4script` 最多放在 Mods 下一层文件夹里；`.package` 能放几层看 Mods 根目录的 `Resource.cfg`，识别不出时按五层，超过十层按十层判断；玩家在「设置 → 常规」手动设过层数、检查的又是设置里的 Mods 文件夹时，以手动设置为准。`scan-duplicates` 报告里的 `directoryDepth` 是从盘符算起的总层数，不是相对 Mods 的，要减去 Mods 根目录自己的层数
 - 是否存在未解压的压缩包
 
 根据玩家需求协同排查。
