@@ -11,6 +11,10 @@ public sealed class HealthCheckService
     public const int PackageDepthUpperBound = 10;
     public const int MaxScriptDepth = 1;
 
+    /// <summary>手动设置的 package 检测层数；未设置或无效时为 null，由调用方改用自动识别结果。</summary>
+    public static int? NormalizePackageDepthOverride(int? saved) =>
+        saved is { } limit && limit >= 0 ? Math.Min(limit, PackageDepthUpperBound) : null;
+
     public HealthCheckReport Analyze(PackageConflictScanReport packages, ScriptModuleScanReport scripts,
         string? modsRoot, CancellationToken cancellationToken = default, HealthEnvironmentSnapshot? environment = null)
     {
