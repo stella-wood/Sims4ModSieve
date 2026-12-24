@@ -562,6 +562,7 @@
         <Thickness x:Key="AiPromptGap">0,10,0,0</Thickness>
         <Thickness x:Key="AiCopyPadding">12,8</Thickness>
         <Thickness x:Key="AiFeedbackGap">0,0,12,0</Thickness>
+        <sys:Double x:Key="AiDiagramMaxWidth">796</sys:Double>
         <sys:Double x:Key="AiPromptLineHeight">19</sys:Double>
         <Geometry x:Key="AiPointer">M0,0 L0,19 L5,14.5 L8.5,22 L11.5,20.6 L8,13.2 L14.5,13.2 Z</Geometry>
         <Geometry x:Key="AiSheet">M8,0 H78 L100,22 V116 a8,8 0 0 1 -8,8 H8 a8,8 0 0 1 -8,-8 V8 a8,8 0 0 1 8,-8 Z</Geometry>
@@ -956,7 +957,7 @@
                             <TextBlock Text="AI-GUIDE.md" Style="{StaticResource SettingsLabel}" Margin="{StaticResource SettingsRowActionGap}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
-                    <Viewbox x:Name="AiStepsDiagram" Stretch="Uniform" Margin="{StaticResource AiStepInset}" IsHitTestVisible="False">
+                    <Viewbox x:Name="AiStepsDiagram" Stretch="Uniform" MaxWidth="{StaticResource AiDiagramMaxWidth}" Margin="{StaticResource AiStepInset}" IsHitTestVisible="False">
                         <ContentPresenter Content="{StaticResource MutedBrush}" ContentTemplate="{StaticResource AiEngraving}" />
                     </Viewbox>
                     <Border Style="{StaticResource SettingsGroup}">
