@@ -64,13 +64,15 @@ jobs:
         env:
           DESKTOP_TEST_SHARD: ${{ matrix.shard }}
         run: |
-          # These four classes account for half of the Desktop baseline time.
-          # Update this list when any of these classes are renamed or split.
+          # These five classes account for half of the Desktop test time (measured from CI trx files).
+          # Shard 2 runs everything not listed, so new or renamed classes are never dropped.
+          # Update this list when any of these classes are renamed or split, or the shards drift apart.
           $classes = @(
             'ConflictPageVirtualizationTests'
             'CreditsTests'
             'ConflictMultiSelectTests'
             'ConflictTechnicalDetailsTests'
+            'ResultGroupExpandCollapseTests'
           )
           if ($env:DESKTOP_TEST_SHARD -eq '1') {
             $filter = ($classes | ForEach-Object { "FullyQualifiedName~.${_}." }) -join '|'
