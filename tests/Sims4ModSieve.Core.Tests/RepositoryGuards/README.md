@@ -25,7 +25,7 @@ B1 针对项目文件声明，不执行完整 MSBuild 求值或分析外部导�
 
 ## 例外维护
 
-- Allowlist.json：B1 仅允许 CLI 链接现有 WindowsStorageProfile.cs；B2 仅允许更新器自身临时文件清理和工具日志轮转的六个现有调用。每条都限定文件和具体引用/调用；不按整个目录或文件放行。
+- Allowlist.json：B1 仅允许 CLI 链接现有 WindowsStorageProfile.cs；B2 仅允许更新器自身临时文件清理和工具日志轮转的八个现有调用。每条都限定文件和具体引用/调用；不按整个目录或文件放行。
 - B8 的 Allowlist.json 仅登记已注册的四个真实回收站测试开关：WindowsRecycleBinIntegrationTests 的 UnicodeFileCanRoundTripThroughWindowsRecycleBin、PersistentHistoryValidatesExactRecycleItemAndNeverOverwrites、NestedEmptyDirectoryRoundTripsExactRecycleEntryAndRejectsRestoreCollisions，以及 CliFileCommandsTests.CliRoundTripsThroughWindowsRecycleBin。按文件、方法、环境变量条件与调用表达式精确匹配，只有 SIMS4_MOD_SIEVE_RUN_RECYCLE_BIN_TEST 不为 1 的 if 主分支内允许跳过（CI 常开）；移除条件、移到 else、修改表达式或复制调用都会失败。
 - Baseline.json：保留已有 XAML 色值和实施时确认的 Markdown 断链，不改变原文件。B10 登记的是日志、CLI 共用、内部比对等不进资源文件的文字，C# 按类型、成员和字符串原文匹配。Run.Text 当前没有例外。
 - 每条例外包含规则、文件、采集时行号、匹配键和理由。行号只供定位，不参与匹配；XAML 按元素类型、命名范围和原值匹配，Markdown 按来源文件和原链接匹配，重复项按条数消耗。新增同样的违规不能借用旧条目。

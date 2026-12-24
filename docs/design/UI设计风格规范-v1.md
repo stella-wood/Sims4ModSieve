@@ -7,11 +7,12 @@
 
 ## 1. 范围与核验方式
 
-首页、重复检测页与删除确认窗保留 2026-10-09 基线截图；冲突检测的现行布局见 [分组方案 v2](冲突检测分组方案-v2.md)。设置页已接入四个分类，布局与局部样式见 [设置页面方案](设置页面方案-v1.md)。
+首页、重复检测页与删除确认窗保留 2026-10-09 基线截图；冲突检测的现行布局见 [分组方案 v2](冲突检测分组方案-v2.md)。设置页已接入六个分类，布局与局部样式见 [设置页面方案](设置页面方案-v1.md)。
 
 视觉来源：
 
-- [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml)：颜色、字体、按钮、卡片、展开组件及品牌图形资源。
+- [Themes/Base.xaml](../../src/Sims4ModSieve.Desktop/Themes/Base.xaml)：颜色、字体、按钮、卡片、展开组件及品牌图形资源。
+- [Themes/CheckResults.xaml](../../src/Sims4ModSieve.Desktop/Themes/CheckResults.xaml)：基础排查与健康性检查共用的文件行、组头、范围卡和筛选弹层。
 - [MainWindow.xaml](../../src/Sims4ModSieve.Desktop/MainWindow.xaml)：页面结构、尺寸、局部样式与绑定。
 - [ConflictPage.xaml](../../src/Sims4ModSieve.Desktop/ConflictPage.xaml)、[ConflictResultSession.cs](../../src/Sims4ModSieve.Desktop/ViewModels/ConflictResultSession.cs)：冲突文件关系卡、脚本模块、未完成分析及平铺明细。
 - [MultiFileConfirmationWindow.xaml](../../src/Sims4ModSieve.Desktop/MultiFileConfirmationWindow.xaml)：文件操作确认窗。
@@ -65,7 +66,7 @@
 - 卡片内部图标、说明、动作三个区域按 `0.32 : 0.49 : 0.19` 分配空间。
 - 图标容器 46×46、圆角 6；功能标题 22，说明 14、行高 22。
 - 2026-10-09 基线中的冲突卡片透明度为 0.62，标注「尚未开放」；当前入口已开放，卡片显示「进入检测」。
-- 首页右下角仅在发现新版本时显示更新图标，点击打开 GitHub 发布页；启动检查与隐私规则见 [产品需求](../product/产品需求文档.md#7-联网与隐私)。
+- 首页右下角仅在发现新版本时显示更新图标，点击打开下载更新的小弹窗；启动检查与隐私规则见 [产品需求](../product/产品需求文档.md#7-联网与隐私)。
 
 窗口变宽时，内容和卡片舒展；字体、图标和按钮字号不随整页同比放大。不要用整页 Viewbox 代替响应布局。
 
@@ -106,33 +107,13 @@
 
 ### 3.5 下拉选择框
 
-WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) 中的 ComboBox 样式。控件底色为暖灰 `#F2F1EF`，鼠标悬停在下拉按钮上时使用较深的暖灰 `#E9E6E2`，获得焦点时箭头使用强调色。展开列表中，悬停或键盘定位的未选中项使用控件底色，选中项使用较深的暖灰底和常规文字色。列表展开时淡入并下移 4 DIP，收起时淡出并上移 4 DIP，约 150 ms，遵循 Windows 的动画效果设置。
+WPF 下拉选择框共用 [Themes/Base.xaml](../../src/Sims4ModSieve.Desktop/Themes/Base.xaml) 中的 ComboBox 样式。控件底色为暖灰 `#F2F1EF`，鼠标悬停在下拉按钮上时使用较深的暖灰 `#E9E6E2`，获得焦点时箭头使用强调色。展开列表中，悬停或键盘定位的未选中项使用控件底色，选中项使用较深的暖灰底和常规文字色。列表展开时淡入并下移 4 DIP，收起时淡出并上移 4 DIP，约 150 ms，遵循 Windows 的动画效果设置。
 
 ## 4. 颜色规范
 
-| 角色 | 颜色 | 现有资源 / 使用方式 |
-|---|---|---|
-| 页面底色 | `#F6F5F2` | `WindowBrush` |
-| 卡片表面 | `#FFFFFF` | `SurfaceBrush` |
-| 主文字 | `#2B2927` | `InkBrush` |
-| 次要文字、路径 | `#706C67` | `MutedBrush` |
-| 主要强调紫 | `#6F5A91` | `AccentBrush` |
-| 文字悬停强调色 | `#603B8C` | `HoverTextBrush`，导航、筛选标签、刷新等已有文字悬停效果 |
-| 浅紫底 | `#E6E0ED` | `AccentSoftBrush`，标签、首页图标底 |
-| 通用细边框 | `#D5D0CA` | `BorderBrush` |
-| 主按钮悬停 | `#624D89` | `PrimaryButtonStyle` 触发器 |
-| 次按钮底 / 悬停 | `#E4E0DB` / `#DAD5CF` | `SecondaryButtonStyle` |
-| Ghost 按钮悬停底 | `#E2DED8` | `GhostButtonStyle` |
-| 当前 Mods 区 | `#EAE7E2` | 页面局部值 |
-| 展开文件区 | `#F3F1ED` | 页面局部值 |
-| 轻量路径操作 | `#A892C5` | 「选择 / 更改」文字，用户明确指定 |
-| 不可访问提示 | `#9A6A32` | 来源、Mods 根目录的提示文字 |
-| 当前冲突页异常 | `#D33C2E` | `ConflictPage.xaml` 局部 `ConflictNeedReviewBrush`，用于组标题及筛选标签圆点 |
-| 当前冲突页有隐患 | `#D99316` | `ConflictPage.xaml` 局部 `ConflictCanOrganizeBrush`，用于组标题及筛选标签圆点 |
-| 当前冲突页未分析 | `#948C84` | `ConflictPage.xaml` 局部 `ConflictIncompleteBrush`，用于组标题及筛选标签圆点 |
-| 分组虚线 | `#D8D3CC` | 1 DIP，透明度 0.78，虚线数组 `2,4` |
+颜色令牌、色值和用途见 [DESIGN.md](../../DESIGN.md#颜色)。
 
-颜色的语义应保持稳定。新增页面优先复用资源；确需把已有局部色提取为资源时，保持视觉值不变。表中的局部值不代表当前已有同名全局 Token。
+颜色的语义应保持稳定。新增页面优先复用资源；确需把已有局部色提取为资源时，保持视觉值不变。
 
 文字控件以变色强调鼠标悬停时，统一使用 `HoverTextBrush`，后续新增的同类效果也沿用。当前覆盖顶部导航、冲突页四个筛选标签和设置页两个「刷新」；已选中或键盘聚焦的控件，悬停时仍使用该色，移开后恢复其原有状态。此规则只统一已有文字悬停色，不为原本不变色的文字新增悬停效果，不改变常态、选中态、键盘焦点、图标、背景、边框或下划线的颜色。
 
@@ -152,7 +133,7 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 | 导航 | Microsoft YaHei UI / Normal | 15 |
 | 首页副标题 / 说明 | 等线 / Normal | 16 / 14 |
 | 数据、路径、统计 | Segoe UI Variable Text，回退等线 / Normal | 10–12，路径通常 11 |
-| 文件名 | 重复检测沿用数据字体；冲突结果继承界面字体 / Normal | 重复检测继承控件字号；冲突结果显式为 12 |
+| 文件名 | 等线 / Normal | 14 |
 | 结果组编号 | 继承界面字体 / Bold（11 号紫字用 Normal 偏淡，这里单独强调） | 11 |
 | 冲突页技术值 | 继承界面字体 / Normal | 10 |
 | 当前 Mods 标题 | Microsoft YaHei UI / Normal | 12 |
@@ -225,11 +206,11 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 - 全部展开 / 收起为三条手风琴线，通过线距区分状态。图标 16×16、线宽 1.35、圆端点，按钮热区 24×24。
 - 图标层不承担独立命中：内容 `IsHitTestVisible=false`，完整矩形宿主负责点击。
 - 裸按钮宿主背景与表面同色，视觉无底色而热区完整。
-- 首页「≡」「◇」、来源「×」和返回箭头是现存字符图标，不将其扩展成新增功能的通用图标体系。
+- 首页「≡」、来源「×」和返回箭头是现存字符图标，不将其扩展成新增功能的通用图标体系。
 
 ### 警告弹窗
 
-新增警告弹窗复用 [`WarningDialog`](../../src/Sims4ModSieve.Desktop/Components/WarningDialog.xaml)。窗口为 352 × 192 DIP，纯白内容区内的正文区水平及垂直居中，最小宽度使用 [`WarningDialogBodyMinWidth`](../../DESIGN.md#间距)。区内的黄黑图标与 14 DIP 正文靠左排列，正文顶格自然换行。底部默认显示「关闭」，右侧的主操作按钮为紫底白字。按钮为 12 DIP 常规字重。
+新增警告弹窗复用 [`WarningDialog`](../../src/Sims4ModSieve.Desktop/Components/WarningDialog.xaml)。窗口为 352 × 192 DIP，纯白内容区内的正文区水平及垂直居中，最小宽度使用该文件内的 `WarningDialogBodyMinWidth`。区内的黄黑图标与 14 DIP 正文靠左排列，正文顶格自然换行。底部默认显示「关闭」，右侧的主操作按钮为紫底白字。按钮为 12 DIP 常规字重。
 
 调用方传入标题、短正文及可选的主操作按钮文案，设置 `Owner` 后调用 `ShowDialog()`。返回 `true` 时执行主操作。「关闭」、Esc 和标题栏关闭均可退出弹窗。
 
@@ -268,9 +249,9 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 
 ## 8. 冲突检测页面
 
-四功能总览、页面返回与会话恢复规则见 [冲突检测页面方案](冲突检测页面方案-v1.md#页面范围)。四张功能卡均可进入对应页，只有基础排查已接入扫描，其余页显示「尚未开放」。字号与图标不随布局缩放。
+四功能总览、页面返回与会话恢复规则见 [冲突检测页面方案](冲突检测页面方案-v1.md#页面范围)。基础排查与健康性检查可以进入，报错日志分析与二分排查标注「暂未开放」。字号与图标不随布局缩放。
 
-评级与页面归属遵循 [冲突评级与拆分标准](../product/冲突评级与拆分标准.md)。当前 WPF 使用三种状态，绿色结果和新的分类边界尚待实现对齐。
+评级与页面归属遵循 [冲突评级与拆分标准](../product/冲突评级与拆分标准.md)。基础排查使用三种状态，绿色结果和新的分类边界尚待实现对齐；健康性检查使用全部四种。
 
 ### 8.1 标题与筛选横栏
 
@@ -279,7 +260,7 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 | 项目 | 当前规则 |
 |---|---|
 | 标题与筛选文字间距 | 标题文字框底部至「全部」文字框顶部为 12 DIP |
-| 标题 Margin | `20,16,20,3.48` |
+| 标题 Margin | `20,16,10,3.48` |
 | 横栏高度 / Margin | 32 DIP / 0 |
 | 横栏内边距 | `38,0,20,0` |
 | 横栏底线 | 1 DIP，`BorderBrush`，与重复检测一致 |
@@ -313,7 +294,7 @@ WPF 下拉选择框共用 [App.xaml](../../src/Sims4ModSieve.Desktop/App.xaml) �
 
 ## 10. 实现与验收清单
 
-实现时优先复用 App.xaml 中的已有 Style。新增同类组件只增加必要差异；相似模板修改必须定位准确的 `x:Key`。
+实现时优先复用 `Themes/` 中的已有 Style。新增同类组件只增加必要差异；相似模板修改必须定位准确的 `x:Key`。
 
 自动测试与人工视觉核验的边界遵循 [测试范围](../../AGENTS.md#10-测试范围) 和 [完成标准](../../AGENTS.md#11-完成标准)。本文的视觉数值用于实现与人工查看。
 
