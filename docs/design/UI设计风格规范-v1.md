@@ -134,7 +134,7 @@ WPF 下拉选择框共用 [Themes/Base.xaml](../../src/Sims4ModSieve.Desktop/The
 | 首页副标题 / 说明 | 等线 / Normal | 16 / 14 |
 | 数据、路径、统计 | Segoe UI Variable Text，回退等线 / Normal | 10–12，路径通常 11 |
 | 文件名 | 等线 / Normal | 14 |
-| 结果组编号 | 继承界面字体 / Bold（11 号紫字用 Normal 偏淡，这里单独强调） | 11 |
+| 结果组编号 | 继承界面字体 / Normal | 11 |
 | 冲突页技术值 | 继承界面字体 / Normal | 10 |
 | 当前 Mods 标题 | Microsoft YaHei UI / Normal | 12 |
 | 「选择 / 更改」 | 继承界面字体 / Normal | 12 |
