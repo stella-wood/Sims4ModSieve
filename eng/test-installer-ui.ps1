@@ -102,11 +102,25 @@ public static class InstallerReviewWindows {
 '@
 
 function Update-ReviewProcesses {
-    $processes = @(Get-CimInstance Win32_Process | Where-Object Name -ne 'explorer.exe' | Select-Object ProcessId,ParentProcessId)
-    $ids = @($script:reviewProcess.Id)
-    for ($level = 0; $level -lt 6; $level++) { $ids += @($processes | Where-Object { $_.ParentProcessId -in $ids } | ForEach-Object { [int]$_.ProcessId }) }
-    [InstallerReviewWindows]::ProcessIds = [int[]]($ids | Select-Object -Unique)
-    return @($processes | Where-Object { $_.ProcessId -in $ids }).Count -gt 0
+    $processes = @(Get-CimInstance Win32_Process | Where-Object Name -ne 'explorer.exe' | Select-Object ProcessId,ParentProcessId,CreationDate,Name)
+    # ParentProcessId 在父进程退出后不会清空，编号又会被 Windows 重新分配；创建时间早于“父进程”的不是它的子进程。
+    if (-not [object]::ReferenceEquals($script:startedProcess, $script:reviewProcess)) {
+        $script:reviewStart = $script:reviewProcess.StartTime
+        if (-not $script:reviewStart) { throw "Cannot read the start time of process $($script:reviewProcess.Id)." }
+        $script:startedProcess = $script:reviewProcess
+    }
+    $started = @{ [int]$script:reviewProcess.Id = $script:reviewStart }
+    for ($level = 0; $level -lt 6; $level++) {
+        foreach ($process in $processes) {
+            $parentStart = $started[[int]$process.ParentProcessId]
+            if ($parentStart -and -not $started.ContainsKey([int]$process.ProcessId) -and $process.CreationDate -ge $parentStart) {
+                $started[[int]$process.ProcessId] = $process.CreationDate
+            }
+        }
+    }
+    [InstallerReviewWindows]::ProcessIds = [int[]]@($started.Keys)
+    $script:reviewRunning = @($processes | Where-Object { $started.ContainsKey([int]$_.ProcessId) })
+    return $script:reviewRunning.Count -gt 0
 }
 
 function Wait-ReviewExit {
@@ -124,7 +138,8 @@ function Assert-NoRuntimeError {
     }
 }
 
-function Find-Button([string]$Label, [int]$Seconds = 20, [switch]$AllowExit) {
+# 按钮可点和页面文字更新不在同一刻；要核对文字时用 -Text 等到两者同时成立。
+function Find-Button([string]$Label, [int]$Seconds = 20, [switch]$AllowExit, [string]$Text = '') {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
     while ([DateTime]::UtcNow -lt $deadline) {
         $running = Update-ReviewProcesses
@@ -132,11 +147,11 @@ function Find-Button([string]$Label, [int]$Seconds = 20, [switch]$AllowExit) {
         Assert-NoRuntimeError
         foreach ($window in [InstallerReviewWindows]::Windows()) {
             $button = [InstallerReviewWindows]::Button($window, $Label)
-            if ($button -ne [IntPtr]::Zero) { return @{ Window = $window; Button = $button } }
+            if ($button -ne [IntPtr]::Zero -and [InstallerReviewWindows]::WindowText($window).Contains($Text)) { return @{ Window = $window; Button = $button } }
         }
         Start-Sleep -Milliseconds 100
     }
-    Stop-ReviewOnTimeout "No Chinese installer button: $Label."
+    Stop-ReviewOnTimeout ("No Chinese installer button: $Label" + $(if ($Text) { " with text: $Text" }) + '.')
 }
 
 function Save-Window([IntPtr]$Window, [string]$Name, [switch]$NoActivate) {
@@ -162,12 +177,14 @@ function Stop-ReviewOnTimeout([string]$Message) {
             $Message
             Get-PSCallStack | Select-Object -Skip 1 | ForEach-Object { "$($_.FunctionName) $($_.Location)" }
         )
+        $details += "Review process $($script:reviewProcess.Id) started $($script:reviewStart.ToString('o')); now $([DateTime]::Now.ToString('o'))"
+        $details += $script:reviewRunning | ForEach-Object { "Running: $($_.Name) pid=$($_.ProcessId) parent=$($_.ParentProcessId) created=$($_.CreationDate.ToString('o'))" }
         $windows = [InstallerReviewWindows]::Windows($true)
         if ($windows.Count -eq 0) { $details += 'No visible installer windows.' }
         for ($i = 0; $i -lt $windows.Count; $i++) {
             $window = $windows[$i]
             $image = "$name-$($i + 1).png"
-            $details += "Window $($i + 1): $([InstallerReviewWindows]::Text($window))"
+            $details += "Window $($i + 1): $([InstallerReviewWindows]::WindowText($window))"
             try {
                 Save-Window $window $image -NoActivate
                 $details += "Screenshot: $image"
@@ -241,8 +258,8 @@ $warning = Read-PathWarning $change.Window
 if (-not $warning.Contains('未能完成安装位置检查') -or -not $warning.Contains('安装位置检查程序未能启动') -or
     -not $warning.Contains((Join-Path $data 'installer-check.log'))) { throw "Missing reason or log location: $warning" }
 Click-Button $change
-$next = Find-Button '下一步'
-if ([InstallerReviewWindows]::WindowText($next.Window) -notlike '*选择目标位置*' -or (Test-Path -LiteralPath $customApp)) { throw 'Change location did not return to the location page.' }
+$next = Find-Button '下一步' -Text '选择目标位置'
+if (Test-Path -LiteralPath $customApp) { throw 'Change location did not return to the location page.' }
 Click-Button $next
 Click-Button (Find-Button '仍然安装')
 Click-Button (Advance-PathReview '完成')
@@ -255,8 +272,8 @@ $script:reviewProcess = Start-Process -FilePath $setup[0].FullName -ArgumentList
 $lateWarning = Advance-PathReview '换个位置'
 if ((Read-PathWarning $lateWarning.Window) -notlike '*路径必须为绝对路径*') { throw 'Late warning did not show the helper reason.' }
 Click-Button $lateWarning
-$back = Find-Button '上一步'
-if ([InstallerReviewWindows]::WindowText($back.Window) -notlike '*安装尚未开始*' -or (Test-Path -LiteralPath $lateApp)) { throw 'Late warning did not allow the user to go back.' }
+$back = Find-Button '上一步' -Text '安装尚未开始'
+if (Test-Path -LiteralPath $lateApp) { throw 'Late warning did not allow the user to go back.' }
 Click-Button $back
 $cancel = Find-Button '取消'
 Click-Button $cancel
@@ -323,8 +340,8 @@ try {
     @{ ModsRoot = $lateProtected; Sources = @() } | ConvertTo-Json | Set-Content -LiteralPath $settings
     $lock.Dispose()
     Click-Button $retry
-    $back = Find-Button '上一步'
-    if ([InstallerReviewWindows]::WindowText($back.Window) -notlike '*不能安装到游戏用户目录*' -or (Test-Path -LiteralPath $lateProtected)) { throw 'Protected location was missed after acquiring the lock.' }
+    $back = Find-Button '上一步' -Text '不能安装到游戏用户目录'
+    if (Test-Path -LiteralPath $lateProtected) { throw 'Protected location was missed after acquiring the lock.' }
     Click-Button (Find-Button '取消')
     $confirmation = Find-Button '是' -AllowExit
     if ($confirmation) { Click-Button $confirmation }

@@ -59,8 +59,7 @@ public sealed class ConflictPageRenderTests
                 Assert.IsTrue(IsInside(action.InputHitTest(new Point(action.ActualWidth * fraction, action.ActualHeight * fraction)) as DependencyObject, action));
         }
         await WpfTestHost.MoveMouseAsync(surface);
-        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero);
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         var menu = surface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
@@ -88,8 +87,7 @@ public sealed class ConflictPageRenderTests
         Assert.IsFalse(menu.IsOpen);
         Assert.IsFalse(model.ConflictRows.Any(item => item.IsIgnored));
         await WpfTestHost.MoveMouseAsync(surface);
-        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero);
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         Assert.IsTrue(menu.IsOpen);
         model.GoHomeCommand.Execute(null);

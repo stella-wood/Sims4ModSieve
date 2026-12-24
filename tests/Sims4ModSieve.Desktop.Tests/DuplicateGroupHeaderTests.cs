@@ -234,8 +234,7 @@ public sealed class DuplicateGroupHeaderTests
         Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
         Mouse.Synchronize();
         await Task.Delay(70);
-        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        await WpfTestHost.LeftClickAsync();
         await Task.Delay(100);
         await WpfTestHost.LayoutAsync(Window.GetWindow(element)!);
     }

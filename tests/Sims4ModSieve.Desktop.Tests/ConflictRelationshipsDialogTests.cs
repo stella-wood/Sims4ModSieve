@@ -23,8 +23,6 @@ public sealed class ConflictRelationshipsDialogTests
     private static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
     internal static ConflictResultSession ReviewSession(int partners = 4)
     {
@@ -204,7 +202,7 @@ public sealed class ConflictRelationshipsDialogTests
         await WpfTestHost.LayoutAsync(window);
         Assert.IsTrue(pane.IsVisible);
         model.CloseConflictRelationshipsCommand.Execute(null);
-        await Task.Delay(230);
+        await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
         Assert.IsFalse(dialog.IsVisible);
     });
 
@@ -237,7 +235,7 @@ public sealed class ConflictRelationshipsDialogTests
         Assert.IsTrue(brush.Opacity > 0, "打开后应显示遮罩");
         model.CloseConflictRelationshipsCommand.Execute(null);
         Assert.IsTrue(brush.HasAnimatedProperties);
-        await Task.Delay(230);
+        await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
         Assert.IsFalse(dialog.IsVisible);
         Assert.AreEqual(0d, brush.Opacity, "关闭后遮罩应淡出");
     });
@@ -279,7 +277,7 @@ public sealed class ConflictRelationshipsDialogTests
         Save(window, "v2-relationship-copies.png");
         var source = PresentationSource.FromVisual(dialog)!;
         dialog.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-        await Task.Delay(230);
+        await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
         Assert.IsFalse(dialog.IsVisible);
         Assert.IsNull(model.ConflictRelationships);
         Assert.IsTrue(name.IsKeyboardFocused);
@@ -289,7 +287,7 @@ public sealed class ConflictRelationshipsDialogTests
         var target = session.Cards.First(card => card.Type == "collection");
         var jump = Descendants<Button>(dialog).First(button => button.IsVisible && button.DataContext is ConflictGroupLink link && link.Key == target.Key);
         jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await Task.Delay(230);
+        await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
         await model.ConflictRowsRefreshTask;
         Assert.IsNull(model.ConflictRelationships);
         Assert.IsTrue(model.ConflictRows.Single(row => row.Key == target.Key).IsExpanded);
@@ -302,7 +300,7 @@ public sealed class ConflictRelationshipsDialogTests
         Save(window, "v2-relations-no-containment.png");
         var backdrop = Descendants<Grid>(dialog).Single(grid => grid.Name == "Backdrop");
         backdrop.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.MouseDownEvent });
-        await Task.Delay(230);
+        await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
         Assert.IsNull(model.ConflictRelationships);
         Assert.IsFalse(dialog.IsVisible);
     });
@@ -343,7 +341,7 @@ public sealed class ConflictRelationshipsDialogTests
                 Assert.IsTrue(Descendants<Button>(dialog).Single(button => button.Name == "CloseButton").IsVisible);
                 Save(window, $"v2-relations-four-{width}x{height}.png");
                 model.CloseConflictRelationshipsCommand.Execute(null);
-                await Task.Delay(230);
+                await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
                 session = ReviewSession(partners: 30);
                 session.ToggleExpanded(session.Cards.First(card => card.Type == "override" && card.Files.Any(file => file.Path == A)).Key);
                 await SetSessionAsync(model, session, "all");
@@ -357,7 +355,7 @@ public sealed class ConflictRelationshipsDialogTests
                 Assert.IsNotNull(list.ItemContainerGenerator.ContainerFromIndex(list.Items.Count - 1));
                 Save(window, $"v2-relations-scroll-{width}x{height}.png");
                 model.CloseConflictRelationshipsCommand.Execute(null);
-                await Task.Delay(230);
+                await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             }
             Assert.AreEqual("", trace.ToString(), "WPF 绑定不应产生异常");
         }
@@ -553,7 +551,7 @@ public sealed class ConflictRelationshipsDialogTests
             Assert.AreSame(jump, HitButton(window, jump, new Point(jump.ActualWidth / 2, jump.ActualHeight / 2)));
             Save(window, $"v2-relations-responsive-{state}.png");
             close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Task.Delay(230);
+            await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsNull(model.ConflictRelationships);
             model.OpenConflictRelationshipsCommand.Execute(model.ConflictRows.First(row => row.File?.Path == A));
@@ -565,7 +563,7 @@ public sealed class ConflictRelationshipsDialogTests
             jump = Descendants<Button>(last).First(button => button.IsVisible && button.DataContext is ConflictGroupLink);
             var target = (ConflictGroupLink)jump.DataContext;
             jump.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Task.Delay(230);
+            await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             await model.ConflictRowsRefreshTask;
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsNull(model.ConflictRelationships);
@@ -615,9 +613,8 @@ public sealed class ConflictRelationshipsDialogTests
             Assert.IsTrue(SetCursorPos((int)closeScreen.X, (int)closeScreen.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
-            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
-            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-            await Task.Delay(280);
+            await WpfTestHost.LeftClickAsync();
+            await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             Assert.IsNull(model.ConflictRelationships);
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsFalse(tooltip.IsOpen);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -29,14 +30,26 @@ internal static class WpfTestHost
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int capacity);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+
+    private static string DescribeWindow(IntPtr window)
+    {
+        var thread = GetWindowThreadProcessId(window, out var process);
+        var name = new System.Text.StringBuilder(256);
+        GetClassName(window, name, name.Capacity);
+        return $"hwnd={window}; class={name}; pid={process}; tid={thread}";
+    }
+
+    public static string DescribeForegroundWindow() => DescribeWindow(GetForegroundWindow());
+
     private static string DescribeTargetWindow(FrameworkElement element, Point target)
     {
         var hit = WindowFromPoint(new System.Drawing.Point((int)target.X, (int)target.Y));
-        var thread = GetWindowThreadProcessId(hit, out var process);
-        var name = new System.Text.StringBuilder(256);
-        GetClassName(hit, name, name.Capacity);
         var expected = (PresentationSource.FromVisual(element) as System.Windows.Interop.HwndSource)?.Handle ?? IntPtr.Zero;
-        return $"hitHwnd={hit}; class={name}; pid={process}; tid={thread}; expectedHwnd={expected}; testPid={Environment.ProcessId}";
+        return $"hit=[{DescribeWindow(hit)}]; expectedHwnd={expected}; foreground=[{DescribeForegroundWindow()}]; testPid={Environment.ProcessId}";
     }
 
     private static Task<Dispatcher> Start()
@@ -168,9 +181,60 @@ internal static class WpfTestHost
     public static async Task ClickAsync(FrameworkElement element, Point? point = null)
     {
         await MoveMouseAsync(element, point);
+        await LeftClickAsync();
+        await Task.Delay(150);
+    }
+
+    // 以下几个在光标当前位置发送输入，等 WPF 处理到它才返回；之后留给动画的时间由调用方决定。
+    public static Task LeftClickAsync() => SendMouseAsync("左键单击", Mouse.PreviewMouseUpEvent, () =>
+    {
         mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-        await Task.Delay(150);
+    });
+
+    public static Task RightClickAsync() => SendMouseAsync("右键单击", Mouse.PreviewMouseUpEvent, () =>
+    {
+        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero);
+    });
+
+    public static Task WheelAsync(int delta) => SendMouseAsync("滚轮", Mouse.PreviewMouseWheelEvent,
+        () => mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero));
+
+    private static async Task SendMouseAsync(string description, RoutedEvent last, Action send)
+    {
+        // mouse_event 只把输入放进系统队列就返回，界面线程忙时，固定等待可能先于输入到期。
+        // 在 PreProcessInput 里记下最后一个事件，续体排在它的处理之后；点击打开模态窗口时也不会卡住。
+        var processed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Observe(object sender, PreProcessInputEventArgs args)
+        {
+            if (args.StagingItem.Input.RoutedEvent == last) processed.TrySetResult();
+        }
+        var input = InputManager.Current;
+        input.PreProcessInput += Observe;
+        try
+        {
+            send();
+            await processed.Task.WaitAsync(WaitLimit);
+        }
+        catch (TimeoutException)
+        {
+            GetCursorPos(out var actual);
+            Assert.Fail($"{description}在 {WaitLimit.TotalSeconds} 秒内没有送达测试窗口；actual={actual}; over={Mouse.DirectlyOver}; capture={Mouse.Captured}; "
+                + $"hit=[{DescribeWindow(WindowFromPoint(actual))}]; foreground=[{DescribeForegroundWindow()}]; testPid={Environment.ProcessId}");
+        }
+        finally { input.PreProcessInput -= Observe; }
+    }
+
+    public static async Task WaitForAsync(Func<bool> condition, string description)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (waited.Elapsed >= WaitLimit)
+                Assert.Fail($"等待 {WaitLimit.TotalSeconds} 秒后仍未成立：{description}；over={Mouse.DirectlyOver}; capture={Mouse.Captured}; foreground=[{DescribeForegroundWindow()}]");
+            await Task.Delay(20);
+        }
     }
 
     public static async Task BeginDragAsync(Thumb thumb, Point? point = null)

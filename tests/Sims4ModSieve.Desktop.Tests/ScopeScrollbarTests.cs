@@ -57,7 +57,7 @@ public sealed class ScopeScrollbarTests
             await WpfTestHost.MoveMouseAsync(viewer, new Point(viewer.ActualWidth / 2, viewer.ActualHeight / 2));
             await Task.Delay(100);
             Assert.IsTrue(IsInside(Mouse.DirectlyOver as DependencyObject, scope), "真实鼠标应命中来源区");
-            mouse_event(0x0800, 0, 0, unchecked((uint)-360), UIntPtr.Zero);
+            await WpfTestHost.WheelAsync(-360);
             await Task.Delay(250);
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(viewer.VerticalOffset > 0, "来源区真实滚轮应滚动");

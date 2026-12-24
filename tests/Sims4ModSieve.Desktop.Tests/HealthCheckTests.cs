@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -1248,9 +1247,6 @@ public sealed class HealthCheckTests
         Assert.IsFalse(model.ConflictSources.Single(source => source.Path == mods.Path).IsEnabled);
     });
 
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
-
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -2130,8 +2126,7 @@ public sealed class HealthCheckTests
             && border.DataContext is HealthFindingRow row && row.Issue.Path == path);
         Assert.IsTrue(Descendants<Grid>(surface).Any(grid => Equals(grid.ToolTip, path)));
         await WpfTestHost.MoveMouseAsync(surface);
-        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero);
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         var menu = surface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
@@ -2142,9 +2137,9 @@ public sealed class HealthCheckTests
         Assert.IsTrue(items.All(item => item.IsEnabled), "缺少文件身份不能把应有菜单项置灰");
         Assert.IsTrue(items.All(item => ReferenceEquals(((HealthFindingRow)surface.DataContext).Issue, item.CommandParameter)));
         await WpfTestHost.MoveMouseAsync(items[1]);
-        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-        await Task.Delay(150);
+        await WpfTestHost.LeftClickAsync();
+        // 菜单项的命令在松开鼠标之后才另行排队执行
+        await WpfTestHost.WaitForAsync(() => copied is not null, "点击「复制路径」后应执行复制");
         Assert.AreEqual(path, copied);
         Assert.IsFalse(menu.IsOpen);
         surface.Focus();
