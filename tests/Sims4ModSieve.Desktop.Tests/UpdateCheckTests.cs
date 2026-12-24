@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -200,6 +201,7 @@ public sealed class UpdateCheckTests
         var current = (FrameworkElement)check.Template.FindName("CurrentUpdateLabel", check);
         var release = (Button)page.FindName("OpenUpdateReleasePageButton");
         var popup = (Popup)page.FindName("AboutUpdatePopup");
+        using var popupChanges = new PopupChanges(popup);
         var download = (Button)page.FindName("AboutUpdateDownloadButton");
         Assert.IsFalse(result.IsVisible);
         Assert.IsTrue(check.IsVisible && check.IsEnabled && check.IsTabStop);
@@ -229,7 +231,7 @@ public sealed class UpdateCheckTests
         Assert.AreEqual(status == UpdateCheckStatus.UpToDate ? "已是最新版本" : "检查更新", AutomationProperties.GetName(check));
         Assert.AreEqual(status == UpdateCheckStatus.Failed, release.IsVisible);
         Assert.AreEqual(status == UpdateCheckStatus.Failed, result.IsVisible);
-        Assert.AreEqual(status == UpdateCheckStatus.Available, popup.IsOpen);
+        Assert.AreEqual(status == UpdateCheckStatus.Available, popup.IsOpen, popupChanges.ToString());
         Assert.AreEqual(status == UpdateCheckStatus.Available, download.IsVisible);
         if (!release.IsVisible) SaveScreenshot(window, popup, screenshot);
 
@@ -261,6 +263,7 @@ public sealed class UpdateCheckTests
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(restart.IsEnabled);
+            Assert.IsTrue(popup.IsOpen, "下载完成后弹层应保持打开。" + popupChanges);
             restart.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(restart)!, 0, Key.Escape)
                 { RoutedEvent = Keyboard.PreviewKeyDownEvent });
             Assert.IsFalse(popup.IsOpen);
@@ -456,6 +459,27 @@ public sealed class UpdateCheckTests
     {
         Headers = { Location = new Uri(location, UriKind.RelativeOrAbsolute) },
     };
+
+    // #55：弹层偶尔在断言前自己关掉，原因未知；记下每次开关时的输入状态和调用栈。
+    private sealed class PopupChanges : IDisposable
+    {
+        private static readonly DependencyPropertyDescriptor IsOpen = DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup));
+        private readonly Popup popup;
+        private readonly List<string> changes = [];
+
+        public PopupChanges(Popup popup)
+        {
+            this.popup = popup;
+            IsOpen.AddValueChanged(popup, Record);
+        }
+
+        private void Record(object? sender, EventArgs args) => changes.Add(
+            $"IsOpen={popup.IsOpen}; active={Window.GetWindow(popup)?.IsActive}; capture={Mouse.Captured}; over={Mouse.DirectlyOver}; "
+            + $"foreground=[{WpfTestHost.DescribeForegroundWindow()}]; testPid={Environment.ProcessId}\n{Environment.StackTrace}");
+
+        public override string ToString() => $"弹层开关记录（{changes.Count} 次）：\n{string.Join("\n", changes)}";
+        public void Dispose() => IsOpen.RemoveValueChanged(popup, Record);
+    }
 
     private static void PressEnter(Button button)
     {
