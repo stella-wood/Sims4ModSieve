@@ -141,7 +141,6 @@ public sealed class ConflictTechnicalDetailsTests
             session.ToggleExpanded(card.Key + "/technical");
         }
         var rows = Rows(session);
-        Assert.IsFalse(rows.Any(row => row.Kind == ConflictRowKind.GroupReference));
         Assert.IsTrue(rows.Any(row => row.TechnicalEntry?.RelatedGroups.Count > 2));
         foreach (var header in rows.Where(row => row.Kind == ConflictRowKind.TechnicalHeader))
         {
@@ -938,7 +937,7 @@ public sealed class ConflictTechnicalDetailsTests
                 var before = outer.VerticalOffset;
                 var horizontal = row.TechnicalTable!.HorizontalOffset;
                 Console.WriteLine($"{description}: delta={delta}, before={before}, mouse={Mouse.DirectlyOver?.GetType().Name}");
-                mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero);
+                await WpfTestHost.WheelAsync(delta);
                 await Task.Delay(150);
                 await WpfTestHost.LayoutAsync(window);
                 Console.WriteLine($"after={outer.VerticalOffset}");

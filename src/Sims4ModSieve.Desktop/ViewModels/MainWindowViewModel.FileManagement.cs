@@ -1,11 +1,9 @@
 using Sims4ModSieve.Core.Settings;
 using System.IO;
 using System.Text.Json;
-using System.Windows;
 using Microsoft.Win32;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Desktop.Infrastructure;
-using Sims4ModSieve.Desktop.Services;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 

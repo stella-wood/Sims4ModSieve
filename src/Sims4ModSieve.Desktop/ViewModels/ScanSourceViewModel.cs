@@ -1,4 +1,3 @@
-using System.IO;
 using Sims4ModSieve.Desktop.Infrastructure;
 
 namespace Sims4ModSieve.Desktop.ViewModels;

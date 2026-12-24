@@ -83,8 +83,6 @@ public sealed record PackageIndexSummary(
     }
 
     public int ResourceCount => Resources.Count;
-
-    public string DbpfVersion => $"{DbpfMajorVersion}.{DbpfMinorVersion}";
 }
 
 /// <summary>

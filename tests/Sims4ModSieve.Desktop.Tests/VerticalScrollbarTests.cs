@@ -69,7 +69,7 @@ public sealed class VerticalScrollbarTests
                 $"真实鼠标应命中页面滚动区域，实际命中 {Mouse.DirectlyOver}。");
             await HiddenAsync(bar);
             Save(window, page + "-outer-resting.png");
-            mouse_event(0x0800, 0, 0, unchecked((uint)-120), UIntPtr.Zero);
+            await WpfTestHost.WheelAsync(-120);
             await Task.Delay(150);
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(viewer.VerticalOffset > 0, "页面应响应真实滚轮。");

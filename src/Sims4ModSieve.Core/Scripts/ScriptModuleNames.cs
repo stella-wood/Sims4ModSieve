@@ -40,7 +40,7 @@ internal static class ScriptModuleNames
 
         return byPath.Values.GroupBy(candidate => candidate.Entry.ModuleName, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => new ScriptModuleCandidates<T>(group.Key,
+            .Select(group => new ScriptModuleCandidates<T>(
                 group.OrderBy(candidate => candidate.Entry.Priority).ToArray()))
             .ToArray();
     }
@@ -104,9 +104,7 @@ internal static class ScriptModuleNames
 
 internal sealed record ScriptModuleCandidate<T>(ScriptModuleEntry Entry, T Value);
 
-internal sealed record ScriptModuleCandidates<T>(
-    string ModuleName,
-    IReadOnlyList<ScriptModuleCandidate<T>> Entries);
+internal sealed record ScriptModuleCandidates<T>(IReadOnlyList<ScriptModuleCandidate<T>> Entries);
 
 /// <summary>归档里一个可 import 的模块条目。</summary>
 /// <param name="ModuleName">点分模块名，例如 <c>turbolib2.utils</c>。包取包名本身。</param>

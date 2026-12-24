@@ -190,7 +190,7 @@ public sealed class ConflictMultiSelectTests
         Assert.IsFalse(row.Selection.IsSelected);
         surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, row));
         await WpfTestHost.MoveMouseAsync(surface);
-        RightClick();
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         Assert.IsTrue(surface.ContextMenu.IsOpen);
         Assert.AreEqual(1, model.ConflictSelectedCount);
@@ -1053,7 +1053,7 @@ public sealed class ConflictMultiSelectTests
         var selectedSurface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, selected));
         await WpfTestHost.LayoutAsync(window);
         await WpfTestHost.MoveMouseAsync(selectedSurface);
-        RightClick();
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         var menu = selectedSurface.ContextMenu;
         Assert.IsTrue(menu.IsOpen);
@@ -1064,7 +1064,7 @@ public sealed class ConflictMultiSelectTests
         var row = model.ConflictRows.Single(item => item.Kind == ConflictRowKind.File && item.File?.Path == files.B);
         var surface = Descendants<Border>(window).Single(border => border.Name == "FileSurface" && ReferenceEquals(border.DataContext, row));
         await WpfTestHost.MoveMouseAsync(surface);
-        RightClick();
+        await WpfTestHost.RightClickAsync();
         await Task.Delay(200);
         Assert.IsTrue(surface.ContextMenu.IsOpen);
         CollectionAssert.AreEqual(new[] { "打开文件夹", "复制路径", "禁用", "删除", "查看文件关系", "忽略该文件" },
@@ -1126,15 +1126,6 @@ public sealed class ConflictMultiSelectTests
     });
 
     private static TextBlock NoteText(Window window) => Descendants<TextBlock>(window).Single(text => text.Name == "ConflictSelectionNote");
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
-
-    private static void RightClick()
-    {
-        mouse_event(0x0008, 0, 0, 0, UIntPtr.Zero);
-        mouse_event(0x0010, 0, 0, 0, UIntPtr.Zero);
-    }
 
     private static MainWindowViewModel Model(string root, out TestRecycleBin adapter, out RecordingDialogs dialogs,
         DuplicateResultSession? duplicates = null)

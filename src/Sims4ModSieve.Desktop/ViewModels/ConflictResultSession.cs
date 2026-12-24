@@ -9,7 +9,7 @@ using Sims4ModSieve.Packages;
 
 namespace Sims4ModSieve.Desktop.ViewModels;
 
-public enum ConflictRowKind { Resource, Module, Content, File, Technical, Explanation, Problem, RangeProblem, TechnicalHeader, CopyDetails, Duplicate, GroupReference, TechnicalListHeader, TechnicalListFile, TechnicalScroll }
+public enum ConflictRowKind { Resource, Module, Content, File, Technical, Explanation, Problem, RangeProblem, TechnicalHeader, CopyDetails, Duplicate, TechnicalListHeader, TechnicalListFile, TechnicalScroll }
 
 public sealed class ConflictSelectionCell : INotifyPropertyChanged
 {
@@ -31,13 +31,13 @@ public sealed class ConflictSelectionCell : INotifyPropertyChanged
 
 public sealed record ConflictResultRow(
     string Key, ConflictRowKind Kind, int Depth, string Title,
-    string Detail = "", string Tooltip = "", string SecondTitle = "", string SecondTooltip = "",
+    string Detail = "", string Tooltip = "",
     ConflictPairPriority? Priority = null, bool IsExpandable = false, bool IsExpanded = false, bool IsCardEnd = false,
     int GroupIndex = 0, string OwnerKey = "", ConflictFile? File = null,
     string Annotation = "", string Tag = "", string FileCountText = "",
     bool IsIgnored = false, bool IsBundle = false,
     ConflictGroupLink? DuplicateLink = null, int CopyCount = 0,
-    ConflictTechnicalEntry? TechnicalEntry = null, string CopyText = "", ConflictGroupLink? RelatedLink = null,
+    ConflictTechnicalEntry? TechnicalEntry = null, string CopyText = "",
     string? AnnotationTooltip = null, ConflictTechnicalTableState? TechnicalTable = null)
 {
     public string? LinkTarget { get; init; }
@@ -82,18 +82,11 @@ public sealed record ConflictProblemReason(string Code, string? EntryName, strin
     uint? ResourceType = null);
 
 public sealed record ConflictProblemRow(
-    string Path, bool IsWholeFile, int? IncompleteCount, string Summary, IReadOnlyList<ConflictProblemReason> Reasons,
-    IReadOnlyList<string> EntryNames, bool WholeFileNeedsAttention)
+    string Path, bool IsWholeFile, int? IncompleteCount, string Summary, IReadOnlyList<ConflictProblemReason> Reasons)
 {
     public FileStamp? Stamp { get; init; }
     public string Name => System.IO.Path.GetFileName(Path);
     public string CountText => IncompleteCount is { } count ? string.Format(UiText.Conflict_IncompleteCount, count) : UiText.Conflict_CountUnknown;
-    public string EntryNamesText => EntryNames.Count <= 3
-        ? string.Join(UiText.Conflict_ListSeparator, EntryNames)
-        : string.Format(UiText.Conflict_EntryNamesAndMore, string.Join(UiText.Conflict_ListSeparator, EntryNames.Take(3)), EntryNames.Count);
-    // 整个文件未分析也由已读取的条目触发时，数量未知仍要给出条目名。
-    public string DetailText => IsWholeFile && WholeFileNeedsAttention
-        ? string.Format(UiText.Conflict_WholeFileNotAnalyzedEntries, EntryNamesText) : CountText + (EntryNamesText.Length > 0 ? " · " + EntryNamesText : "");
 }
 
 public sealed record ConflictRangeProblem(string Path, string Summary, string Code, string? Detail, bool IsScript = false)
@@ -239,7 +232,6 @@ public sealed partial class ConflictResultSession
                 .GroupBy(reason => reason.Category)
                 .OrderByDescending(group => group.Select(reason => reason.EntryName ?? string.Empty).Distinct(StringComparer.Ordinal).Count())
                 .ThenBy(group => group.Key).Select(group => group.Key).FirstOrDefault(ConflictProblemCategory.Unknown);
-            var entryNames = reasons.Select(reason => reason.EntryName).Where(name => name is not null).Distinct(StringComparer.Ordinal).ToArray();
             var stamp = packages.ResourceInventories.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.Path, path))?.ScannedStamp
                 ?? scripts.Collisions.SelectMany(collision => collision.ContentGroups.SelectMany(group => group.Occurrences).Concat(collision.Uncompared))
                     .FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.ArchivePath, path))?.ArchiveStamp;
@@ -249,8 +241,7 @@ public sealed partial class ConflictResultSession
                 try { stamp = new PhysicalFileSystemAccess().GetFileStamp(path); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
-            mappedProblems.Add(new(path, entry.Whole, entry.Whole ? null : entry.Entries.Count, GetProblemSummary(category), reasons,
-                entryNames!, entryNames!.Length > 0) { Stamp = stamp });
+            mappedProblems.Add(new(path, entry.Whole, entry.Whole ? null : entry.Entries.Count, GetProblemSummary(category), reasons) { Stamp = stamp });
         }
         cancellationToken.ThrowIfCancellationRequested();
         Reset();
@@ -310,7 +301,7 @@ public sealed partial class ConflictResultSession
         void Card(ConflictPairPriority priority, string key, bool included, int rank, Action build) =>
             cards.Add((priority, key, included, rank, build));
 
-        AddGroupCards(cards, Add, view, expanded, showIgnored, types, search, cancellationToken);
+        AddGroupCards(cards, Add, view, showIgnored, types, search, cancellationToken);
         var moduleGroups = Cards.SelectMany(card => card.Modules ?? []).GroupBy(module => module.ModuleName, StringComparer.Ordinal).ToArray();
         // 已出现在资源／模块卡里的失败条目，不再复制为未完成文件卡；未碰撞的失败仍保留。
         var represented = new Dictionary<string, HashSet<(string Entry, string Code)>>(StringComparer.OrdinalIgnoreCase);

@@ -166,7 +166,7 @@ public sealed class ConflictInteractionTests
                 link = Descendants<Button>(dialog).First(button => button.IsVisible && button.DataContext is ConflictGroupLink group && group.Key == targetKey);
             }
             link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await Task.Delay(230);
+            await WpfTestHost.WaitForAsync(() => !dialog.IsVisible, "收起动画结束后关系弹窗应隐藏");
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsNull(model.ConflictRelationships);
         }
@@ -286,7 +286,7 @@ public sealed class ConflictInteractionTests
                 $"真实鼠标应命中结果列表；over={Mouse.DirectlyOver}, active={window.IsActive}, foreground={GetForegroundWindow()}");
             var before = viewer.VerticalOffset;
             // Native input follows Popup capture and HWND routing, unlike RaiseEvent on the list.
-            mouse_event(0x0800, 0, 0, unchecked((uint)-360), UIntPtr.Zero);
+            await WpfTestHost.WheelAsync(-360);
             await Task.Delay(250);
             await WpfTestHost.LayoutAsync(window);
             Save(window, "filter-native-wheel-page.png");
@@ -308,8 +308,7 @@ public sealed class ConflictInteractionTests
             Assert.IsTrue(choice.IsKeyboardFocused);
             keybd_event(0x1B, 0, 0, UIntPtr.Zero);
             keybd_event(0x1B, 0, 0x0002, UIntPtr.Zero);
-            await Task.Delay(150);
-            Assert.IsFalse(popup.IsOpen, "焦点在弹层内部时 Escape 应关闭弹层");
+            await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "焦点在弹层内部时 Escape 应关闭弹层");
         }
         finally { toggle.IsChecked = false; SetCursorPos(previous.X, previous.Y); }
     });

@@ -330,8 +330,6 @@ internal sealed class HealthResultSession
             foreach (var row in findings) row.Selection.IsSelected = selectedPaths.Contains(row.Issue.Path);
     }
 
-    public void CaptureSources(IEnumerable<string> paths) { }
-
     public void ToggleTrayExpanded()
     {
         trayExpanded = !trayExpanded;
@@ -548,7 +546,7 @@ public sealed class HealthTrayReferenceRow(TrayReference reference)
 public sealed class HealthTrayMaterialNote;
 
 public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity Severity, string Title,
-    int GroupIndex, int Count, bool IsExpanded = false, IReadOnlyList<string>? Reasons = null)
+    int GroupIndex, int Count, bool IsExpanded = false)
 {
     public bool IsIgnored { get; init; }
     public string? SizeText { get; init; }
@@ -556,8 +554,6 @@ public sealed record HealthGroupHeader(HealthIssueKind Kind, HealthIssueSeverity
     public string? Tooltip { get; init; }
     public string IgnoreMenuText => IsIgnored ? UiText.Health_StopIgnoringGroup : UiText.Health_IgnoreGroup;
     public string Key => $"health/{GroupIndex}";
-    public string? MainReason => Reasons?.FirstOrDefault();
-    public IEnumerable<string> AdditionalReasons => Reasons?.Skip(1) ?? [];
     public string GroupLabel => string.Format(UiText.Health_GroupLabel, GroupIndex);
     public string ExpandName => (IsExpanded ? UiText.Health_CollapsePrefix : UiText.Health_ExpandPrefix) + GroupLabel + " " + Title + " " + SeverityLabel;
     public string ItemCountText => SizeText ?? $"{Count} " + (Kind == HealthIssueKind.EmptyDirectory ? UiText.Health_UnitFolder
@@ -588,7 +584,6 @@ public sealed record HealthFindingRow(HealthIssue Issue, bool IsCardEnd)
     public bool CanOfferIgnore => Issue.TargetKind != HealthTargetKind.Directory;
     public bool CanOfferDelete => CanOfferFileActions
         || Issue.TargetKind == HealthTargetKind.Directory && Issue.Kind == HealthIssueKind.EmptyDirectory;
-    public string StateText => IsDisabled ? UiText.Health_Disabled : IsIgnored ? UiText.Health_Ignored : "";
     public bool IsEmptyDirectory => Issue.Kind == HealthIssueKind.EmptyDirectory;
     public int? ExcessDepth => Issue.Code switch
     {
