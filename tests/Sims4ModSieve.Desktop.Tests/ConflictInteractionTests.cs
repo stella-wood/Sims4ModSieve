@@ -286,7 +286,7 @@ public sealed class ConflictInteractionTests
                 $"真实鼠标应命中结果列表；over={Mouse.DirectlyOver}, active={window.IsActive}, foreground={GetForegroundWindow()}");
             var before = viewer.VerticalOffset;
             // Native input follows Popup capture and HWND routing, unlike RaiseEvent on the list.
-            mouse_event(0x0800, 0, 0, unchecked((uint)-360), UIntPtr.Zero);
+            await WpfTestHost.WheelAsync(-360);
             await Task.Delay(250);
             await WpfTestHost.LayoutAsync(window);
             Save(window, "filter-native-wheel-page.png");
