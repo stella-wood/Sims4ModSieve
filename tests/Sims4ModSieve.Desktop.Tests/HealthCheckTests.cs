@@ -1682,7 +1682,6 @@ public sealed class HealthCheckTests
         model.OpenConflictCommand.Execute(null);
         model.OpenConflictSectionCommand.Execute("health");
         Assert.IsTrue(model.IsConflictHealth);
-        Assert.IsFalse(model.IsConflictUnavailable);
         Assert.AreSame(model.StartHealthScanCommand, model.StartConflictWorkScanCommand);
         await model.StartHealthScanCommand.ExecuteAsync();
         Assert.AreEqual(1, fixture.Packages.Calls);

@@ -300,11 +300,6 @@
             </Grid>
             </ScrollViewer>
         </Grid>
-        <StackPanel Margin="28,18" Visibility="{Binding IsConflictUnavailable, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Button Content="{x:Static local:UiText.Conflict_BackToConflicts}" Command="{Binding ConflictBackCommand}" Style="{StaticResource HeaderBackButtonStyle}" HorizontalAlignment="Left" />
-            <TextBlock Margin="0,28,0,12" Text="{Binding ConflictUnavailableTitle}" FontSize="23" FontWeight="Normal" />
-            <Border Style="{StaticResource CardStyle}"><TextBlock Text="{x:Static local:UiText.Conflict_SectionNotOpen}" Foreground="{StaticResource MutedBrush}" /></Border>
-        </StackPanel>
         <local:HealthPage Visibility="{Binding IsConflictHealth, Converter={StaticResource BooleanToVisibilityConverter}}" />
         <Grid Margin="28,18,28,28" Visibility="{Binding IsConflictBasic, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="31*" MinWidth="300" MaxWidth="346.6666666666667" /><ColumnDefinition Width="16" /><ColumnDefinition Width="69*" /></Grid.ColumnDefinitions>

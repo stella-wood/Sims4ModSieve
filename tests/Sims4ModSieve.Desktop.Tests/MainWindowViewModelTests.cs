@@ -14,9 +14,7 @@ public sealed class MainWindowViewModelTests
 {
     [TestMethod]
     [DataRow("basic")]
-    [DataRow("logs")]
     [DataRow("health")]
-    [DataRow("bisect")]
     public void ConflictNavigationRestoresLastSectionUntilExplicitlyReturningToOverview(string section)
     {
         var model = CreateViewModel(new FakeSettingsStore(new DuplicateSettings(Path.GetTempPath(), [])));
@@ -28,12 +26,12 @@ public sealed class MainWindowViewModelTests
         model.OpenConflictCommand.Execute(null);
         Assert.AreEqual(section, model.ConflictSection);
         Assert.IsFalse(model.IsConflictOverview);
-        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : section == "health" ? model.IsConflictHealth : model.IsConflictUnavailable);
+        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : model.IsConflictHealth);
         model.OpenDuplicateScannerCommand.Execute(null);
         model.OpenConflictCommand.Execute(null);
         model.OpenConflictCommand.Execute(null);
         Assert.AreEqual(section, model.ConflictSection);
-        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : section == "health" ? model.IsConflictHealth : model.IsConflictUnavailable);
+        Assert.IsTrue(section == "basic" ? model.IsConflictBasic : model.IsConflictHealth);
 
         model.ConflictBackCommand.Execute(null);
         Assert.IsTrue(model.IsConflictOverview);
