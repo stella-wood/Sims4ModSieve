@@ -62,10 +62,6 @@
 | [运行锁与生命周期](release/application-lifecycle.md) | 现行 | 单实例锁，安装、更新、卸载怎么共用它 |
 | [便携版发布流程](release/便携版发布流程.md) | 记录 | 历史便携包的布局；以后只发安装包 |
 | [便携版使用说明](release/便携版使用说明.md) | 记录 | 历史便携包的使用说明 |
-| [发布前审计](release/RELEASE_READINESS.md) | 记录 | 2026-11-02 第一次发版前的审计 |
-| [发布问题修复验收](release/RELEASE_FIX_VERIFICATION.md) | 记录 | 上面那次审计的修复结果 |
-| [单文件发布验收](release/SINGLE_FILE_VERIFICATION.md) | 记录 | 2026-11-05 单文件发布的验收 |
-| [便携位置修复验收](release/PORTABLE_LOCATION_FIX_VERIFICATION.md) | 记录 | 2026-11-06 程序目录保护修复的验收 |
 
 ## 调研
 
