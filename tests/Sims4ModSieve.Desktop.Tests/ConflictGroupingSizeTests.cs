@@ -105,7 +105,7 @@ public sealed class ConflictGroupingSizeTests
                 var button = buttons.Single(button => (string)button.Content == (navigate ? "前往重复检测" : "关闭"));
                 var point = button.TranslatePoint(new Point(button.ActualWidth / 10, button.ActualHeight / 2), dialog);
                 var hit = dialog.InputHitTest(point) as DependencyObject;
-                Assert.IsTrue(Contains(button, hit), "按钮边缘的留白应命中按钮及其子控件。");
+                Assert.IsTrue(WpfTestHost.IsWithin(hit, button), "按钮边缘的留白应命中按钮及其子控件。");
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 checkedDialog = true;
             }
@@ -120,16 +120,6 @@ public sealed class ConflictGroupingSizeTests
         Assert.IsTrue(checkedDialog);
         Assert.AreEqual(navigate, result);
     });
-
-    private static bool Contains(DependencyObject parent, DependencyObject? child)
-    {
-        while (child is not null)
-        {
-            if (ReferenceEquals(parent, child)) return true;
-            child = System.Windows.Media.VisualTreeHelper.GetParent(child);
-        }
-        return false;
-    }
 
     private sealed class Dialogs(bool navigate) : IFileActionDialogService
     {

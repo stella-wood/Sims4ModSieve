@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
@@ -11,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Duplicates;
+using Sims4ModSieve.Core.Tests.Packages;
 using Sims4ModSieve.Desktop.Services;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
 using static Sims4ModSieve.Desktop.Tests.SettingsViewModelTests;
@@ -161,10 +161,7 @@ public sealed class ScanPerformanceDiagnosticsTests
                 var content = (FrameworkElement)window.Content;
                 var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(content);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream = File.Create(Path.Combine(directory, $"scan-timing-diagnostics-{width}.png"));
-                encoder.Save(stream);
+                WpfTestHost.SavePng(bitmap, Path.Combine(directory, $"scan-timing-diagnostics-{width}.png"));
             }
             File.WriteAllText(Path.Combine(directory, "scan-timing-example.log"), log);
         }
@@ -324,15 +321,9 @@ public sealed class ScanPerformanceDiagnosticsTests
 
     private static void WritePackage(string path)
     {
-        const int index = 100;
-        var bytes = new byte[index + 36];
-        "DBPF"u8.CopyTo(bytes);
-        void Put(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
-        Put(4, 2); Put(8, 1); Put(0x24, 1); Put(0x2c, 36); Put(0x3c, 3);
-        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x40), index);
-        "same"u8.CopyTo(bytes.AsSpan(96));
-        Put(index + 4, 0x0904DF10); Put(index + 16, 1); Put(index + 20, 96);
-        Put(index + 24, 0x80000004); Put(index + 28, 4); Put(index + 32, 0x00010000);
+        var bytes = new DbpfFixtureBuilder()
+            .AddContent(stored: "same"u8.ToArray(), type: 0x0904DF10, instanceLo: 1)
+            .Build();
         File.WriteAllBytes(path, bytes);
     }
 }

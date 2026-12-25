@@ -1,6 +1,5 @@
 using Sims4ModSieve.Core.Settings;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
@@ -9,7 +8,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Scripts;
 using Sims4ModSieve.Desktop.Services;
@@ -21,15 +19,6 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class ConflictPageRenderTests
 {
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
-
     [TestMethod]
     public Task FileContextMenuTargetsRowAndCopiesFullPathWithoutIcons() => WpfTestHost.RunAsync(async () =>
     {
@@ -56,7 +45,7 @@ public sealed class ConflictPageRenderTests
             Assert.IsTrue(action.IsVisible);
             Assert.AreSame(row, action.CommandParameter);
             foreach (var fraction in new[] { .1, .5, .9 })
-                Assert.IsTrue(IsInside(action.InputHitTest(new Point(action.ActualWidth * fraction, action.ActualHeight * fraction)) as DependencyObject, action));
+                Assert.IsTrue(WpfTestHost.IsWithin(action.InputHitTest(new Point(action.ActualWidth * fraction, action.ActualHeight * fraction)) as DependencyObject, action));
         }
         await WpfTestHost.MoveMouseAsync(surface);
         await WpfTestHost.RightClickAsync();
@@ -75,11 +64,11 @@ public sealed class ConflictPageRenderTests
         Save(window, "file-context-menu.png", menu);
         Save(window, "file-context-menu-source.png");
         await WpfTestHost.MoveMouseAsync(items[1], new Point(items[1].ActualWidth * .05, items[1].ActualHeight / 2));
-        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+        WpfTestHost.mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
         await Task.Delay(50);
         Assert.IsTrue(menu.IsOpen);
         Assert.IsFalse(surface.IsMouseOver);
-        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
         // CI 机器偶尔慢，点击要过一会儿才执行；等到复制完成，最多 5 秒
         var waited = System.Diagnostics.Stopwatch.StartNew();
         while (copied is null && waited.Elapsed.TotalSeconds < 5) await Task.Delay(50);
@@ -127,8 +116,8 @@ public sealed class ConflictPageRenderTests
                 Assert.IsTrue(titleOrigin.X + title.ActualWidth <= tagOrigin.X);
                 Assert.IsTrue(tagOrigin.X + tag.ActualWidth <= annotationOrigin.X);
                 var details = Descendants<Button>(window).Single(button => ReferenceEquals(button.DataContext, row) && button.Name == "FileDetailsButton");
-                Assert.IsTrue(IsInside(window.InputHitTest(details.TranslatePoint(new Point(details.ActualWidth / 2, details.ActualHeight / 2), window)) as DependencyObject, details));
-                Assert.IsFalse(IsInside(window.InputHitTest(annotation.TranslatePoint(new Point(annotation.ActualWidth / 2, annotation.ActualHeight / 2), window)) as DependencyObject, details));
+                Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(details.TranslatePoint(new Point(details.ActualWidth / 2, details.ActualHeight / 2), window)) as DependencyObject, details));
+                Assert.IsFalse(WpfTestHost.IsWithin(window.InputHitTest(annotation.TranslatePoint(new Point(annotation.ActualWidth / 2, annotation.ActualHeight / 2), window)) as DependencyObject, details));
                 Save(window, $"{card.Type}-tags-before-counts-{width}x{height}.png");
             }
         }
@@ -175,7 +164,7 @@ public sealed class ConflictPageRenderTests
                 Assert.AreEqual(1, Descendants<TextBlock>(list).Count(text => text.IsVisible && text.Text == file.Title));
                 foreach (var action in Descendants<Button>(list).Where(button => ReferenceEquals(button.DataContext, file) && button.IsVisible && button.IsEnabled))
                     foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                        Assert.IsTrue(IsInside(action.InputHitTest(new Point(action.ActualWidth * fraction, action.ActualHeight * fraction)) as DependencyObject, action));
+                        Assert.IsTrue(WpfTestHost.IsWithin(action.InputHitTest(new Point(action.ActualWidth * fraction, action.ActualHeight * fraction)) as DependencyObject, action));
             }
             AssertNoTechnicalValues(window);
             Save(window, $"incomplete-reasons-above-files-{width}x{height}.png");
@@ -233,11 +222,11 @@ public sealed class ConflictPageRenderTests
         ToolTipService.SetInitialShowDelay(annotation, 0);
         var point = new Point(annotation.ActualWidth / 2, annotation.ActualHeight / 2);
         Assert.AreSame(annotation, window.InputHitTest(annotation.TranslatePoint(point, window)));
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             var screen = annotation.PointToScreen(point);
-            Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
             Mouse.Synchronize();
             Assert.AreSame(opened.Task, await Task.WhenAny(opened.Task, Task.Delay(3000)), "鼠标悬停应打开计数说明");
             await Task.Delay(100);
@@ -248,7 +237,7 @@ public sealed class ConflictPageRenderTests
             Save(window, "annotation-counts.png");
             Save(window, "annotation-counts-tooltip.png", tooltip);
         }
-        finally { SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     [TestMethod]
@@ -274,7 +263,7 @@ public sealed class ConflictPageRenderTests
         Assert.AreEqual(3, annotations.Length);
         Assert.IsTrue(annotations.All(annotation => !ToolTipService.GetIsEnabled(annotation)));
         var opened = 0;
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             foreach (var target in annotations.Cast<FrameworkElement>().Prepend(text))
@@ -283,14 +272,14 @@ public sealed class ConflictPageRenderTests
                 target.ToolTipOpening += (_, _) => opened++;
                 ToolTipService.SetInitialShowDelay(target, 0);
                 var point = target.PointToScreen(new Point(target.ActualWidth / 2, target.ActualHeight / 2));
-                Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y));
+                Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y));
                 Mouse.Synchronize();
                 await Task.Delay(200);
             }
             Assert.AreEqual(0, opened, "合集说明和注释不应弹出空悬停框");
             Save(window, "collection-explanation-and-annotations.png");
         }
-        finally { SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     [TestMethod]
@@ -316,7 +305,7 @@ public sealed class ConflictPageRenderTests
             var linkOrigin = link.TranslatePoint(new Point(), window);
             Assert.IsTrue(titleOrigin.Y < linkOrigin.Y + link.ActualHeight && linkOrigin.Y < titleOrigin.Y + title.ActualHeight,
                 "重复组说明与处理链接应位于同一行");
-            Assert.IsTrue(IsInside(window.InputHitTest(link.TranslatePoint(new Point(link.ActualWidth / 2, link.ActualHeight / 2), window)) as DependencyObject, link));
+            Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(link.TranslatePoint(new Point(link.ActualWidth / 2, link.ActualHeight / 2), window)) as DependencyObject, link));
             link.Focus();
             Assert.IsTrue(link.IsKeyboardFocused);
             Save(window, $"duplicate-explanation-inline-{width}x{height}.png");
@@ -347,7 +336,7 @@ public sealed class ConflictPageRenderTests
         var different = Descendants<Button>(window).Single(button => button.Name == "ConflictNeedsReviewFilter");
         var bar = Descendants<Border>(window).Single(border => border.Name == "ConflictQuickFilterBar");
         Assert.AreEqual(true, all.Tag);
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             foreach (var (width, height) in new[] { (1180, 780), (920, 640) })
@@ -361,9 +350,9 @@ public sealed class ConflictPageRenderTests
                 Assert.AreEqual(true, different.Tag);
                 different.Focus();
                 var center = new Point(all.ActualWidth / 2, all.ActualHeight / 2);
-                Assert.IsTrue(IsInside(window.InputHitTest(all.TranslatePoint(center, window)) as DependencyObject, all));
+                Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(all.TranslatePoint(center, window)) as DependencyObject, all));
                 var screen = all.PointToScreen(center);
-                Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+                Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
                 Mouse.Synchronize();
                 await Task.Delay(200);
                 Assert.IsTrue(all.IsMouseOver);
@@ -383,7 +372,7 @@ public sealed class ConflictPageRenderTests
                 Assert.IsTrue(model.IncludeConflictResources);
                 Keyboard.ClearFocus();
                 screen = bar.PointToScreen(new Point(bar.ActualWidth / 2, bar.ActualHeight + 10));
-                Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+                Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
                 Mouse.Synchronize();
                 await Task.Delay(200);
                 Assert.IsFalse(all.IsMouseOver);
@@ -396,7 +385,7 @@ public sealed class ConflictPageRenderTests
                 Assert.AreEqual(true, all.Tag);
             }
         }
-        finally { SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     [TestMethod]
@@ -426,7 +415,7 @@ public sealed class ConflictPageRenderTests
             foreach (var quickFilter in Descendants<Button>(quickBar))
             {
                 foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                    Assert.IsTrue(IsInside(quickFilter.InputHitTest(new Point(quickFilter.ActualWidth * fraction, quickFilter.ActualHeight * fraction)) as DependencyObject, quickFilter));
+                    Assert.IsTrue(WpfTestHost.IsWithin(quickFilter.InputHitTest(new Point(quickFilter.ActualWidth * fraction, quickFilter.ActualHeight * fraction)) as DependencyObject, quickFilter));
                 quickFilter.Focus();
                 Assert.IsTrue(quickFilter.IsKeyboardFocused);
             }
@@ -434,7 +423,7 @@ public sealed class ConflictPageRenderTests
             var button = Descendants<Button>(list).First(button => button.IsVisible && button.DataContext is ConflictResultRow { Kind: ConflictRowKind.Resource });
             var expandedKey = ((ConflictResultRow)button.DataContext).Key;
             foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                Assert.IsTrue(IsInside(button.InputHitTest(new Point(button.ActualWidth * fraction, button.ActualHeight * fraction)) as DependencyObject, button));
+                Assert.IsTrue(WpfTestHost.IsWithin(button.InputHitTest(new Point(button.ActualWidth * fraction, button.ActualHeight * fraction)) as DependencyObject, button));
             button.Focus();
             Assert.IsTrue(button.IsKeyboardFocused);
             var source = PresentationSource.FromVisual(button)!;
@@ -447,7 +436,7 @@ public sealed class ConflictPageRenderTests
             Save(window, $"basic-resource-{width}x{height}.png");
             var filter = Descendants<System.Windows.Controls.Primitives.ToggleButton>(window).Single(button => button.Name == "ConflictFilterButton");
             foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                Assert.IsTrue(IsInside(filter.InputHitTest(new Point(filter.ActualWidth * fraction, filter.ActualHeight * fraction)) as DependencyObject, filter));
+                Assert.IsTrue(WpfTestHost.IsWithin(filter.InputHitTest(new Point(filter.ActualWidth * fraction, filter.ActualHeight * fraction)) as DependencyObject, filter));
             filter.Focus();
             Assert.IsTrue(filter.IsKeyboardFocused);
             var filterSource = PresentationSource.FromVisual(filter)!;
@@ -458,7 +447,7 @@ public sealed class ConflictPageRenderTests
             Assert.IsTrue(popup.IsOpen);
             foreach (var choice in Descendants<CheckBox>(popup.Child))
                 foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                    Assert.IsTrue(IsInside(choice.InputHitTest(new Point(choice.ActualWidth * fraction, choice.ActualHeight * fraction)) as DependencyObject, choice));
+                    Assert.IsTrue(WpfTestHost.IsWithin(choice.InputHitTest(new Point(choice.ActualWidth * fraction, choice.ActualHeight * fraction)) as DependencyObject, choice));
             Save(window, $"v2-filter-{width}x{height}.png", (FrameworkElement)popup.Child);
             AssertNoTechnicalValues(window);
             filter.IsChecked = false;
@@ -520,10 +509,7 @@ public sealed class ConflictPageRenderTests
         var content = target ?? (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(Path.Combine(output, name));
-        encoder.Save(stream);
+        WpfTestHost.SavePng(bitmap, Path.Combine(output, name));
     }
     internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
@@ -533,15 +519,6 @@ public sealed class ConflictPageRenderTests
             if (child is T match) yield return match;
             foreach (var nested in Descendants<T>(child)) yield return nested;
         }
-    }
-    private static bool IsInside(DependencyObject? child, DependencyObject ancestor)
-    {
-        while (child is not null)
-        {
-            if (ReferenceEquals(child, ancestor)) return true;
-            child = VisualTreeHelper.GetParent(child);
-        }
-        return false;
     }
     private sealed class NoFolderPicker : IFolderPickerService
     {

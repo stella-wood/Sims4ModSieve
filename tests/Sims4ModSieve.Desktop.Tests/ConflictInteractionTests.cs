@@ -6,7 +6,6 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Desktop.ViewModels;
@@ -234,15 +233,9 @@ public sealed class ConflictInteractionTests
     });
 
     [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
-    [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
     private static extern IntPtr GetCapture();
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
 
@@ -260,7 +253,7 @@ public sealed class ConflictInteractionTests
         var viewer = Descendants<ScrollViewer>(list).First();
         var toggle = Descendants<ToggleButton>(window).Single(element => element.Name == "ConflictFilterButton");
         var popup = Descendants<Popup>(window).Single(element => element.Name == "ConflictFilterPopup");
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             toggle.IsChecked = true;
@@ -282,7 +275,7 @@ public sealed class ConflictInteractionTests
             await WpfTestHost.LayoutAsync(window);
             await WpfTestHost.MoveMouseAsync(list, new Point(list.ActualWidth / 3, list.ActualHeight / 2));
             await Task.Delay(100);
-            Assert.IsTrue(IsInside(Mouse.DirectlyOver as DependencyObject, list),
+            Assert.IsTrue(WpfTestHost.IsWithin(Mouse.DirectlyOver as DependencyObject, list),
                 $"真实鼠标应命中结果列表；over={Mouse.DirectlyOver}, active={window.IsActive}, foreground={GetForegroundWindow()}");
             var before = viewer.VerticalOffset;
             // Native input follows Popup capture and HWND routing, unlike RaiseEvent on the list.
@@ -310,7 +303,7 @@ public sealed class ConflictInteractionTests
             keybd_event(0x1B, 0, 0x0002, UIntPtr.Zero);
             await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "焦点在弹层内部时 Escape 应关闭弹层");
         }
-        finally { toggle.IsChecked = false; SetCursorPos(previous.X, previous.Y); }
+        finally { toggle.IsChecked = false; WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     [TestMethod]
@@ -459,7 +452,7 @@ public sealed class ConflictInteractionTests
         PlaceOnScreen(window);
         await SetSessionAsync(model, ManyCards(), "all");
         await WpfTestHost.LayoutAsync(window);
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             await AssertScrollbarAsync(window, "ConflictRowsList");
@@ -483,7 +476,7 @@ public sealed class ConflictInteractionTests
             await AssertScrollbarAsync(window, "RelationRowsList");
             Save(window, "relationship-scrollbar.png");
         }
-        finally { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     private static ConflictResultSession ManyCards()
@@ -511,7 +504,7 @@ public sealed class ConflictInteractionTests
         await WpfTestHost.BeginDragAsync(thumb);
         await WpfTestHost.MoveMouseAsync(bar, new Point(bar.ActualWidth / 2, bar.ActualHeight * 0.7));
         await Task.Delay(100);
-        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
         await Task.Delay(100);
         await WpfTestHost.LayoutAsync(window);
         Assert.IsTrue(viewer.VerticalOffset > 0, $"{listName}拖动滑块应滚动");
@@ -520,15 +513,6 @@ public sealed class ConflictInteractionTests
     private static void PlaceOnScreen(Window window)
     {
         WpfTestHost.PlaceOnScreen(window);
-    }
-    private static bool IsInside(DependencyObject? child, DependencyObject ancestor)
-    {
-        while (child is not null)
-        {
-            if (ReferenceEquals(child, ancestor)) return true;
-            child = VisualTreeHelper.GetParent(child);
-        }
-        return false;
     }
     private static void Invoke(Button button) => ((IInvokeProvider)new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke)).Invoke();
     private static Task ClickAsync(FrameworkElement element, Point? point = null) => WpfTestHost.ClickAsync(element, point);

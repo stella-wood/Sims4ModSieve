@@ -397,7 +397,7 @@ public sealed class UpdateCheckTests
         await WpfTestHost.ClickAsync(icon);
         Assert.IsTrue(popup.IsOpen);
         var outside = ((FrameworkElement)window.Content).PointToScreen(new Point(30, 100));
-        Assert.IsTrue(SetCursorPos((int)outside.X, (int)outside.Y));
+        Assert.IsTrue(WpfTestHost.SetCursorPos((int)outside.X, (int)outside.Y));
         await WpfTestHost.LeftClickAsync();
         await WpfTestHost.WaitForAsync(() => !popup.IsOpen, "点击弹层外部应关闭更新弹层");
         window.Width = 920;
@@ -418,9 +418,6 @@ public sealed class UpdateCheckTests
 
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
 
     private static void AssertPopupInsideWindow(Window window, Popup popup)
     {

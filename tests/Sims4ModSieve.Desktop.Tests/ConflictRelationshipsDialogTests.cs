@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -8,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Desktop.ViewModels;
 using static Sims4ModSieve.Desktop.Tests.ConflictResultSessionTests;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
@@ -19,11 +17,6 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class ConflictRelationshipsDialogTests
 {
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
     internal static ConflictResultSession ReviewSession(int partners = 4)
     {
         const string bundle = @"C:\Mods\整合\人物合集.package";
@@ -82,7 +75,7 @@ public sealed class ConflictRelationshipsDialogTests
             Assert.IsTrue(targets.Any(text => text.Text == file.File!.Metadata));
             var title = targets.Single(text => text.Name == "Title");
             var annotation = targets.Single(text => text.Text == file.Annotation);
-            Assert.IsFalse(IsInside(window.InputHitTest(annotation.TranslatePoint(new Point(annotation.ActualWidth / 2, annotation.ActualHeight / 2), window)) as DependencyObject, details));
+            Assert.IsFalse(WpfTestHost.IsWithin(window.InputHitTest(annotation.TranslatePoint(new Point(annotation.ActualWidth / 2, annotation.ActualHeight / 2), window)) as DependencyObject, details));
             foreach (var target in targets.Where(text => text.Text != file.Annotation))
             {
                 var hit = HitButton(window, target, new Point(Math.Min(title.ActualWidth, target.ActualWidth) / 2, target.ActualHeight / 2));
@@ -119,12 +112,12 @@ public sealed class ConflictRelationshipsDialogTests
                 foreach (var y in new[] { 0.05, 0.95 })
                     Assert.AreSame(details, HitButton(window, details, new Point(details.ActualWidth * x, details.ActualHeight * y)));
             foreach (var y in new[] { 0.05, 0.5, 0.95 })
-                Assert.IsFalse(IsInside(window.InputHitTest(details.TranslatePoint(new Point(details.ActualWidth + 1, details.ActualHeight * y), window)) as DependencyObject, details));
+                Assert.IsFalse(WpfTestHost.IsWithin(window.InputHitTest(details.TranslatePoint(new Point(details.ActualWidth + 1, details.ActualHeight * y), window)) as DependencyObject, details));
             var actions = Descendants<Button>(surface).Where(button => button.Command != model.OpenConflictRelationshipsCommand && button.IsVisible).ToArray();
             foreach (var action in actions)
             {
                 Assert.AreSame(action, HitButton(window, action, new Point(action.ActualWidth / 2, action.ActualHeight / 2)));
-                Assert.IsFalse(IsInside(action, details));
+                Assert.IsFalse(WpfTestHost.IsWithin(action, details));
             }
             Save(window, $"v2-expanded-hit-areas-{width}x{height}.png");
             var representative = model.ConflictRows.Single(row => row.OwnerKey == card.Key && row.File?.Path == A);
@@ -150,7 +143,7 @@ public sealed class ConflictRelationshipsDialogTests
             var taggedSurface = Descendants<Border>(list).Single(border => ReferenceEquals(border.DataContext, tagged) && border.Name == "FileSurface");
             var taggedButton = Descendants<Button>(taggedSurface).Single(button => button.Name == "FileDetailsButton");
             var tag = Descendants<TextBlock>(taggedSurface).Single(text => text.Text == tagged.Tag);
-            Assert.IsFalse(IsInside(window.InputHitTest(tag.TranslatePoint(new Point(tag.ActualWidth / 2, tag.ActualHeight / 2), window)) as DependencyObject, taggedButton));
+            Assert.IsFalse(WpfTestHost.IsWithin(window.InputHitTest(tag.TranslatePoint(new Point(tag.ActualWidth / 2, tag.ActualHeight / 2), window)) as DependencyObject, taggedButton));
         }
     });
 
@@ -160,13 +153,6 @@ public sealed class ConflictRelationshipsDialogTests
         while (hit is not null && hit is not Button) hit = VisualTreeHelper.GetParent(hit);
         Assert.IsInstanceOfType<Button>(hit, $"未命中按钮：{(target as TextBlock)?.Text ?? target.Name}，窗口坐标 {target.TranslatePoint(point, window)}");
         return (Button)hit;
-    }
-
-    private static bool IsInside(DependencyObject? child, DependencyObject ancestor)
-    {
-        for (DependencyObject? current = child; current is not null; current = VisualTreeHelper.GetParent(current))
-            if (ReferenceEquals(current, ancestor)) return true;
-        return false;
     }
 
     private static void Invoke(Button button) =>
@@ -592,25 +578,25 @@ public sealed class ConflictRelationshipsDialogTests
         var tooltip = (ToolTip)badge.ToolTip;
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         tooltip.Opened += (_, _) => opened.TrySetResult();
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             var close = Descendants<Button>(dialog).Single(button => button.Name == "CloseButton");
             var closeScreen = close.PointToScreen(new Point(close.ActualWidth / 2, close.ActualHeight / 2));
-            Assert.IsTrue(SetCursorPos((int)closeScreen.X, (int)closeScreen.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)closeScreen.X, (int)closeScreen.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
             var center = new Point(badge.ActualWidth / 2, badge.ActualHeight / 2);
-            Assert.IsTrue(IsInside(window.InputHitTest(badge.TranslatePoint(center, window)) as DependencyObject, badge));
+            Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(badge.TranslatePoint(center, window)) as DependencyObject, badge));
             var point = badge.PointToScreen(center);
-            Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y));
             Mouse.Synchronize();
             await opened.Task.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.IsTrue(tooltip.IsOpen);
             Assert.AreEqual(((ConflictRelationship)badge.DataContext).Detail, tooltip.Content);
             Save(window, "v2-relationship-badge-hover.png");
             Save(window, "v2-relationship-badge-tooltip.png", tooltip);
-            Assert.IsTrue(SetCursorPos((int)closeScreen.X, (int)closeScreen.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)closeScreen.X, (int)closeScreen.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
             await WpfTestHost.LeftClickAsync();
@@ -619,7 +605,7 @@ public sealed class ConflictRelationshipsDialogTests
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsFalse(tooltip.IsOpen);
         }
-        finally { SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
 }

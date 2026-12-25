@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,15 +17,6 @@ namespace Sims4ModSieve.Desktop.Tests;
 [TestClass]
 public sealed class ConflictTechnicalDetailsTests
 {
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extraInfo);
-
     internal static ConflictResultSession TechnicalSession(int resources, int files)
     {
         var members = Enumerable.Range(0, files)
@@ -214,11 +204,11 @@ public sealed class ConflictTechnicalDetailsTests
             if (list.ItemContainerGenerator.ContainerFromItem(anchor) is ListBoxItem item)
                 samples.Add((timestamp, outer.VerticalOffset, item.TranslatePoint(new Point(), window).Y));
         }
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             var point = identifier.PointToScreen(new Point(8, identifier.ActualHeight / 2));
-            Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
             CompositionTarget.Rendering += Frame;
@@ -226,7 +216,7 @@ public sealed class ConflictTechnicalDetailsTests
             var origin = ((ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(anchor)).TranslatePoint(new Point(), window).Y;
             for (int count = 0; count < 6; count++)
             {
-                mouse_event(0x0800, 0, 0, unchecked((uint)-120), UIntPtr.Zero);
+                WpfTestHost.mouse_event(0x0800, 0, 0, unchecked((uint)-120), UIntPtr.Zero);
                 await Task.Delay(70);
             }
             await Task.Delay(300);
@@ -244,7 +234,7 @@ public sealed class ConflictTechnicalDetailsTests
         {
             CompositionTarget.Rendering -= Frame;
             outer.ScrollChanged -= Changed;
-            SetCursorPos(previous.X, previous.Y);
+            WpfTestHost.SetCursorPos(previous.X, previous.Y);
         }
     });
 
@@ -478,15 +468,15 @@ public sealed class ConflictTechnicalDetailsTests
         var outer = Descendants<ScrollViewer>(list).First();
         var bar = Descendants<ScrollBar>(outer).First(control => control.Orientation == Orientation.Vertical && control.IsVisible);
         var thumb = (Thumb)bar.Template.FindName("ScrollThumb", bar);
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             var point = thumb.PointToScreen(new Point(thumb.ActualWidth / 2, thumb.ActualHeight / 2));
-            Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
             for (int count = 0; count < 3; count++) SendWheel(list, -120);
-            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+            WpfTestHost.mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
             for (int attempt = 0; attempt < 40 && !thumb.IsMouseCaptured; attempt++)
             {
                 await Task.Delay(50);
@@ -494,12 +484,12 @@ public sealed class ConflictTechnicalDetailsTests
             }
             Assert.IsTrue(thumb.IsMouseCaptured);
             var before = outer.VerticalOffset;
-            Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y + 50));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y + 50));
             Mouse.Synchronize();
             await Task.Delay(100);
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(outer.VerticalOffset > before, "拖动纵向滑块应直接改变位置");
-            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+            WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
             await WpfTestHost.LayoutAsync(window);
             var dragged = outer.VerticalOffset;
             await Task.Delay(250);
@@ -507,7 +497,7 @@ public sealed class ConflictTechnicalDetailsTests
             Assert.AreEqual(dragged, outer.VerticalOffset, "拖动后不能被未完成的滚轮缓动拉回");
             Save(window, "technical-native-vertical-drag.png");
         }
-        finally { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
 
     private static void SendWheel(UIElement target, int delta) => target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
@@ -591,7 +581,7 @@ public sealed class ConflictTechnicalDetailsTests
         var floating = Descendants<Border>(window).Single(control => control.Name == "FloatingTechnicalScroll");
         var bar = Descendants<ScrollBar>(floating).Single();
         var thumb = (Thumb)bar.Template.FindName("ScrollThumb", bar);
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             await Move(window, new Point(8, 8));
@@ -611,7 +601,7 @@ public sealed class ConflictTechnicalDetailsTests
             var hovered = floating.Opacity;
             Assert.IsTrue(hovered > resting && hovered < 1, "悬停时应更清晰，同时保留半透明效果");
             Save(window, "technical-scrollbar-hover.png");
-            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+            WpfTestHost.mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
             for (int attempt = 0; attempt < 40 && !bar.IsMouseCaptureWithin; attempt++)
             {
                 await Task.Delay(50);
@@ -620,7 +610,7 @@ public sealed class ConflictTechnicalDetailsTests
             Assert.IsTrue(bar.IsMouseCaptureWithin, "真实按下滑块后应捕获鼠标");
             var offset = row.TechnicalTable!.HorizontalOffset;
             var point = thumb.PointToScreen(new Point(thumb.ActualWidth / 2 + 50, thumb.ActualHeight + 50));
-            Assert.IsTrue(SetCursorPos((int)point.X, (int)point.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)point.X, (int)point.Y));
             Mouse.Synchronize();
             await Task.Delay(200);
             await WpfTestHost.LayoutAsync(window);
@@ -631,21 +621,21 @@ public sealed class ConflictTechnicalDetailsTests
             await Task.Delay(200);
             Assert.AreEqual(hovered, floating.Opacity, "拖动时上下滚动不应覆盖交互透明度");
             Save(window, "technical-scrollbar-drag.png");
-            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+            WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
             await Move(window, new Point(8, 8));
             Assert.IsFalse(bar.IsMouseCaptureWithin);
             Assert.AreEqual(resting, floating.Opacity, "松开并移出后应恢复默认半透明");
         }
         finally
         {
-            mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
-            SetCursorPos(previous.X, previous.Y);
+            WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+            WpfTestHost.SetCursorPos(previous.X, previous.Y);
         }
 
         async Task Move(FrameworkElement target, Point point)
         {
             var screen = target.PointToScreen(point);
-            Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
             Mouse.Synchronize();
             await Task.Delay(250);
             await WpfTestHost.LayoutAsync(window);
@@ -887,7 +877,7 @@ public sealed class ConflictTechnicalDetailsTests
         var container = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(row);
         var version = Descendants<TextBlock>(container).First(text => text.Name == "Version" && text.IsVisible && text.DataContext is ConflictTechnicalCell { IsFile: true });
         var identifier = Descendants<TextBlock>(container).Single(text => text.Name == "Identifier");
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             foreach (var (target, point, description) in new[]
@@ -898,7 +888,7 @@ public sealed class ConflictTechnicalDetailsTests
             })
             {
                 var screen = target.PointToScreen(point);
-                Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+                Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
                 Mouse.Synchronize();
                 await Task.Delay(100);
                 await CheckWheel(description);
@@ -907,11 +897,11 @@ public sealed class ConflictTechnicalDetailsTests
             version.ToolTipOpening += (_, _) => opened.TrySetResult();
             ToolTipService.SetInitialShowDelay(version, 0);
             var away = identifier.PointToScreen(new Point(8, identifier.ActualHeight / 2));
-            Assert.IsTrue(SetCursorPos((int)away.X, (int)away.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)away.X, (int)away.Y));
             Mouse.Synchronize();
             await Task.Delay(100);
             var hover = version.PointToScreen(new Point(8, version.ActualHeight / 2));
-            Assert.IsTrue(SetCursorPos((int)hover.X, (int)hover.Y));
+            Assert.IsTrue(WpfTestHost.SetCursorPos((int)hover.X, (int)hover.Y));
             Mouse.Synchronize();
             Assert.AreSame(opened.Task, await Task.WhenAny(opened.Task, Task.Delay(3000)), "应实际悬停打开证据提示框");
             ToolTip? tooltip = null;
@@ -928,7 +918,7 @@ public sealed class ConflictTechnicalDetailsTests
             Save(window, $"technical-table-native-wheel-evidence-{files}.png", tooltip);
             await CheckWheel("证据提示框打开时");
         }
-        finally { SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.SetCursorPos(previous.X, previous.Y); }
 
         async Task CheckWheel(string description)
         {

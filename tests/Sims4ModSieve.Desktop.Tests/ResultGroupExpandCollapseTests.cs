@@ -392,7 +392,7 @@ public sealed class ResultGroupExpandCollapseTests
     {
         window.UpdateLayout();
         var hit = window.InputHitTest(windowPoint) as DependencyObject;
-        Assert.IsTrue(IsWithin(hit, expectedToggle),
+        Assert.IsTrue(WpfTestHost.IsWithin(hit, expectedToggle),
             $"固定坐标命中偏移，未命中 {expectedToggle.Name}；hit={Describe(hit)}，context={context}");
         ToggleDuplicateClick(expectedToggle);
     }
@@ -404,7 +404,7 @@ public sealed class ResultGroupExpandCollapseTests
         Assert.IsNotNull(container, $"未找到冲突组标题容器；context={context}");
         var expectedButton = Descendants<Button>(container).Single(button => button.Name == buttonName);
         var hit = window.InputHitTest(windowPoint) as DependencyObject;
-        Assert.IsTrue(IsWithin(hit, expectedButton),
+        Assert.IsTrue(WpfTestHost.IsWithin(hit, expectedButton),
             $"固定坐标命中偏移，未命中 {buttonName}；hit={Describe(hit)}，context={context}");
         expectedButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, expectedButton));
     }
@@ -416,19 +416,9 @@ public sealed class ResultGroupExpandCollapseTests
         Assert.IsNotNull(container, $"未找到健康组标题容器；context={context}");
         var expectedButton = Descendants<Button>(container).Single(button => button.Name == buttonName);
         var hit = window.InputHitTest(windowPoint) as DependencyObject;
-        Assert.IsTrue(IsWithin(hit, expectedButton),
+        Assert.IsTrue(WpfTestHost.IsWithin(hit, expectedButton),
             $"固定坐标命中偏移，未命中 {buttonName}；hit={Describe(hit)}，context={context}");
         expectedButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, expectedButton));
-    }
-
-    private static bool IsWithin(DependencyObject? current, DependencyObject ancestor)
-    {
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, ancestor)) return true;
-            current = VisualTreeHelper.GetParent(current);
-        }
-        return false;
     }
 
     private static string Describe(DependencyObject? node) => node is FrameworkElement element

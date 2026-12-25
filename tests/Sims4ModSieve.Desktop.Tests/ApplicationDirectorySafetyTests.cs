@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Desktop.Services;
 using static Sims4ModSieve.Desktop.Tests.SettingsViewModelTests;
 
@@ -146,10 +145,7 @@ public sealed class ApplicationDirectorySafetyTests
                 var content = (FrameworkElement)window.Content;
                 var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(content);
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using var stream = File.Create(Path.Combine(imageDirectory, "application-location-warning.png"));
-                encoder.Save(stream);
+                WpfTestHost.SavePng(bitmap, Path.Combine(imageDirectory, "application-location-warning.png"));
             }
             model.OpenSettingsCommand.Execute(null);
             await WpfTestHost.LayoutAsync(window);

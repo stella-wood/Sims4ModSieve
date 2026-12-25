@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Sims4ModSieve.Desktop.Services;
 
 namespace Sims4ModSieve.Desktop.Tests;
 
@@ -53,7 +52,7 @@ public sealed class BareIconButtonHitTests
                 {
                     var hit = button.InputHitTest(point) as DependencyObject;
                     Assert.IsNotNull(hit, $"No hit target at {point}.");
-                    Assert.IsTrue(IsInsideButton(hit, button), $"Hit at {point} did not route through the button.");
+                    Assert.IsTrue(WpfTestHost.IsWithin(hit, button), $"Hit at {point} did not route through the button.");
                 }
 
                 var confirmation = new MultiFileConfirmationWindow("删除文件", "请先关闭游戏\n确定删除所选文件？");
@@ -64,20 +63,5 @@ public sealed class BareIconButtonHitTests
                 confirmation.Close();
                 host.Close();
         }).GetAwaiter().GetResult();
-    }
-
-    private static bool IsInsideButton(DependencyObject current, Button button)
-    {
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, button))
-            {
-                return true;
-            }
-
-            current = VisualTreeHelper.GetParent(current);
-        }
-
-        return false;
     }
 }

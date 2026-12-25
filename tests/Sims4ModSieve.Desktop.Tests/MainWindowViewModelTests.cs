@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Conflicts;
+using Sims4ModSieve.Core.Tests;
 using Sims4ModSieve.Desktop.Infrastructure;
 using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
@@ -43,7 +44,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public void SourcesAndChecksStayIndependentAcrossPageNavigation()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var mods = temporary.CreateDirectory("Mods");
         var duplicates = temporary.CreateDirectory("Duplicates");
         var conflicts = temporary.CreateDirectory("Conflicts");
@@ -80,7 +81,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public void RestartRestoresDefaultsInsteadOfLegacyOrCurrentSessionSources()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var mods = temporary.CreateDirectory("Mods");
         var extra = temporary.CreateDirectory("Extra");
         var newMods = temporary.CreateDirectory("NewMods");
@@ -114,7 +115,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task ClearingDuplicateSourcesRejectsLateScanResultsAndProgress()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var mods = temporary.CreateDirectory("Mods");
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -146,7 +147,7 @@ public sealed class MainWindowViewModelTests
     [DataRow("failed")]
     public async Task QueuedDuplicateProgressCannotOverwriteTerminalScanState(string outcome)
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("Mods");
         var context = new DeferredDuplicateProgressContext();
         var run = new FakeDuplicateRunService((_, progress, _) =>
@@ -182,7 +183,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task DuplicateProgressWorksDuringScanAndStopsBeforePreparingResults()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("Mods");
         var context = new DeferredDuplicateProgressContext();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -233,7 +234,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task ClearingSourcesCancelsConflictScanAndUnlocksNextSession()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("Mods");
         var scanner = new WaitingPackageScanner();
         var viewModel = new MainWindowViewModel(
@@ -261,7 +262,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task LateConflictProgressCannotOverwriteCancelledSession()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("Mods");
         var scanner = new WaitingPackageScanner();
         var viewModel = new MainWindowViewModel(
@@ -320,7 +321,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public void AddingAFolderNamedModsDoesNotSetModsRoot()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var existing = temporary.CreateDirectory("existing");
         var namedMods = temporary.CreateDirectory("Mods");
         var settings = new FakeSettingsStore(new DuplicateSettings(
@@ -338,7 +339,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public void ChoosingModsRootAddsItAsAnEnabledSourceAndSavesImmediately()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var existing = temporary.CreateDirectory("existing");
         var mods = temporary.CreateDirectory("My Mods");
         var settings = new FakeSettingsStore(new DuplicateSettings(
@@ -361,7 +362,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public void ChangingModsRootRetainsTheOldRootAsAnOrdinarySource()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var existing = temporary.CreateDirectory("existing");
         var first = temporary.CreateDirectory("first");
         var second = temporary.CreateDirectory("second");
@@ -381,7 +382,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task ReconnectedSourceRefreshesBeforeScanAndProducesResults()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var recovered = Path.Combine(temporary.Path, "recovered");
         var settings = new FakeSettingsStore(new DuplicateSettings(
             recovered,
@@ -403,7 +404,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task UnavailableEnabledSourceIsReportedWithoutBlockingAvailableSources()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var available = temporary.CreateDirectory("available");
         var missing = Path.Combine(temporary.Path, "missing");
         await File.WriteAllTextAsync(Path.Combine(available, "one.package"), "same");
@@ -426,7 +427,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task CancelledRunUpdatesStatusWithoutReportingAnUnexpectedError()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("source");
         var settings = new FakeSettingsStore(new DuplicateSettings(
             source,
@@ -446,7 +447,7 @@ public sealed class MainWindowViewModelTests
     [TestMethod]
     public async Task UnexpectedRunFailureUsesTheInjectedErrorHandler()
     {
-        using var temporary = new TemporaryDirectory();
+        using var temporary = new TempDirectory { StrictCleanup = true };
         var source = temporary.CreateDirectory("source");
         var settings = new FakeSettingsStore(new DuplicateSettings(
             source,
@@ -586,32 +587,6 @@ public sealed class MainWindowViewModelTests
         public void Report(string title, Exception exception)
         {
             Errors.Add((title, exception));
-        }
-    }
-
-    private sealed class TemporaryDirectory : IDisposable
-    {
-        public TemporaryDirectory()
-        {
-            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"s4ms-desktop-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(Path);
-        }
-
-        public string Path { get; }
-
-        public string CreateDirectory(params string[] parts)
-        {
-            var path = parts.Aggregate(Path, System.IO.Path.Combine);
-            Directory.CreateDirectory(path);
-            return path;
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-            {
-                Directory.Delete(Path, recursive: true);
-            }
         }
     }
 }
