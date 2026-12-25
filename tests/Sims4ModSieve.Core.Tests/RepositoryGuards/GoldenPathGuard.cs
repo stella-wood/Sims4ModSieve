@@ -20,7 +20,7 @@ internal static class GoldenPathGuard
     {
         const string registry = "eng/golden-paths.json";
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, registry)));
-        var trees = RepositoryFiles.Enumerate(Path.Combine(root, "tests"), ".cs").Select(ParseAllBranches).ToArray();
+        var trees = RepositoryFiles.Enumerate(Path.Combine(root, "tests"), ".cs").Select(UiFileOperationGuard.ParseAllBranches).ToArray();
         var methods = trees.SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>())
             .ToLookup(method => $"{method.Ancestors().OfType<ClassDeclarationSyntax>().FirstOrDefault()?.Identifier.ValueText}.{method.Identifier.ValueText}", StringComparer.Ordinal);
         var models = new Dictionary<SyntaxTree, SemanticModel>();
@@ -100,15 +100,4 @@ internal static class GoldenPathGuard
         model.GetTypeInfo(attribute).Type?.ToDisplayString() == $"{TestNamespace}.{name}";
 
     private static string Normalize(SyntaxNode node) => node.WithoutTrivia().NormalizeWhitespace().ToFullString();
-
-    private static SyntaxTree ParseAllBranches(string path)
-    {
-        var text = File.ReadAllText(path);
-        var parsed = CSharpSyntaxTree.ParseText(text, path: path);
-        var characters = text.ToCharArray();
-        foreach (var trivia in parsed.GetRoot().DescendantTrivia(descendIntoTrivia: true).Where(trivia => trivia.IsDirective))
-            for (var index = trivia.Span.Start; index < trivia.Span.End; index++)
-                if (characters[index] is not ('\n' or '\r')) characters[index] = ' ';
-        return CSharpSyntaxTree.ParseText(new string(characters), path: path);
-    }
 }

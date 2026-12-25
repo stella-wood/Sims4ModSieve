@@ -104,10 +104,6 @@ public sealed class DbpfResourceContentHasher(
                         .ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception)
             when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -424,10 +420,6 @@ public sealed class DbpfResourceContentHasher(
             if (entry.Compression != CompressionNone && result.IsSuccess)
                 ScanPerformance.CurrentStage?.CompleteDecompression();
             return result;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (BudgetExhaustedException)
         {

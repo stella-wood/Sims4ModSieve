@@ -65,7 +65,6 @@ internal sealed class HealthResultSession
     public bool IncludeAllSections => selectedSections.Count == AllSections.Length;
     public bool HasSeverity(HealthIssueSeverity severity) => selectedSeverities.Contains(severity);
     public bool HasSection(string section) => selectedSections.Contains(section);
-    public bool IsSingleSeverity(HealthIssueSeverity severity) => selectedSeverities.Count == 1 && selectedSeverities.Contains(severity);
     public bool ShowIgnored { get; private set; }
     public string ActionStatus { get; set; } = "";
 

@@ -1,7 +1,5 @@
-using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Scripts;
-using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
 using static Sims4ModSieve.Desktop.Tests.ConflictResultSessionTests;
 using static Sims4ModSieve.Desktop.Tests.ConflictPageRenderTests;
@@ -191,26 +189,6 @@ public sealed partial class ConflictFileActionTests
         CollectionAssert.AreEqual(missing ? new[] { "refresh:1" } : new[] { "confirm" }, dialogs.Events);
         Assert.AreEqual(missing ? 0 : 1, adapter.Deleted.Count);
         if (missing) Assert.AreEqual(0, session.Cards.Count);
-    });
-
-    [TestMethod]
-    [DataRow("resource")]
-    [DataRow("script")]
-    public Task ConflictRefreshNoticeAlwaysRefreshesResultsAndSelection(string kind) => WpfTestHost.RunAsync(async () =>
-    {
-        using var files = new TemporaryFiles();
-        var dialogs = new PresenceDialogs();
-        var model = PresenceModel(files, Duplicates(files.A, files.B), dialogs, out var adapter);
-        var session = ConflictPresenceSession(files, kind, 2);
-        var paths = session.Cards.Single().Files.Select(file => file.Path).ToArray();
-        await PreparePresenceSessionAsync(model, session);
-        SelectPresenceFiles(model, paths[1]);
-        File.Delete(paths[0]);
-        await RunPresenceActionAsync(model, "delete", paths[1]);
-        CollectionAssert.AreEqual(new[] { "refresh:1" }, dialogs.Events);
-        Assert.AreEqual(0, session.Cards.Count);
-        Assert.AreEqual(0, model.ConflictSelectedCount);
-        Assert.AreEqual(0, adapter.Deleted.Count);
     });
 
     private static ConflictResultSession ConflictPresenceSession(TemporaryFiles files, string kind, int count)

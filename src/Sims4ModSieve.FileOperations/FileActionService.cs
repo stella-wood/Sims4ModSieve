@@ -151,13 +151,6 @@ public sealed class FileActionService(
     private readonly Dictionary<string, DeletedFileRecord> unsavedDeletionRecords = new(StringComparer.Ordinal);
     private (string BatchId, IReadOnlyList<string> Ids, string? PreviousBatchId, IReadOnlyList<string> PreviousIds)? unsavedDeletionBatch;
 
-    public FileActionService()
-        : this(new WindowsRecycleBinAdapter(), new PhysicalFileMetadataAccess(),
-            new FileManagementStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sims4ModSieve")),
-            new ModDisableService())
-    {
-    }
-
     public bool CanUndoLastDelete => lastDeletedItems.Count > 0;
 
     public void ClearLastDelete()

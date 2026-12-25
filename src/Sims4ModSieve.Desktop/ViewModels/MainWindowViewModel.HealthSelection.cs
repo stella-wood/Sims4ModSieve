@@ -1,4 +1,3 @@
-using System.IO;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Health;
 using Sims4ModSieve.Core.Settings;
@@ -10,7 +9,6 @@ public sealed partial class MainWindowViewModel
 {
     public AsyncRelayCommand DeleteSelectedHealthFilesCommand { get; private set; } = null!;
     public AsyncRelayCommand DisableSelectedHealthFilesCommand { get; private set; } = null!;
-    public RelayCommand IgnoreSelectedHealthFilesCommand { get; private set; } = null!;
 
     public bool IsHealthMultiSelect
     {
@@ -44,7 +42,6 @@ public sealed partial class MainWindowViewModel
             _ => ShowHealthActionError(UiText.Health_DeleteFailedRescan), () => CanRunHealthSelectionAction);
         DisableSelectedHealthFilesCommand = new(DisableSelectedHealthFilesAsync,
             _ => ShowHealthActionError(UiText.Health_DisableFailedRescan), () => CanRunHealthSelectionAction);
-        IgnoreSelectedHealthFilesCommand = new(_ => IgnoreSelectedHealthFiles(), _ => CanRunHealthSelectionAction);
     }
 
     private void RefreshHealthSelection()
@@ -52,7 +49,6 @@ public sealed partial class MainWindowViewModel
         OnPropertiesChanged(nameof(IsHealthMultiSelect), nameof(HealthSelectedCount), nameof(HealthSelectionText),
             nameof(HealthMultiSelectText), nameof(CanEditHealthSelection), nameof(CanRunHealthSelectionAction));
         RaiseCanExecuteChanged(DeleteSelectedHealthFilesCommand, DisableSelectedHealthFilesCommand);
-        RaiseCanExecuteChanged(IgnoreSelectedHealthFilesCommand);
     }
 
     private List<FileDeletionCandidate> HealthSelectionCandidates(bool disable, List<FileActionFailure> failures)
