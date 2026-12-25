@@ -611,8 +611,12 @@ public sealed class FileActionService(
         {
             try
             {
-                modDisableService.ForgetRecycled(history.Where(record => record.DisabledMod is not null
-                    && result.MissingItems.Any(item => SameItem(item, record.Item))).Select(record => record.Id).ToArray());
+                var missing = history.Where(record => record.DisabledMod is not null
+                    && result.MissingItems.Any(item => SameItem(item, record.Item))).ToArray();
+                var confirmed = missing.Where(record => !result.PresentItems.Any(item => SameItem(item, record.Item))
+                    && !result.Failures.Any(failure => string.IsNullOrEmpty(failure.Path)
+                        || StringComparer.OrdinalIgnoreCase.Equals(failure.Path, record.Item.OriginalPath))).ToArray();
+                modDisableService.ForgetRecycled(missing.Select(record => record.Id).ToArray(), confirmed);
             }
             catch (Exception exception) when (IsHistoryException(exception))
             { failures.Add(new("", "禁用回收记录未更新：" + exception.Message)); }

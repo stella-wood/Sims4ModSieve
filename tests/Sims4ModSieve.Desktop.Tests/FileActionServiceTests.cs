@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Sims4ModSieve.Caching;
 using Sims4ModSieve.Core.Tests;
 using Sims4ModSieve.Core.Duplicates;
@@ -521,6 +522,145 @@ public sealed class FileActionServiceTests
     public async Task DisabledRestoreCanReconcileAfterLedgerWriteFailureAndHistoryRefresh()
     {
         using var temporary = new TempDirectory();
+        FileStream? restoredFileLock = null;
+        try
+        {
+            var (actions, record, store) = await RestoreWithLedgerWriteFailure(temporary, () => restoredFileLock?.Dispose());
+            // Another process can briefly hold the restored file open while deletion history refreshes.
+            restoredFileLock = File.Open(record.DisabledPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            await actions.GetRecentlyDeletedAsync();
+
+            var recovered = new ModDisableService(temporary.Path).Load();
+            Assert.AreEqual(record.Id, recovered.Records.SingleOrDefault()?.Id, "刷新删除历史后仍应能从禁用账本找回文件记录");
+            Assert.IsEmpty(recovered.Failures);
+            Assert.IsEmpty(store.Load().Deleted);
+        }
+        finally { restoredFileLock?.Dispose(); }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task PendingRestoreRemovedAfterFileDeletedOrMoved(bool move)
+    {
+        using var temporary = new TempDirectory();
+        var (actions, record, store) = await RestoreWithLedgerWriteFailure(temporary);
+        var moved = Path.Combine(temporary.CreateDirectory("other"), Path.GetFileName(record.DisabledPath));
+        if (move) File.Move(record.DisabledPath, moved);
+        else File.Delete(record.DisabledPath);
+
+        Assert.AreEqual(InstallerChecks.DisabledMods, InstallerChecks.CheckUninstall(temporary.Path));
+        for (var i = 0; i < 2; i++)
+        {
+            var result = await actions.GetRecentlyDeletedAsync();
+            Assert.IsEmpty(result.Failures);
+            Assert.IsEmpty(result.Files);
+            Assert.IsEmpty(store.Load().Deleted);
+            Assert.IsEmpty(ReadLedger(temporary));
+            Assert.AreEqual(0, InstallerChecks.CheckUninstall(temporary.Path));
+        }
+        if (move) Assert.AreEqual("mod contents", File.ReadAllText(moved));
+    }
+
+    [TestMethod]
+    public async Task ExistingPendingRestoreIsClearedOnlyOnHistoryRefresh()
+    {
+        using var temporary = new TempDirectory();
+        var path = Path.Combine(temporary.Path, "old.package");
+        var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), path, 1, DateTime.UnixEpoch, DateTime.UtcNow,
+            Recycled: true, RestorePending: true, RecycleEntry: new("deleted", new(path + ".off", [1, 0]), DateTime.UtcNow));
+        temporary.WriteFile("disabled-mods.json", JsonSerializer.Serialize(new[] { record }));
+        var mods = new ModDisableService(temporary.Path);
+        var adapter = new FakeRecycleBinAdapter { Query = items => new([], items, []) };
+        var actions = new FileActionService(adapter, new PhysicalFileMetadataAccess(), new FileManagementStore(temporary.Path), mods);
+
+        Assert.IsEmpty(mods.Load().Records);
+        Assert.AreEqual(InstallerChecks.DisabledMods, InstallerChecks.CheckUninstall(temporary.Path));
+        Assert.IsEmpty((await actions.GetRecentlyDeletedAsync()).Failures);
+        Assert.IsEmpty(ReadLedger(temporary));
+        Assert.AreEqual(0, InstallerChecks.CheckUninstall(temporary.Path));
+    }
+
+    [TestMethod]
+    [DataRow("noParent")]
+    [DataRow("replacement")]
+    [DataRow("original")]
+    [DataRow("queryFailed")]
+    [DataRow("empty")]
+    [DataRow("present")]
+    [DataRow("contradictory")]
+    [DataRow("otherMissing")]
+    [DataRow("noEntry")]
+    [DataRow("changedRecordId")]
+    [DataRow("changedEntryId")]
+    public async Task PendingRestoreKeptWithoutConfirmedAbsence(string scenario)
+    {
+        using var temporary = new TempDirectory();
+        var parent = Path.Combine(temporary.Path, "Mods");
+        if (scenario != "noParent") Directory.CreateDirectory(parent);
+        var original = Path.Combine(parent, "a.package");
+        var item = new RecycleBinItem(original + ".off", [1, 0]);
+        var entry = new DisabledRecycleRecord("deleted", item, DateTime.UtcNow);
+        var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), original, 1, DateTime.UnixEpoch, DateTime.UtcNow,
+            Recycled: true, RestorePending: true, RecycleEntry: scenario == "noEntry" ? null : entry, Identity: Identity);
+        var ledger = temporary.WriteFile("disabled-mods.json", JsonSerializer.Serialize(new[] { record }));
+        var store = new FileManagementStore(temporary.Path);
+        store.Update(data => data with { Deleted = [new(entry.Id, item, record.Size, entry.DeletedAtUtc,
+            record.LastWriteTimeUtc, record with { RecycleEntry = null })] });
+        var adapter = new FakeRecycleBinAdapter
+        {
+            Query = items =>
+            {
+                if (scenario == "replacement") File.WriteAllText(record.DisabledPath, "other");
+                if (scenario == "original") File.WriteAllText(Path.Combine(parent, "A.PACKAGE"), "other");
+                if (scenario == "changedRecordId") record = record with { Id = Guid.NewGuid().ToString("N") };
+                if (scenario == "changedEntryId") record = record with { RecycleEntry = entry with { Id = "new" } };
+                if (scenario is "changedRecordId" or "changedEntryId")
+                    File.WriteAllText(ledger, JsonSerializer.Serialize(new[] { record }));
+                return scenario switch
+                {
+                    "queryFailed" => new([], [], [new(item.OriginalPath, "查询失败")]),
+                    "empty" => new([], [], []),
+                    "present" => new(items, [], []),
+                    "contradictory" => new(items, items, []),
+                    "otherMissing" => new([], [item with { AbsolutePidl = [2, 0] }], []),
+                    _ => new([], items, []),
+                };
+            },
+        };
+        var actions = new FileActionService(adapter, new PhysicalFileMetadataAccess(), store, new ModDisableService(temporary.Path));
+
+        var result = await actions.GetRecentlyDeletedAsync();
+
+        Assert.HasCount(scenario == "queryFailed" ? 1 : 0, result.Failures);
+        Assert.AreEqual(JsonSerializer.Serialize(new[] { record }), File.ReadAllText(ledger));
+        Assert.AreEqual(InstallerChecks.DisabledMods, InstallerChecks.CheckUninstall(temporary.Path));
+    }
+
+    [TestMethod]
+    public async Task PendingCleanupRetriesAfterSaveFailure()
+    {
+        using var temporary = new TempDirectory();
+        var (actions, record, _) = await RestoreWithLedgerWriteFailure(temporary);
+        File.Delete(record.DisabledPath);
+        var ledger = Path.Combine(temporary.Path, "disabled-mods.json");
+        var before = File.ReadAllText(ledger);
+        using (File.Open(ledger, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var failed = await actions.GetRecentlyDeletedAsync();
+            StringAssert.Contains(failed.Failures.Single().Message, "禁用回收记录未更新");
+            Assert.AreEqual(before, File.ReadAllText(ledger));
+        }
+        Assert.IsEmpty((await actions.GetRecentlyDeletedAsync()).Failures);
+        Assert.IsEmpty(ReadLedger(temporary));
+    }
+
+    private static DisabledModRecord[] ReadLedger(TempDirectory temporary) =>
+        JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(Path.Combine(temporary.Path, "disabled-mods.json")))!;
+
+    private static async Task<(FileActionService Actions, DisabledModRecord Record, FileManagementStore Store)>
+        RestoreWithLedgerWriteFailure(TempDirectory temporary, Action? onRefresh = null)
+    {
         var path = temporary.WriteFile("restored.package", "mod contents");
         var mods = new ModDisableService(temporary.Path);
         Assert.IsEmpty(mods.Disable([path]).Failures);
@@ -536,7 +676,6 @@ public sealed class FileActionServiceTests
 
         var ledgerPath = Path.Combine(temporary.Path, "disabled-mods.json");
         FileStream? ledgerLock = null;
-        FileStream? restoredFileLock = null;
         try
         {
             var adapter = new FakeRecycleBinAdapter
@@ -550,7 +689,7 @@ public sealed class FileActionServiceTests
                 Query = items =>
                 {
                     if (File.Exists(recycledPath)) return new(items, [], []);
-                    restoredFileLock?.Dispose();
+                    onRefresh?.Invoke();
                     return new([], items, []);
                 },
             };
@@ -561,21 +700,10 @@ public sealed class FileActionServiceTests
             Assert.AreEqual(record.DisabledPath, restored.Failures.Single().Path);
             StringAssert.Contains(restored.Failures.Single().Message, "禁用恢复记录未保存");
             Assert.AreEqual("mod contents", File.ReadAllText(record.DisabledPath));
-            ledgerLock!.Dispose();
-            // Another process can briefly hold the restored file open while deletion history refreshes.
-            restoredFileLock = File.Open(record.DisabledPath, FileMode.Open, FileAccess.Read, FileShare.None);
-            await actions.GetRecentlyDeletedAsync();
-
-            var recovered = new ModDisableService(temporary.Path).Load();
-            Assert.AreEqual(record.Id, recovered.Records.SingleOrDefault()?.Id, "刷新删除历史后仍应能从禁用账本找回文件记录");
-            Assert.IsEmpty(recovered.Failures);
-            Assert.IsEmpty(store.Load().Deleted);
+            Assert.IsTrue(ReadLedger(temporary).Single().RestorePending);
+            return (actions, record, store);
         }
-        finally
-        {
-            restoredFileLock?.Dispose();
-            ledgerLock?.Dispose();
-        }
+        finally { ledgerLock?.Dispose(); }
     }
 
     private sealed class FakeMetadataAccess : IFileMetadataAccess

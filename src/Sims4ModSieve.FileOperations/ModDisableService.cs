@@ -309,16 +309,40 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                     record.RecycleEntry.DeletedAtUtc, record.LastWriteTimeUtc, record with { RecycleEntry = null })).ToArray();
     }
 
-    public void ForgetRecycled(IReadOnlyList<string> ids)
+    public void ForgetRecycled(IReadOnlyList<string> ids, IReadOnlyList<DeletedFileRecord> confirmedMissing)
     {
         using (writeLock.Enter())
         {
-            var records = ReadRecords();
-            // A restored file may still need its ledger update even though the recycle entry is gone.
-            var next = records.Where(record => !record.Recycled || record.RestorePending || record.RecycleEntry is null
-                || !ids.Contains(record.RecycleEntry.Id, StringComparer.Ordinal)).ToArray();
-            if (next.Length != records.Length) Save(next);
+            var records = ReadRecords().ToList();
+            var removed = records.RemoveAll(record =>
+            {
+                if (!record.Recycled || record.RecycleEntry is not { } entry || !ids.Contains(entry.Id, StringComparer.Ordinal))
+                    return false;
+                if (!record.RestorePending) return true;
+                return confirmedMissing.Any(missing => missing.DisabledMod?.Id == record.Id && missing.Id == entry.Id
+                    && missing.Item.AbsolutePidl.AsSpan().SequenceEqual(entry.Item.AbsolutePidl))
+                    && BothNamesAbsent(record);
+            });
+            if (removed > 0) Save(records);
         }
+    }
+
+    private static bool BothNamesAbsent(DisabledModRecord record)
+    {
+        try
+        {
+            // 打不开文件不代表文件已消失，必须能完整列出父目录。
+            var original = Path.GetFileName(record.OriginalPath);
+            var disabled = Path.GetFileName(record.DisabledPath);
+            foreach (var path in Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(record.OriginalPath)!))
+            {
+                var name = Path.GetFileName(path);
+                if (StringComparer.OrdinalIgnoreCase.Equals(name, original)
+                    || StringComparer.OrdinalIgnoreCase.Equals(name, disabled)) return false;
+            }
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 
     public ModDisableBatchResult Disable(IReadOnlyList<string> paths,
