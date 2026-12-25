@@ -9,17 +9,17 @@ Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName WindowsBase
 
-$appXamlPath = Join-Path $ProjectRoot 'src\Sims4ModSieve.Desktop\App.xaml'
+$baseXamlPath = Join-Path $ProjectRoot 'src\Sims4ModSieve.Desktop\Themes\Base.xaml'
 $outputName = if ($Installer) { 'Sims4ModSieve.Setup.ico' } else { 'Sims4ModSieve.ico' }
 $outputPath = Join-Path $ProjectRoot ('src\Sims4ModSieve.Desktop\Assets\' + $outputName)
 
-[xml]$appXaml = Get-Content -LiteralPath $appXamlPath -Raw
-$namespaces = [System.Xml.XmlNamespaceManager]::new($appXaml.NameTable)
+[xml]$baseXaml = Get-Content -LiteralPath $baseXamlPath -Raw -Encoding UTF8
+$namespaces = [System.Xml.XmlNamespaceManager]::new($baseXaml.NameTable)
 $namespaces.AddNamespace('p', 'http://schemas.microsoft.com/winfx/2006/xaml/presentation')
 $namespaces.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
-$sourceNode = $appXaml.SelectSingleNode('//p:DrawingImage[@x:Key="BrandMarkImage"]', $namespaces)
+$sourceNode = $baseXaml.SelectSingleNode('//p:DrawingImage[@x:Key="BrandMarkImage"]', $namespaces)
 if ($null -eq $sourceNode) {
-    throw 'BrandMarkImage was not found in App.xaml.'
+    throw 'BrandMarkImage was not found in Themes/Base.xaml.'
 }
 
 $drawingGroupNode = $sourceNode.SelectSingleNode(
@@ -27,6 +27,18 @@ $drawingGroupNode = $sourceNode.SelectSingleNode(
     $namespaces)
 if ($null -eq $drawingGroupNode) {
     throw 'BrandMarkImage does not contain a DrawingGroup.'
+}
+
+# 单独解析图形时，WPF 找不到外层资源字典中的画刷。
+foreach ($node in $drawingGroupNode.SelectNodes('.//*[@Brush]', $namespaces)) {
+    if ($node.GetAttribute('Brush') -cmatch '^\{StaticResource (\w+)\}$') {
+        $key = $Matches[1]
+        $brushNode = $baseXaml.SelectSingleNode("/p:ResourceDictionary/p:SolidColorBrush[@x:Key='$key']", $namespaces)
+        if ($null -eq $brushNode) {
+            throw "SolidColorBrush '$key' was not found in Themes/Base.xaml."
+        }
+        $node.SetAttribute('Brush', $brushNode.GetAttribute('Color'))
+    }
 }
 
 $drawingXaml = @"
