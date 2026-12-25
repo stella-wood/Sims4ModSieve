@@ -130,7 +130,7 @@ public sealed class HealthCheckTests
             await WpfTestHost.LayoutAsync(window);
             await WpfTestHost.LayoutAsync(window);
             Assert.AreSame(before, model.HealthRows);
-            Assert.IsTrue(model.IsAllHealthSeveritiesSelected);
+            Assert.IsTrue(model.IncludeAllHealthSeverities);
             Assert.AreEqual("下载与压缩包", ((HealthSectionLink)nav.SelectedItem).Title);
             var viewport = ResultListViewport.Capture(list)!;
             Assert.IsTrue(viewport.Scroll.VerticalOffset > 0);
@@ -979,7 +979,11 @@ public sealed class HealthCheckTests
             Assert.IsTrue(model.IsConflictOverview);
             model.OpenConflictSectionCommand.Execute("health");
             Assert.AreSame(report, model.HealthReport);
-            Assert.IsTrue(model.IsRiskHealthSeveritySelected);
+            Assert.IsFalse(model.IncludeAllHealthSeverities);
+            Assert.IsFalse(model.IncludeHealthAbnormal);
+            Assert.IsTrue(model.IncludeHealthRisk);
+            Assert.IsFalse(model.IncludeHealthNoEffect);
+            Assert.IsFalse(model.IncludeHealthIncomplete);
         }
         finally { window.Close(); }
     });
@@ -1160,13 +1164,13 @@ public sealed class HealthCheckTests
         model.IsHealthMultiSelect = true;
         model.ToggleHealthGroup(model.HealthRows.OfType<HealthGroupHeader>().Single());
         foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
-        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        model.IgnoreHealthCommand.Execute(model.HealthRows.OfType<HealthFindingRow>().First(row => row.Selection.IsSelected == true));
         CollectionAssert.AreEquivalent(paths, store.Load().Ignored.Select(record => record.Path).ToArray());
         Assert.AreEqual(0, model.HealthRows.Count);
         Assert.AreEqual(0, model.HealthSelectedCount);
         model.ToggleShowIgnoredHealthCommand.Execute(null);
         foreach (var row in model.HealthRows.OfType<HealthFindingRow>()) model.SetHealthFileSelected(row, true);
-        model.IgnoreSelectedHealthFilesCommand.Execute(null);
+        model.IgnoreHealthCommand.Execute(model.HealthRows.OfType<HealthFindingRow>().First(row => row.Selection.IsSelected == true));
         Assert.AreEqual(0, store.Load().Ignored.Count);
         Assert.AreEqual(0, model.HealthSelectedCount);
         Assert.AreEqual(0, model.ConflictSelectedCount);
@@ -1957,7 +1961,7 @@ public sealed class HealthCheckTests
         await Click("HealthAllSeverityFilter");
         Assert.AreEqual(6, Headers().Length);
         Assert.IsTrue(Headers()[0].IsExpanded);
-        Assert.IsTrue(model.IsAllHealthSeveritiesSelected);
+        Assert.IsTrue(model.IncludeAllHealthSeverities);
         window.Close();
     });
 

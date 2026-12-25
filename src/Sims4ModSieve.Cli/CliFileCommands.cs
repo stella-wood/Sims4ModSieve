@@ -293,7 +293,8 @@ internal sealed class CliFileCommands(DuplicateSettingsStore settings, IRecycleB
 
     private string[] ResolveAllowedRoots(Options options)
     {
-        var saved = TryLoadSettings();
+        // 设置读不出来时当作没有保存的目录，只用本次命令传入的 --mods-root / --source。
+        var saved = CliCommands.TryLoadSettings(settings);
         var roots = new List<string>();
         var modsRoot = options.ModsRoot ?? saved?.ModsRoot;
         if (!string.IsNullOrWhiteSpace(modsRoot))
@@ -322,15 +323,6 @@ internal sealed class CliFileCommands(DuplicateSettingsStore settings, IRecycleB
             catch (Exception exception) when (IsFileError(exception)) { }
         }
         return expanded.Distinct(Paths).ToArray();
-    }
-
-    // 设置读不出来时当作没有保存的目录，只用本次命令传入的 --mods-root / --source。
-    private DuplicateSettings? TryLoadSettings()
-    {
-        try { return settings.Load(); }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-            or System.Security.SecurityException)
-        { return null; }
     }
 
     private static string NormalizeDirectoryPath(string path)

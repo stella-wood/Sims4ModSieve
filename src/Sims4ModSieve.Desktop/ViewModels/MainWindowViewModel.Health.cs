@@ -53,7 +53,6 @@ public sealed partial class MainWindowViewModel
     private string healthActionErrorText = "";
     public string HealthActionErrorText => healthActionErrorText;
     public bool IsConflictHealth => IsConflictVisible && conflictSection == "health";
-    public bool IsConflictWorkPage => IsConflictBasic || IsConflictHealth;
     public bool IsHealthScanning => healthSession.State == HealthRunState.Scanning;
     public bool HasCompletedHealthScan => healthSession.HasCompletedScan;
     public bool ShowHealthRescan => HasCompletedHealthScan && !IsHealthScanning;
@@ -62,11 +61,6 @@ public sealed partial class MainWindowViewModel
     public HealthCheckReport? HealthReport => healthSession.Report;
     public IReadOnlyList<object> HealthRows => healthSession.Rows;
     public IReadOnlyList<HealthSectionLink> HealthSections => healthSession.Sections;
-    public bool IsAllHealthSeveritiesSelected => healthSession.IncludeAllSeverities;
-    public bool IsAbnormalHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Abnormal);
-    public bool IsRiskHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Risk);
-    public bool IsNoEffectHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.NoEffect);
-    public bool IsIncompleteHealthSeveritySelected => healthSession.IsSingleSeverity(HealthIssueSeverity.Incomplete);
     public bool IncludeAllHealthSeverities { get => healthSession.IncludeAllSeverities; set => ApplyHealthFilterChange(healthSession.SetAllSeverities(value)); }
     public bool IncludeHealthAbnormal { get => healthSession.HasSeverity(HealthIssueSeverity.Abnormal); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Abnormal, value)); }
     public bool IncludeHealthRisk { get => healthSession.HasSeverity(HealthIssueSeverity.Risk); set => ApplyHealthFilterChange(healthSession.SetSeverity(HealthIssueSeverity.Risk, value)); }
@@ -468,10 +462,8 @@ public sealed partial class MainWindowViewModel
     private void RefreshHealthResults()
     {
         RefreshHealthSelection();
-        OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsConflictWorkPage), nameof(IsHealthScanning),
+        OnPropertiesChanged(nameof(IsConflictHealth), nameof(IsHealthScanning),
             nameof(IsHealthComplete), nameof(HasCompletedHealthScan), nameof(ShowHealthRescan), nameof(ShowHealthStart), nameof(HealthReport), nameof(HealthResultRevision), nameof(HealthRows), nameof(HealthSections), nameof(ShowHealthPlaceholder),
-            nameof(IsAllHealthSeveritiesSelected), nameof(IsAbnormalHealthSeveritySelected), nameof(IsRiskHealthSeveritySelected),
-            nameof(IsNoEffectHealthSeveritySelected), nameof(IsIncompleteHealthSeveritySelected),
             nameof(IncludeAllHealthSeverities), nameof(IncludeHealthAbnormal), nameof(IncludeHealthRisk),
             nameof(IncludeHealthNoEffect), nameof(IncludeHealthIncomplete),
             nameof(IncludeAllHealthSections), nameof(IncludeHealthStructureSection), nameof(IncludeHealthUnreadableSection),

@@ -1,4 +1,3 @@
-using System.IO;
 using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using System.Windows;
@@ -225,6 +224,7 @@ public sealed partial class ConflictFileActionTests
         await RunPresenceActionAsync(model, entry, files.B);
         CollectionAssert.AreEqual(new[] { "refresh:1" }, dialogs.Events);
         Assert.AreEqual(0, model.Groups.Count);
+        Assert.AreEqual(0, model.SelectedFileCount);
         Assert.AreEqual(0, session.Cards.Count);
         Assert.AreEqual(0, model.ConflictSelectedCount);
         Assert.AreEqual(0, adapter.Deleted.Count);
@@ -339,24 +339,6 @@ public sealed partial class ConflictFileActionTests
         CollectionAssert.AreEqual(missing ? new[] { "refresh:1" } : new[] { "confirm" }, dialogs.Events);
         if (missing) { Assert.AreEqual(0, adapter.Deleted.Count); Assert.AreEqual(0, session.Cards.Count); }
         else CollectionAssert.AreEqual(new[] { selectDisabled ? files.A + ".off" : files.B }, adapter.Deleted);
-    });
-
-    [TestMethod]
-    public Task RefreshNoticeAlwaysRefreshesResultsAndSelection() => WpfTestHost.RunAsync(async () =>
-    {
-        using var files = new TemporaryFiles();
-        var report = Duplicates(files.A, files.B);
-        var dialogs = new PresenceDialogs();
-        var model = PresenceModel(files, report, dialogs, out var adapter);
-        var session = await PresenceSessionAsync(model, report);
-        SelectPresenceFiles(model, files.B);
-        File.Delete(files.A);
-        await model.DeleteSelectedCommand.ExecuteAsync();
-        CollectionAssert.AreEqual(new[] { "refresh:1" }, dialogs.Events);
-        Assert.AreEqual(0, model.Groups.Count);
-        Assert.AreEqual(0, session.Cards.Count);
-        Assert.AreEqual(0, model.SelectedFileCount);
-        Assert.AreEqual(0, adapter.Deleted.Count);
     });
 
     [TestMethod]
