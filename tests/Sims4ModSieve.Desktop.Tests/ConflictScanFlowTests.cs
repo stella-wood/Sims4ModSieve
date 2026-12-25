@@ -1,5 +1,4 @@
 using Sims4ModSieve.Core.Settings;
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
@@ -8,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sims4ModSieve.Core.Conflicts;
 using Sims4ModSieve.Core.Duplicates;
 using Sims4ModSieve.Core.Scripts;
+using Sims4ModSieve.Core.Tests.Packages;
 using Sims4ModSieve.Desktop.Services;
 using Sims4ModSieve.Desktop.ViewModels;
 
@@ -778,32 +778,11 @@ public sealed class ConflictScanFlowTests
 
     private static void WritePackage(string directory, string name, uint instance, string payload, uint type = 0x0904DF10)
     {
-        var content = Encoding.UTF8.GetBytes(payload);
-        const int headerLength = 96;
-        var indexOffset = headerLength + content.Length;
-        var bytes = new byte[indexOffset + 36];
-        "DBPF"u8.CopyTo(bytes);
-        Put(bytes, 0x04, 2);
-        Put(bytes, 0x08, 1);
-        Put(bytes, 0x24, 1);
-        Put(bytes, 0x2C, 36);
-        Put(bytes, 0x3C, 3);
-        BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(0x40), (ulong)indexOffset);
-        content.CopyTo(bytes.AsSpan(headerLength));
-        Put(bytes, indexOffset + 0, 0);                 // index type
-        Put(bytes, indexOffset + 4, type);              // type
-        Put(bytes, indexOffset + 8, 0);                 // group
-        Put(bytes, indexOffset + 12, 0);                // instance high
-        Put(bytes, indexOffset + 16, instance);         // instance low
-        Put(bytes, indexOffset + 20, headerLength);     // data offset
-        Put(bytes, indexOffset + 24, (uint)content.Length | 0x8000_0000);
-        Put(bytes, indexOffset + 28, (uint)content.Length);
-        Put(bytes, indexOffset + 32, 0x0001_0000);      // no compression
+        var bytes = new DbpfFixtureBuilder()
+            .AddContent(stored: Encoding.UTF8.GetBytes(payload), type: type, instanceLo: instance)
+            .Build();
         File.WriteAllBytes(Path.Combine(directory, name), bytes);
     }
-
-    private static void Put(byte[] bytes, int offset, uint value) =>
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
 
     private static void WriteScript(string directory, string name, string first, string second)
     {

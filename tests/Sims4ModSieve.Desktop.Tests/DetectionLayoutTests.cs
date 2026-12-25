@@ -103,7 +103,7 @@ public sealed class DetectionLayoutTests
             overview.ScrollToBottom();
             await WpfTestHost.LayoutAsync(window);
             var overviewTitle = Descendants<TextBlock>(window).Single(text => text.Name == "ConflictOverviewTitle");
-            Assert.IsTrue(IsInside(window.InputHitTest(overviewTitle.TranslatePoint(new Point(1, overviewTitle.ActualHeight / 2), window)) as DependencyObject, overviewTitle),
+            Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(overviewTitle.TranslatePoint(new Point(1, overviewTitle.ActualHeight / 2), window)) as DependencyObject, overviewTitle),
                 "滚动入口卡片后总览标题仍应可见且未被内容遮挡");
             Save(window, $"conflict-overview-scrolled-{state}.png");
             overview.ScrollToTop();
@@ -113,7 +113,7 @@ public sealed class DetectionLayoutTests
             entry.BringIntoView();
             await WpfTestHost.LayoutAsync(window);
             foreach (var fraction in new[] { 0.1, 0.5, 0.9 })
-                Assert.IsTrue(IsInside(window.InputHitTest(entry.TranslatePoint(new Point(entry.ActualWidth * fraction, entry.ActualHeight * fraction), window)) as DependencyObject, entry));
+                Assert.IsTrue(WpfTestHost.IsWithin(window.InputHitTest(entry.TranslatePoint(new Point(entry.ActualWidth * fraction, entry.ActualHeight * fraction), window)) as DependencyObject, entry));
             ((IInvokeProvider)new ButtonAutomationPeer(entry).GetPattern(PatternInterface.Invoke)!).Invoke();
             await WpfTestHost.LayoutAsync(window);
             Assert.IsTrue(model.IsConflictBasic);
@@ -141,16 +141,6 @@ public sealed class DetectionLayoutTests
         }
     });
 
-    private static bool IsInside(DependencyObject? current, DependencyObject ancestor)
-    {
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, ancestor)) return true;
-            current = VisualTreeHelper.GetParent(current);
-        }
-        return false;
-    }
-
     private static void Save(Window window, string filename)
     {
         var output = Environment.GetEnvironmentVariable("SIMS4_DETECTION_REVIEW_DIR");
@@ -160,10 +150,7 @@ public sealed class DetectionLayoutTests
         var content = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(Path.Combine(output, filename));
-        encoder.Save(stream);
+        WpfTestHost.SavePng(bitmap, Path.Combine(output, filename));
     }
 
     private sealed class ControlledRunService : IDuplicateRunService

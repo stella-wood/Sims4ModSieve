@@ -9,6 +9,7 @@ internal sealed class TempDirectory : IDisposable
     }
 
     public string Path { get; }
+    public bool StrictCleanup { get; init; }
 
     public string CreateDirectory(params string[] parts)
     {
@@ -35,14 +36,15 @@ internal sealed class TempDirectory : IDisposable
 
     public void Dispose()
     {
+        if (StrictCleanup && !Directory.Exists(Path)) return;
         try
         {
             Directory.Delete(Path, recursive: true);
         }
-        catch (IOException)
+        catch (IOException) when (!StrictCleanup)
         {
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException) when (!StrictCleanup)
         {
         }
     }

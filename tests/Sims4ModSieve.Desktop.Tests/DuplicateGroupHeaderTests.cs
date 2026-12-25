@@ -1,5 +1,4 @@
 using Sims4ModSieve.Core.Settings;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
@@ -129,13 +128,6 @@ public sealed class DuplicateGroupHeaderTests
         }
     });
 
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
-
     [TestMethod]
     [DataRow(1180, 780, false)]
     [DataRow(920, 640, false)]
@@ -170,7 +162,7 @@ public sealed class DuplicateGroupHeaderTests
         var caption = Descendants<ToggleButton>(header).Single(button => button.Name == "DuplicateHeaderToggle");
         var arrow = Descendants<ToggleButton>(expander).Single(button => button.Name == "ExpanderArrowToggle");
         var checkBox = Descendants<CheckBox>(header).Single();
-        Assert.IsTrue(GetCursorPos(out var previous));
+        Assert.IsTrue(WpfTestHost.GetCursorPos(out var previous));
         try
         {
             var targets = new List<(FrameworkElement Element, Point Point)>
@@ -184,7 +176,7 @@ public sealed class DuplicateGroupHeaderTests
             foreach (var (target, point) in targets)
             {
                 var hit = window.InputHitTest(target.TranslatePoint(point, window)) as DependencyObject;
-                Assert.IsTrue(IsInside(hit, caption) || IsInside(hit, arrow), "标题及其边缘应命中展开按钮");
+                Assert.IsTrue(WpfTestHost.IsWithin(hit, caption) || WpfTestHost.IsWithin(hit, arrow), "标题及其边缘应命中展开按钮");
                 await ClickAsync(target, point);
                 Assert.IsTrue(group.IsExpanded, "点击标题、统计或箭头留白应展开");
                 Assert.AreEqual(0, group.SelectedCount);
@@ -215,23 +207,13 @@ public sealed class DuplicateGroupHeaderTests
             PressSpace(arrow);
             Assert.IsFalse(group.IsExpanded, "箭头继续支持键盘空格");
         }
-        finally { mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); SetCursorPos(previous.X, previous.Y); }
+        finally { WpfTestHost.mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); WpfTestHost.SetCursorPos(previous.X, previous.Y); }
     });
-
-    private static bool IsInside(DependencyObject? current, DependencyObject ancestor)
-    {
-        while (current is not null)
-        {
-            if (ReferenceEquals(current, ancestor)) return true;
-            current = VisualTreeHelper.GetParent(current);
-        }
-        return false;
-    }
 
     private static async Task ClickAsync(FrameworkElement element, Point point)
     {
         var screen = element.PointToScreen(point);
-        Assert.IsTrue(SetCursorPos((int)screen.X, (int)screen.Y));
+        Assert.IsTrue(WpfTestHost.SetCursorPos((int)screen.X, (int)screen.Y));
         Mouse.Synchronize();
         await Task.Delay(70);
         await WpfTestHost.LeftClickAsync();
@@ -266,10 +248,7 @@ public sealed class DuplicateGroupHeaderTests
         var content = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(Path.Combine(output, name));
-        encoder.Save(stream);
+        WpfTestHost.SavePng(bitmap, Path.Combine(output, name));
     }
 
     private sealed class NoFolderPicker : IFolderPickerService

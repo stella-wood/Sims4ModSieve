@@ -17,11 +17,11 @@ internal static class WpfTestHost
     private static readonly Lazy<Task<Dispatcher>> DispatcherTask = new(Start);
 
     [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out System.Drawing.Point point);
+    internal static extern bool GetCursorPos(out System.Drawing.Point point);
     [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
+    internal static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")]
-    private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+    internal static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(System.Drawing.Point point);
@@ -251,7 +251,7 @@ internal static class WpfTestHost
 
     public static void EndDrag() => mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
 
-    private static bool IsWithin(DependencyObject? current, DependencyObject ancestor)
+    internal static bool IsWithin(DependencyObject? current, DependencyObject ancestor)
     {
         while (current is not null)
         {
@@ -267,6 +267,14 @@ internal static class WpfTestHost
         var window = Window.GetWindow(element);
         var dpi = VisualTreeHelper.GetDpi(element);
         return $"workArea={SystemParameters.WorkArea}; dpi={dpi.PixelsPerInchX}x{dpi.PixelsPerInchY}; target={target}; before={(before is { } b ? b.ToString() : "-")}; actual={actual}; element={element.GetType().Name}/{element.Name}; over={Mouse.DirectlyOver}; capture={Mouse.Captured}; active={window?.IsActive}";
+    }
+
+    internal static void SavePng(BitmapSource bitmap, string path)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
 
     private static void SaveFailure()

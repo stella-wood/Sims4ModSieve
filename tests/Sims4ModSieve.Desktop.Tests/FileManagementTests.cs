@@ -1,5 +1,4 @@
 using Sims4ModSieve.Core.Settings;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
@@ -703,8 +702,7 @@ public sealed class FileManagementTests
         var content = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(Path.Combine(directory, name)); encoder.Save(stream);
+        WpfTestHost.SavePng(bitmap, Path.Combine(directory, name));
     }
 
     [TestMethod]
