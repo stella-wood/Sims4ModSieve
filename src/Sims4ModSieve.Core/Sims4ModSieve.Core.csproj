@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
+    <InternalsVisibleTo Include="Sims4ModSieve.FileOperations" />
   </ItemGroup>
 </Project>

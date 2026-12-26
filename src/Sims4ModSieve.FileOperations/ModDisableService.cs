@@ -10,6 +10,7 @@ using Sims4ModSieve.Core.Duplicates;
 namespace Sims4ModSieve.FileOperations;
 
 public sealed record DisabledRecycleRecord(string Id, RecycleBinItem Item, DateTime DeletedAtUtc);
+public sealed record DisabledModFolderBatch(string Id, string FolderPath);
 
 public sealed record DisabledModRecord(string Id, string OriginalPath, long Size, DateTime LastWriteTimeUtc, DateTime DisabledAtUtc,
     bool RecyclePending = false, bool Recycled = false, bool RestorePending = false, DisabledRecycleRecord? RecycleEntry = null,
@@ -22,6 +23,9 @@ public sealed record DisabledModRecord(string Id, string OriginalPath, long Size
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DisablePending { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DisabledModFolderBatch? FolderBatch { get; init; }
 
     [JsonIgnore]
     public string DisabledPath => OriginalPath + (DisabledSuffix ?? ".off");
@@ -44,6 +48,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
     private readonly string ledgerPath = Path.Combine(ResolveDataDirectory(directory), "disabled-mods.json");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly string[] ExternalSuffixes = [".off", ".disabled", "OFF"];
+    internal IFileSystemAccess FolderFileSystem { get; init; } = new PhysicalFileSystemAccess();
 
     public static bool TryGetExternalOriginalPath(string path, [NotNullWhen(true)] out string? original)
     {
@@ -345,20 +350,45 @@ public sealed class ModDisableService(string? directory = null, string? applicat
         catch (Exception) { return false; }
     }
 
+    public ModDisableBatchResult DisableFolder(string folderPath, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var discovery = new SourceFileDiscovery(FolderFileSystem, applicationGuard.DirectoryPath);
+        var issues = new List<ScanIssue>();
+        var sources = SourceFileDiscovery.NormalizeSources([new ScanSource("disable", folderPath)], issues);
+        var valid = discovery.ValidateSources(sources, issues);
+        var files = discovery.DiscoverFiles(valid, SourceFileDiscovery.NormalizeExtensions(ModFileKinds.Extensions),
+            issues, null, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var failures = issues.Select(issue => new FileActionFailure(issue.Path, issue.Message)).ToList();
+        if (files.Count == 0) return new([], failures);
+
+        var batch = new DisabledModFolderBatch(Guid.NewGuid().ToString("N"), valid.Single().Path);
+        var stamps = files.ToDictionary(pair => pair.Key, pair => pair.Value.DiscoveredStamp, PathRules.Comparer);
+        return Disable(files.Keys.ToArray(), stamps, batch, failures, cancellationToken);
+    }
+
     public ModDisableBatchResult Disable(IReadOnlyList<string> paths,
-        IReadOnlyDictionary<string, FileStamp>? expectedStamps = null)
+        IReadOnlyDictionary<string, FileStamp>? expectedStamps = null) =>
+        Disable(paths, expectedStamps, null, [], default);
+
+    private ModDisableBatchResult Disable(IReadOnlyList<string> paths,
+        IReadOnlyDictionary<string, FileStamp>? expectedStamps, DisabledModFolderBatch? batch,
+        List<FileActionFailure> failures, CancellationToken cancellationToken)
     {
         using (writeLock.Enter())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var previous = ReadRecords();
-            var state = Reconcile(previous, save: false);
-            var failures = state.Failures.ToList();
+            var state = Reconcile(previous, save: false, cancellationToken: cancellationToken);
+            failures.AddRange(state.Failures);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var activePaths = state.Records.Where(record => !record.Recycled)
                 .Select(record => record.OriginalPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var pending = new List<(string InputPath, DisabledModRecord Record)>();
             foreach (var path in paths)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var original = Path.GetFullPath(path);
@@ -374,7 +404,7 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                         throw new IOException("文件在扫描后发生变化，请重新扫描");
                     if (TryReadStamp(original + ".off") is not null) throw new IOException("禁用目标已存在，未覆盖");
                     var record = new DisabledModRecord(Guid.NewGuid().ToString("N"), original, stamp.Length, stamp.LastWriteTimeUtc,
-                        DateTime.UtcNow, Identity: stamp.Identity) { DisablePending = true };
+                        DateTime.UtcNow, Identity: stamp.Identity) { DisablePending = true, FolderBatch = batch };
                     pending.Add((path, record));
                 }
                 catch (Exception exception) when (IsFileException(exception))
@@ -383,6 +413,8 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                 }
             }
 
+            // 预记账开始后必须完成本批改名和最终写回。
+            cancellationToken.ThrowIfCancellationRequested();
             if (pending.Count == 0)
             {
                 if (!state.Records.SequenceEqual(previous))
@@ -424,18 +456,27 @@ public sealed class ModDisableService(string? directory = null, string? applicat
         }
     }
 
-    public ModDisableBatchResult Restore(IReadOnlyList<string> ids)
+    public ModDisableBatchResult Restore(IReadOnlyList<string> ids) => Restore(ids, null);
+
+    public ModDisableBatchResult RestoreFolderBatch(string batchId) => Restore([], batchId);
+
+    private ModDisableBatchResult Restore(IReadOnlyList<string> ids, string? batchId)
     {
         using (writeLock.Enter())
         {
             var state = ReadAndReconcile();
-            var records = state.Records.ToList();
+            var active = state.Records.Where(record => !record.Recycled).ToDictionary(record => record.Id);
             var completed = new List<string>();
             var failures = state.Failures.ToList();
+            if (batchId is not null)
+            {
+                ids = active.Values.Where(record => record.FolderBatch?.Id == batchId).Select(record => record.Id).ToArray();
+                if (ids.Count == 0) failures.Add(new(batchId, "找不到禁用批次，请刷新"));
+            }
+            var restored = new HashSet<string>(StringComparer.Ordinal);
             foreach (var id in ids.Distinct(StringComparer.Ordinal))
             {
-                var record = records.FirstOrDefault(item => item.Id == id && !item.Recycled);
-                if (record is null)
+                if (!active.TryGetValue(id, out var record))
                 {
                     failures.Add(new(id, "找不到禁用记录，请刷新"));
                     continue;
@@ -446,14 +487,19 @@ public sealed class ModDisableService(string? directory = null, string? applicat
                     RequireStamp(record.DisabledPath, record);
                     File.Move(record.DisabledPath, record.OriginalPath);
                     completed.Add(record.OriginalPath);
-                    var next = records.Where(item => item.Id != id).ToArray();
-                    Save(next);
-                    records.Remove(record);
+                    restored.Add(id);
                 }
                 catch (Exception exception) when (IsFileException(exception))
                 {
                     failures.Add(new(record.OriginalPath, exception.Message));
                 }
+            }
+            // 若在写回前退出，Reconcile 会核对原名的文件戳和禁用名是否已消失。
+            if (restored.Count > 0)
+            {
+                try { Save(state.Records.Where(record => !restored.Contains(record.Id)).ToArray()); }
+                catch (Exception exception) when (IsFileException(exception))
+                { failures.Add(new("", "无法更新禁用清单：" + exception.Message)); }
             }
             return new(completed, failures);
         }
@@ -461,13 +507,15 @@ public sealed class ModDisableService(string? directory = null, string? applicat
 
     private DisabledModsResult ReadAndReconcile(bool save = true) => Reconcile(ReadRecords(), save);
 
-    private DisabledModsResult Reconcile(DisabledModRecord[] records, bool save, bool externalOnly = false)
+    private DisabledModsResult Reconcile(DisabledModRecord[] records, bool save, bool externalOnly = false,
+        CancellationToken cancellationToken = default)
     {
         var current = new List<DisabledModRecord>();
         var failures = new List<FileActionFailure>();
         var directories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var record in records)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if ((externalOnly && !record.IsExternal) || (record.Recycled && !record.RestorePending))
             {
                 current.Add(record);
@@ -560,6 +608,10 @@ public sealed class ModDisableService(string? directory = null, string? applicat
         && !string.IsNullOrWhiteSpace(record.OriginalPath) && Path.IsPathFullyQualified(record.OriginalPath)
         && ModFileKinds.IsModFile(record.OriginalPath) && record.Size >= 0
         && StringComparer.OrdinalIgnoreCase.Equals(Path.GetFullPath(record.OriginalPath), record.OriginalPath)
+        && (record.FolderBatch is not { } batch || !record.IsExternal && Guid.TryParseExact(batch.Id, "N", out _)
+            && !string.IsNullOrWhiteSpace(batch.FolderPath) && Path.IsPathFullyQualified(batch.FolderPath)
+            && PathRules.Comparer.Equals(PathRules.Normalize(batch.FolderPath), batch.FolderPath)
+            && PathRules.IsStrictDescendant(record.OriginalPath, batch.FolderPath))
         && (record.Source == DisabledModRecord.SieveSource && record.DisabledSuffix is null
             || record.IsExternal && record.DisabledSuffix is not null
                 && ExternalSuffixes.Contains(record.DisabledSuffix, StringComparer.OrdinalIgnoreCase)

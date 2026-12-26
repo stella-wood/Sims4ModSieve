@@ -11,6 +11,252 @@ namespace Sims4ModSieve.Desktop.Tests;
 public sealed class ModDisableServiceTests
 {
     [TestMethod]
+    public void FolderBatchIncludesNestedModsAndLeavesIndividualRecordUnchanged()
+    {
+        using var files = new Scenario();
+        var old = files.Mod("Mods/old.package", "old");
+        files.Service.Disable([old]);
+        var individual = files.Service.Load().Records.Single();
+        var oldJson = JsonNode.Parse(File.ReadAllText(files.Ledger))![0]!;
+        Assert.IsFalse(oldJson.AsObject().ContainsKey("FolderBatch"));
+        var package = files.Mod("Mods/a.PACKAGE", "package");
+        var script = files.Mod("Mods/one/two/b.ts4script", "script");
+        var other = files.Mod("Mods/one/notes.txt", "notes");
+        var folder = Path.Combine(files.Root, "Mods");
+
+        var result = files.Service.DisableFolder(Path.Combine(folder, "."));
+        Assert.IsEmpty(result.Failures);
+        CollectionAssert.AreEquivalent(new[] { package, script }, result.CompletedPaths.ToArray());
+        Assert.AreEqual("notes", File.ReadAllText(other));
+        Assert.AreEqual("script", File.ReadAllText(script + ".off"));
+        Assert.IsTrue(Directory.Exists(folder));
+        var restarted = new ModDisableService(files.Data);
+        var records = restarted.Load().Records;
+        Assert.AreEqual(individual, records.Single(r => r.FolderBatch is null));
+        Assert.IsTrue(JsonNode.DeepEquals(oldJson, JsonNode.Parse(File.ReadAllText(files.Ledger))![0]));
+        var batch = records.Single(r => r.OriginalPath == package).FolderBatch!;
+        Assert.AreEqual(folder, batch.FolderPath);
+        Assert.AreEqual(batch, records.Single(r => r.OriginalPath == script).FolderBatch);
+
+        var later = files.Mod("Mods/later.package", "later");
+        Assert.IsEmpty(restarted.DisableFolder(folder).Failures);
+        Assert.AreNotEqual(batch.Id, restarted.Load().Records.Single(r => r.OriginalPath == later).FolderBatch!.Id);
+        var restored = restarted.RestoreFolderBatch(batch.Id);
+        Assert.IsEmpty(restored.Failures);
+        CollectionAssert.AreEquivalent(new[] { package, script }, restored.CompletedPaths.ToArray());
+        Assert.AreEqual("package", File.ReadAllText(package));
+        Assert.AreEqual("script", File.ReadAllText(script));
+        Assert.AreEqual("old", File.ReadAllText(old + ".off"));
+        Assert.AreEqual("later", File.ReadAllText(later + ".off"));
+    }
+
+    [TestMethod]
+    public void FolderSelectionAndRetryKeepOnlyUnrestoredBatchMembers()
+    {
+        using var files = new Scenario();
+        var first = files.Mod("Mods/one.package", "first");
+        var second = files.Mod("Mods/two.package", "second");
+        var third = files.Mod("Mods/three.ts4script", "third");
+        var blocked = files.Mod("Mods/blocked.package", "blocked");
+        var collision = files.Mod("Mods/collision.package", "mod");
+        files.Mod("Mods/collision.package.off", "unrelated");
+        var disabled = files.Service.DisableFolder(Path.Combine(files.Root, "Mods"));
+        Assert.AreEqual(collision, disabled.Failures.Single().Path);
+        Assert.AreEqual("unrelated", File.ReadAllText(collision + ".off"));
+        Assert.AreEqual("mod", File.ReadAllText(collision));
+        var records = files.Service.Load().Records;
+        Assert.HasCount(4, records);
+        var retry = records.Single(r => r.OriginalPath == blocked);
+        var batchId = retry.FolderBatch!.Id;
+        var ids = records.Where(r => r.OriginalPath == first || r.OriginalPath == second).Select(r => r.Id).ToArray();
+        CollectionAssert.AreEquivalent(new[] { first, second }, files.Service.Restore(ids).CompletedPaths.ToArray());
+
+        File.WriteAllText(blocked, "replacement");
+        var result = new ModDisableService(files.Data).RestoreFolderBatch(batchId);
+        Assert.AreEqual(third, result.CompletedPaths.Single());
+        Assert.AreEqual(blocked, result.Failures.Single().Path);
+        Assert.AreEqual("replacement", File.ReadAllText(blocked));
+        Assert.AreEqual(retry, files.Service.Load().Records.Single());
+        File.Move(blocked, blocked + ".backup");
+        Assert.AreEqual(blocked, files.Service.RestoreFolderBatch(batchId).CompletedPaths.Single());
+        Assert.AreEqual("blocked", File.ReadAllText(blocked));
+        Assert.IsEmpty(files.Service.Load().Records);
+    }
+
+    [TestMethod]
+    public void EmptyMissingAndUnreadableRootsNeverWriteLedger()
+    {
+        using var files = new Scenario();
+        var folder = Path.Combine(files.Root, "Mods");
+        Assert.AreEqual(folder, files.Service.DisableFolder(folder).Failures.Single().Path);
+        Directory.CreateDirectory(folder);
+        var empty = files.Service.DisableFolder(folder);
+        Assert.IsEmpty(empty.Failures);
+        Assert.IsEmpty(empty.CompletedPaths);
+        var path = files.Mod("Mods/a.package", "original");
+        var service = new ModDisableService(files.Data) { FolderFileSystem = new FolderAccess { Unreadable = folder } };
+        Assert.AreEqual(folder, service.DisableFolder(folder).Failures.Single().Path);
+        Assert.IsTrue(File.Exists(path));
+        Assert.IsFalse(Directory.Exists(files.Data));
+    }
+
+    [TestMethod]
+    public void FolderDiscoveryReportsUnreadableChildAndSkipsLinksCloudAndProgramFiles()
+    {
+        using var files = new Scenario();
+        var folder = Path.Combine(files.Root, "Mods");
+        var denied = files.Mod("Mods/denied/a.package", "a");
+        var link = files.Mod("Mods/link/b.package", "b");
+        var cloud = files.Mod("Mods/cloud/c.package", "c");
+        var fileLink = files.Mod("Mods/d.package", "d");
+        var owned = files.Mod("Mods/Sieve/Assets/e.package", "e");
+        var player = files.Mod("Mods/Sieve/player.package", "player");
+        var normal = files.Mod("Mods/sub/f.ts4script", "f");
+        var access = new FolderAccess
+        {
+            Unreadable = Path.GetDirectoryName(denied),
+            ReparsePoints = [Path.GetDirectoryName(link)!, Path.GetDirectoryName(cloud)!, fileLink]
+        };
+        var service = new ModDisableService(files.Data, Path.Combine(folder, "Sieve")) { FolderFileSystem = access };
+        Assert.AreEqual(Path.GetDirectoryName(link), service.DisableFolder(Path.GetDirectoryName(link)!).Failures.Single().Path);
+        var result = service.DisableFolder(folder);
+        CollectionAssert.AreEquivalent(new[] { player, normal }, result.CompletedPaths.ToArray());
+        CollectionAssert.AreEquivalent(access.ReparsePoints.Append(access.Unreadable).ToArray(), result.Failures.Select(f => f.Path).ToArray());
+        foreach (var path in new[] { denied, link, cloud, fileLink, owned }) Assert.IsTrue(File.Exists(path));
+    }
+
+    [TestMethod]
+    public void FolderDisableRechecksFileIdentityAfterDiscovery()
+    {
+        using var files = new Scenario();
+        var path = files.Mod("Mods/a.package", "old");
+        var access = new FolderAccess
+        {
+            AfterStamp = () =>
+            {
+                File.Move(path, path + ".backup");
+                File.WriteAllText(path, "new");
+                File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path + ".backup"));
+            }
+        };
+        var service = new ModDisableService(files.Data) { FolderFileSystem = access };
+        var result = service.DisableFolder(Path.Combine(files.Root, "Mods"));
+        Assert.AreEqual(path, result.Failures.Single().Path);
+        Assert.IsEmpty(result.CompletedPaths);
+        Assert.AreEqual("new", File.ReadAllText(path));
+        Assert.IsFalse(File.Exists(files.Ledger));
+    }
+
+    [TestMethod]
+    public void FolderCancellationAfterDiscoveryLeavesFilesAndLedgerAlone()
+    {
+        using var files = new Scenario();
+        using var cancel = new CancellationTokenSource();
+        var path = files.Mod("Mods/a.package", "a");
+        var service = new ModDisableService(files.Data) { FolderFileSystem = new FolderAccess { AfterStamp = cancel.Cancel } };
+        Assert.ThrowsExactly<OperationCanceledException>(() => service.DisableFolder(Path.Combine(files.Root, "Mods"), cancel.Token));
+        Assert.IsFalse(File.Exists(files.Ledger));
+        Assert.IsTrue(File.Exists(path));
+    }
+
+    [TestMethod]
+    public async Task FolderBatchSurvivesRecycleRestoreAndInterruptedBookkeeping()
+    {
+        using var files = new Scenario();
+        var first = files.Mod("Mods/one.package", "one");
+        var second = files.Mod("Mods/two.ts4script", "two");
+        Assert.IsEmpty(files.Service.DisableFolder(Path.Combine(files.Root, "Mods")).Failures);
+        var records = files.Service.Load().Records;
+        var batch = records.First().FolderBatch!;
+        var bin = new TemporaryRecycleBin(files.Root);
+        var actions = files.Actions(bin);
+        var deletion = await actions.DeleteAsync(actions.Preflight(records.Select(Candidate).ToArray(), []));
+        Assert.IsEmpty(deletion.Failures);
+        Assert.HasCount(2, deletion.CompletedPaths);
+
+        var restarted = new ModDisableService(files.Data);
+        var history = files.Actions(bin, restarted);
+        var deleted = (await history.GetRecentlyDeletedAsync()).Files;
+        Assert.HasCount(2, deleted);
+        Assert.IsTrue(deleted.All(r => r.DisabledMod?.FolderBatch == batch));
+        var normal = deleted.Single(r => r.DisabledMod!.OriginalPath == first);
+        Assert.IsEmpty((await history.RestoreDeletedAsync([normal.Id])).Failures);
+        Assert.AreEqual(batch, restarted.Load().Records.Single().FolderBatch);
+
+        // 第二个文件已回来，但在 CompleteRecycleRestore 写回前退出。
+        var interrupted = restarted.GetRecycledRecords().Single();
+        restarted.PrepareRecycleRestore(interrupted.DisabledMod!);
+        Assert.IsEmpty((await bin.RestoreAsync([interrupted.Item])).Failures);
+        var recovered = new ModDisableService(files.Data);
+        CollectionAssert.AreEquivalent(records.ToArray(), recovered.Load().Records.ToArray());
+        CollectionAssert.AreEquivalent(new[] { first, second }, recovered.RestoreFolderBatch(batch.Id).CompletedPaths.ToArray());
+    }
+
+    [TestMethod]
+    public void FolderBatchReconcilesInterruptedDisableAndRestoreAcrossRestarts()
+    {
+        using var files = new Scenario();
+        var first = files.Mod("Mods/one.package", "one");
+        var second = files.Mod("Mods/two.ts4script", "two");
+        var last = files.Mod("Mods/three.package", "three");
+        var batch = new DisabledModFolderBatch(Guid.NewGuid().ToString("N"), Path.Combine(files.Root, "Mods"));
+        files.WriteLedger(new[] { first, second, last }.Select(path =>
+            files.Record(path) with { FolderBatch = batch, DisablePending = true }).ToArray());
+        File.Move(first, first + ".off");
+        File.Move(second, second + ".off");
+        var disabled = new ModDisableService(files.Data).Load();
+        Assert.IsEmpty(disabled.Failures);
+        CollectionAssert.AreEquivalent(new[] { first, second }, disabled.Records.Select(r => r.OriginalPath).ToArray());
+        Assert.IsTrue(disabled.Records.All(r => r.FolderBatch == batch && !r.DisablePending));
+        Assert.IsTrue(File.Exists(last));
+
+        File.Move(first + ".off", first);
+        var restarted = new ModDisableService(files.Data);
+        Assert.AreEqual(disabled.Records.Single(r => r.OriginalPath == second), restarted.Load().Records.Single());
+        Assert.AreEqual(second, restarted.RestoreFolderBatch(batch.Id).CompletedPaths.Single());
+        Assert.IsEmpty(restarted.Load().Records);
+    }
+
+    [TestMethod]
+    public void FolderRestoreReportsOneLedgerWriteFailureAfterAllMoves()
+    {
+        using var files = new Scenario();
+        var first = files.Mod("Mods/one.package", "one");
+        var second = files.Mod("Mods/two.ts4script", "two");
+        files.Service.DisableFolder(Path.Combine(files.Root, "Mods"));
+        var batchId = files.Service.Load().Records.First().FolderBatch!.Id;
+        using (File.Open(files.Ledger, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var result = files.Service.RestoreFolderBatch(batchId);
+            CollectionAssert.AreEquivalent(new[] { first, second }, result.CompletedPaths.ToArray());
+            Assert.HasCount(1, result.Failures);
+        }
+        Assert.IsEmpty(new ModDisableService(files.Data).Load().Records);
+        Assert.AreEqual("one", File.ReadAllText(first));
+        Assert.AreEqual("two", File.ReadAllText(second));
+    }
+
+    private sealed class FolderAccess : IFileSystemAccess
+    {
+        private readonly PhysicalFileSystemAccess physical = new();
+        public string? Unreadable { get; init; }
+        public string[] ReparsePoints { get; init; } = [];
+        public Action? AfterStamp { get; init; }
+        public bool DirectoryExists(string path) => Directory.Exists(path);
+        public IReadOnlyList<string> EnumerateFileSystemEntries(string directory) =>
+            directory == Unreadable ? throw new UnauthorizedAccessException() : physical.EnumerateFileSystemEntries(directory);
+        public FileAttributes GetAttributes(string path) => File.GetAttributes(path)
+            | (ReparsePoints.Contains(path) ? FileAttributes.ReparsePoint : 0);
+        public FileStamp GetFileStamp(string path)
+        {
+            var stamp = physical.GetFileStamp(path);
+            AfterStamp?.Invoke();
+            return stamp;
+        }
+        public Stream OpenRead(string path) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
     [DataRow(".package.off", ".package")]
     [DataRow(".ts4script.OFF", ".ts4script")]
     [DataRow(".packageOFF", ".package")]
@@ -313,6 +559,33 @@ public sealed class ModDisableServiceTests
         Assert.AreEqual("original", File.ReadAllText(original));
         Assert.AreEqual(0, new ModDisableService(files.Data).Load().Records.Count);
         Assert.AreEqual(0, JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!.Length);
+    }
+
+    [TestMethod]
+    public void InterruptedRestoreClearsOnlyMatchingMovesAndKeepsUncertainRecords()
+    {
+        using var files = new Scenario();
+        var moved = files.Mod("moved.package", "moved");
+        var untouched = files.Mod("untouched.ts4script", "script");
+        var replaced = files.Mod("replaced.package", "before");
+        var missing = files.Mod("missing.package", "missing");
+        Assert.IsEmpty(files.Service.Disable([moved, untouched, replaced, missing]).Failures);
+        var records = files.Service.Load().Records;
+
+        // 模拟启用到一半退出，重启前另一个文件被同大小、同时间的新文件替换。
+        File.Move(moved + ".off", moved);
+        File.Move(replaced + ".off", replaced + ".backup");
+        File.WriteAllText(replaced, "after!");
+        File.SetLastWriteTimeUtc(replaced, File.GetLastWriteTimeUtc(replaced + ".backup"));
+        File.Move(missing + ".off", missing + ".backup");
+
+        var state = new ModDisableService(files.Data).Load();
+        CollectionAssert.AreEquivalent(new[] { replaced, missing }, state.Failures.Select(f => f.Path).ToArray());
+        var expected = records.Where(r => r.OriginalPath != moved).ToArray();
+        CollectionAssert.AreEqual(expected, state.Records.ToArray());
+        CollectionAssert.AreEqual(expected, JsonSerializer.Deserialize<DisabledModRecord[]>(File.ReadAllText(files.Ledger))!);
+        Assert.AreEqual("after!", File.ReadAllText(replaced));
+        Assert.AreEqual("script", File.ReadAllText(untouched + ".off"));
     }
 
     [TestMethod]
